@@ -1,0 +1,12 @@
+@import "tailwindcss";
+
+@theme {
+  /* 시안 3-3 소프트 마카롱 톤 팔레트 (TECH_SPEC v1.2) */
+  --color-macaron-skin: #fdd9c1;
+  --color-macaron-skin-stroke: #e2b99e;
+  --color-macaron-pinky: #bde0fe;
+  --color-macaron-ring: #b7e4c7;
+  --color-macaron-middle: #ffd166;
+  --color-macaron-index: #ff9b85;
+  --color-macaron-thumb: #fdd9c1;
+}

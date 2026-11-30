@@ -1,0 +1,270 @@
+<!--
+ * Copyright 2026 Hancom Inc. All rights reserved.
+ *
+ * https://www.hancom.com/
+ -->
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+    <meta http-equiv="Cache-Control" content="no-cache">
+    <meta name="viewport" content="user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, width=device-width">
+    <link rel="shortcut icon" href="../favicon.ico">
+    <link rel="stylesheet" href="../style.css">
+
+    <!--
+ * Copyright 2026 Hancom Inc. All rights reserved.
+ *
+ * https://www.hancom.com/
+ -->
+<!-- SEO / 소셜 공유 meta (정적 KO) -->
+    <link rel="alternate" hreflang="en" href="https://tt.hancomtaja.com/en/" />
+    <link rel="alternate" hreflang="ko" href="https://tt.hancomtaja.com/ko/" />
+    <link rel="alternate" hreflang="x-default" href="https://tt.hancomtaja.com/" />
+    <link rel="icon" href="https://www.hancomtaja.com/favicon.ico">
+    <meta name="robots" content="index,follow">
+    <meta name="twitter:card" content="summary">
+    <meta property="og:url" content="https://www.hancomtaja.com">
+    <meta property="og:image" content="https://www.hancomtaja.com/og_image.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="author" content="Hancom Inc.">
+    <meta name="image" content="https://www.hancomtaja.com/og_image.png">
+    <meta name="url" content="https://www.hancomtaja.com">
+    <meta name="keywords" content="한컴타자연습, 타자연습, 한컴, 한컴타자, 한글타자연습, 타자게임, 영어타자연습, 타자연습다운로드, 무료타자연습, 타자검정, 한컴타자연습게임, 한컴타자게임">
+    <meta property="twitter:image" content="https://www.hancomtaja.com/og_image.png">
+    <meta property="og:title" content="한컴타자 – 한컴의 타자 연습">
+    <meta name="twitter:title" content="한컴타자 – 한컴의 타자 연습">
+    <meta name="description" content="재미있는 게임으로 타자를 연습하고 순발력도 발휘해 보세요!">
+    <meta property="og:description" content="재미있는 게임으로 타자를 연습하고 순발력도 발휘해 보세요!">
+    <meta name="twitter:description" content="재미있는 게임으로 타자를 연습하고 순발력도 발휘해 보세요!">
+
+    <!-- 환경별 API 설정 (빌드 시 생성) -->
+    <script src="../config.js"></script>
+
+    <!-- 프로젝트별 설정: locale, 제목, 가이드 링크 등 -->
+    <script src="../loading-config.js"></script>
+
+    <!-- 팁 데이터 -->
+    <script src="../tips.js"></script>
+      <link rel="stylesheet" href="../project_style.css">
+  </head>
+  <body style="text-align: center">
+
+    <div id="unity-container" class="unity-desktop">
+      <canvas id="unity-canvas" style="width: 100%; height: 100%; background: #FFFFFF"></canvas>
+    </div>
+
+    <!-- 로딩 화면 (공통 디자인) -->
+    <div id="loading-wrap" class="loading-wrap">
+
+      <div class="loading-header">
+        <img src="../assets/intro_logo.svg" alt="한컴타자 로고" />
+        <h2 id="loading-tit"></h2>
+      </div>
+
+      <div class="loading-main">
+        <div class="loading-stage">
+
+          <div class="loading-tip">
+            <span class="tip-label"></span>
+            <p id="tip-text" class="tip-text"></p>
+          </div>
+
+          <div class="loading-object">
+            <div class="loading-char" id="loading-char">
+              <img src="" alt="" />
+              <img src="" alt="" />
+            </div>
+
+            <img src="" alt="" id="loading-char-flower" class="loading-char-flower" />
+          </div>
+
+          <div id="progress-bar" class="progress-bar">
+            <span id="progress-bar-full" class="bar"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="loading-footer">
+        <div class="loading-object"></div>
+
+        <a id="loading-ad-pc" class="loading-ad" content="CSS CONTENT">
+          <img src="" alt="" />
+        </a>
+
+        <a id="loading-ad-mo" class="loading-ad" content="CSS CONTENT">
+          <img src="" alt="" />
+        </a>
+
+        <div class="loading-guide">
+          <div id="guide-desc"></div>
+        </div>
+      </div>
+      
+    </div>
+
+    <!-- 로딩 화면 공통 로직 (DOM 로드 후 실행) -->
+    <script src="../intro.js"></script>
+
+    <!-- 로딩 배너 광고 로드 (loading-config.js의 adLocation 설정 시 표시) -->
+    <script src="../loading-ads.js"></script>
+
+    <!-- Unity 빌드 설정 및 인스턴스 로드 (공통) -->
+    <script>
+      var buildUrl = "../Build";
+      var loaderUrl = buildUrl + "/Taja.loader.e4bd2e95.js?id=3.8.4";
+      var config = {
+        dataUrl: buildUrl + "/Taja.data.720c4aa1.unityweb?id=3.8.4",
+        frameworkUrl: buildUrl + "/Taja.framework.js.f395c341.unityweb?id=3.8.4",
+        codeUrl: buildUrl + "/Taja.wasm.2b9c9b05.unityweb?id=3.8.4",
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: "Hancom",
+        productName: "Taja",
+        productVersion: "3.8.4",
+      };
+
+      var canvas       = document.querySelector('#unity-canvas');
+      var loadingWrap  = document.querySelector('#loading-wrap');
+      var progressBar  = document.querySelector('#progress-bar');
+      var progressFull = document.querySelector('#progress-bar-full');
+
+      var myGameInstance = null;
+
+      // --- 프로그레스 바 커스텀 로딩 시스템 ---
+      // Unity 로드: 0~70%, 커스텀 항목: 70~100%
+      // 커스텀 항목은 loading-config.js의 UnityWebglTemplateConfig.customLoadingItems 로 등록
+      // 완료 처리는 project.js 등에서 window.completeLoadingItem('itemName') 호출
+      var _templateConfig = window.UnityWebglTemplateConfig || {};
+      var UNITY_PROGRESS_MAX = 70;
+      var CUSTOM_PROGRESS_MAX = 30;
+      // displayDuration 대기 시간 동안 채울 분량(%). _loadingMinDisplayMs 가 세팅되어 있으면
+      // progress bar 가 (100 - RESERVED_PROGRESS)% 에서 멈추고, _fadeOutLoading 진입 시 100%까지 부드럽게 채움.
+      var RESERVED_PROGRESS = 5;
+      var _currentProgress = 0;
+      var _fadeStarted = false;
+
+      var _customItemNames = Array.isArray(_templateConfig.customLoadingItems) ? _templateConfig.customLoadingItems : [];
+      var _customItems = {};
+      var _customItemCount = _customItemNames.length;
+      var _completedItemCount = 0;
+      var _unityLoaded = false;
+
+      _customItemNames.forEach(function (name) {
+        _customItems[name] = { done: false };
+      });
+
+      function _progressCap() {
+        if (_fadeStarted) return 100;
+        return window._loadingMinDisplayMs ? (100 - RESERVED_PROGRESS) : 100;
+      }
+
+      function _setProgress(percent) {
+        var capped = Math.min(_progressCap(), percent);
+        _currentProgress = Math.max(_currentProgress, capped);
+        progressBar.style.display = '';
+        progressFull.style.width = _currentProgress + '%';
+      }
+
+      function _fadeOutLoading() {
+        // loading-ads.js가 displayDuration을 받으면 window._loadingMinDisplayMs로 세팅한다.
+        // 페이지 시작(performance.now() 기준)부터 그 시간만큼 유지되도록, 남은 progress를
+        // wait 시간 동안 채워서 "바는 다 찼는데 페이지가 안 넘어가는" 어색함을 줄임.
+        _fadeStarted = true;
+        var minMs = window._loadingMinDisplayMs || 0;
+        var wait = Math.max(0, minMs - performance.now());
+        var fillDuration = (_currentProgress < 100) ? Math.max(wait, 200) : wait;
+
+        if (_currentProgress < 100) {
+          var startProgress = _currentProgress;
+          var startTime = performance.now();
+          (function _fillStep(now) {
+            var t = Math.min((now - startTime) / fillDuration, 1);
+            var eased = 1 - Math.pow(1 - t, 3);
+            _setProgress(startProgress + (100 - startProgress) * eased);
+            if (t < 1) requestAnimationFrame(_fillStep);
+          })(performance.now());
+        }
+
+        setTimeout(function () { loadingWrap.classList.add('fadeout'); }, fillDuration + 1000);
+        setTimeout(function () { loadingWrap.style.display = 'none'; }, fillDuration + 2000);
+      }
+
+      // 커스텀 항목 완료 처리 (project.js 등에서 호출)
+      window.completeLoadingItem = function (itemName) {
+        if (!_customItems[itemName] || _customItems[itemName].done) return;
+        _customItems[itemName].done = true;
+        _completedItemCount++;
+        var customProgress = (_completedItemCount / _customItemCount) * CUSTOM_PROGRESS_MAX;
+        _setProgress(UNITY_PROGRESS_MAX + customProgress);
+        if (_completedItemCount >= _customItemCount && _unityLoaded) {
+          _fadeOutLoading();
+        }
+      };
+
+      // 커스텀 항목 없을 때 70→100 자연스럽게 채우기
+      function _autoFillToComplete(callback) {
+        var target = 100;
+        var duration = 800;
+        var start = _currentProgress;
+        var startTime = performance.now();
+        function step(now) {
+          var elapsed = now - startTime;
+          var ratio = Math.min(elapsed / duration, 1);
+          var eased = 1 - Math.pow(1 - ratio, 3);
+          _setProgress(start + (target - start) * eased);
+          if (ratio < 1) {
+            requestAnimationFrame(step);
+          } else {
+            callback();
+          }
+        }
+        requestAnimationFrame(step);
+      }
+
+      var loaderScript = document.createElement('script');
+      loaderScript.src = loaderUrl;
+      loaderScript.onload = function () {
+        createUnityInstance(canvas, config, function (progress) {
+          _setProgress(UNITY_PROGRESS_MAX * progress);
+        }).then(function (unityInstance) {
+          myGameInstance = unityInstance;
+          _unityLoaded = true;
+
+          if (_customItemCount > 0) {
+            // 커스텀 항목이 있으면 이미 다 완료됐는지 확인
+            if (_completedItemCount >= _customItemCount) {
+              _fadeOutLoading();
+            }
+          } else {
+            // 커스텀 항목 없으면 자연스럽게 100까지 채운 후 fadeout
+            _autoFillToComplete(function () { _fadeOutLoading(); });
+          }
+
+          if (typeof window.onUnityLoaded === 'function') {
+            window.onUnityLoaded(unityInstance);
+          }
+        });
+      };
+      document.body.appendChild(loaderScript);
+    </script>
+
+    <!-- 프로젝트별 기능 코드: 이벤트 핸들러, 광고 등 -->
+    <script src="../project.js"></script>
+
+      <!-- WebGLConfig:external.html -->
+    <!--
+ * Copyright 2026 Hancom Inc. All rights reserved.
+ *
+ * https://www.hancom.com/
+ -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-MH6CZVL" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<script src="https://sdk.amazonaws.com/js/aws-sdk-2.1255.0.min.js"></script>
+<script type="text/javascript" src="https://cdnet.nasmob.com/axssp/websdk/v1/admixer.min.js"></script>
+<script src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6362509959519821"></script>
+<div id="ads-area-300by600" style="display:none"></div>
+<div id="ads-area-300by250" style="display:none"></div>
+<div id="admixer-area" style="display:none"></div>
+  </body>
+</html>
