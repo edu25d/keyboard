@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   type CorrectionMode,
   type EngineSessionState,
+  type StageSetsConfig,
   TypingEngine,
 } from '../engine/TypingEngine';
 
@@ -9,16 +10,16 @@ export interface UseTypingEngineOptions {
   stageId: string;
   correctionMode: CorrectionMode;
   syllablePool: readonly string[];
+  sets?: StageSetsConfig;
   enableHomeCheckin?: boolean;
   onSessionComplete?: (state: EngineSessionState) => void;
 }
-
-const HOME_CHECKIN_SECONDS = 5;
 
 export function useTypingEngine({
   stageId,
   correctionMode,
   syllablePool,
+  sets,
   enableHomeCheckin = true,
   onSessionComplete,
 }: UseTypingEngineOptions) {
@@ -30,23 +31,21 @@ export function useTypingEngine({
         stageId,
         correctionMode,
         syllablePool,
+        sets,
         isHomeCheckinActive: enableHomeCheckin,
+        enableSetBreaks: true,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [stageId, correctionMode, syllablePool, enableHomeCheckin, sessionNonce],
+    [stageId, correctionMode, syllablePool, sets, enableHomeCheckin, sessionNonce],
   );
 
   const [state, setState] = useState<EngineSessionState>(() => engine.getState());
-  const [checkinRemainingSec, setCheckinRemainingSec] = useState(
-    enableHomeCheckin ? HOME_CHECKIN_SECONDS : 0,
-  );
   const shakeTimerRef = useRef<number | null>(null);
   const onCompleteRef = useRef(onSessionComplete);
   onCompleteRef.current = onSessionComplete;
 
   useEffect(() => {
     setState(engine.getState());
-    setCheckinRemainingSec(enableHomeCheckin ? HOME_CHECKIN_SECONDS : 0);
 
     const unsubState = engine.subscribe((next) => {
       setState(next);
@@ -74,49 +73,24 @@ export function useTypingEngine({
         shakeTimerRef.current = null;
       }
     };
-  }, [engine, enableHomeCheckin]);
-
-  // 5초 F/J 홈 포지션 체크인 카운트다운
-  useEffect(() => {
-    if (!state.isHomeCheckinActive) {
-      setCheckinRemainingSec(0);
-      return;
-    }
-
-    const timer = window.setInterval(() => {
-      setCheckinRemainingSec((prev) => {
-        if (prev <= 1) {
-          engine.completeHomeCheckin();
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
-    return () => window.clearInterval(timer);
-  }, [engine, state.isHomeCheckinActive]);
-
-  const allowedKeyCodes = useMemo(() => {
-    const codes = new Set<string>();
-    for (const item of state.queue) {
-      for (const code of item.keyCodes) {
-        codes.add(code);
-      }
-    }
-    if (correctionMode === 'backspace') {
-      codes.add('Backspace');
-    }
-    return codes;
-  }, [state.queue, correctionMode]);
+  }, [engine]);
 
   const handleContainerKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLElement>) => {
       // 브라우저 기본 IME 조합창 및 스크롤(Space 등) 원천 차단
       if (
         e.code.startsWith('Key') ||
+        e.code.startsWith('Digit') ||
         e.code === 'Space' ||
         e.code === 'Backspace' ||
+        e.code === 'Minus' ||
+        e.code === 'Equal' ||
         e.code === 'Semicolon' ||
+        e.code === 'Quote' ||
+        e.code === 'BracketLeft' ||
+        e.code === 'BracketRight' ||
+        e.code === 'Backslash' ||
+        e.code === 'Enter' ||
         e.code === 'Comma' ||
         e.code === 'Period' ||
         e.code === 'Slash'
@@ -144,16 +118,19 @@ export function useTypingEngine({
     engine.completeHomeCheckin();
   }, [engine]);
 
+  const continueNextSet = useCallback(() => {
+    engine.completeSetBreak();
+  }, [engine]);
+
   const restartSession = useCallback(() => {
     setSessionNonce((n) => n + 1);
   }, []);
 
   return {
     state,
-    checkinRemainingSec,
-    allowedKeyCodes,
     handleContainerKeyDown,
     skipHomeCheckin,
+    continueNextSet,
     restartSession,
   };
 }

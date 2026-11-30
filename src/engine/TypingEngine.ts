@@ -26,6 +26,7 @@ export interface EngineSessionState {
 
   // 화면 피드백 상태
   morphingDisplayChar: string;
+  errorJamo: string;
   activeFinger: FingerId;
   targetKeyCode: string;
   targetNeedsShift: boolean;
@@ -33,6 +34,7 @@ export interface EngineSessionState {
   isErrorShake: boolean;
   isCapsLocked: boolean;
   isHomeCheckinActive: boolean;
+  isSetBreakActive: boolean;
   isSessionCompleted: boolean;
 
   // 세션 지표
@@ -63,11 +65,22 @@ export type TypingEngineEvent =
       correctKeystrokes: number;
     };
 
+export interface StageSetsConfig {
+  /** 1세트(4글자) 출제 풀 */
+  intro: readonly string[];
+  /** 2세트(4글자) 출제 풀 */
+  practice: readonly string[];
+  /** 3세트(4글자) 출제 풀 (미지정 시 전체 풀) */
+  review?: readonly string[];
+}
+
 export interface TypingEngineConfig {
   stageId: string;
   correctionMode: CorrectionMode;
   syllablePool: readonly string[];
+  sets?: StageSetsConfig;
   isHomeCheckinActive?: boolean;
+  enableSetBreaks?: boolean;
   totalCount?: number;
   fixedCount?: number;
   rng?: () => number;
@@ -127,13 +140,79 @@ function createSyllableTarget(char: string, index: number): SyllableTarget {
   };
 }
 
+export const SET_SIZE = 4;
+export const TOTAL_SETS = 3;
+
+function pickWithoutAdjacentDuplicate(
+  candidates: readonly string[],
+  lastChar: string | undefined,
+  rng: () => number,
+): string[] {
+  const pool = shuffleWithRng(candidates, rng);
+  if (
+    lastChar !== undefined &&
+    pool.length > 1 &&
+    Array.from(pool[0])[0] === lastChar
+  ) {
+    const swapIdx = pool.findIndex((item) => Array.from(item)[0] !== lastChar);
+    if (swapIdx > 0) {
+      [pool[0], pool[swapIdx]] = [pool[swapIdx], pool[0]];
+    }
+  }
+  return pool;
+}
+
+function fillSetFromPool(
+  pool: readonly string[],
+  count: number,
+  lastChar: string | undefined,
+  rng: () => number,
+  fallbackPool?: readonly string[],
+): string[] {
+  const result: string[] = [];
+  const usedItems = new Set<string>();
+  let prev = lastChar;
+  let guard = 0;
+
+  while (result.length < count && guard < 64) {
+    guard += 1;
+    const remaining = count - result.length;
+    const fitting = pool.filter((item) => Array.from(item).length <= remaining);
+    const unusedFitting = fitting.filter((item) => !usedItems.has(item));
+    const primary = unusedFitting.length > 0 ? unusedFitting : fitting;
+
+    const source =
+      primary.length > 0
+        ? primary
+        : (fallbackPool ?? []).filter(
+            (item) => Array.from(item).length <= remaining,
+          );
+
+    if (source.length === 0) break;
+
+    const candidates = pickWithoutAdjacentDuplicate(source, prev, rng);
+    const picked = candidates[0];
+    usedItems.add(picked);
+
+    for (const ch of Array.from(picked)) {
+      if (result.length >= count) break;
+      result.push(ch);
+      prev = ch;
+    }
+  }
+
+  return result;
+}
+
 /**
- * 1세션 10글자 출제 큐를 생성합니다.
- * 전반 4개는 학습용 고정 순서, 후반 6개는 셔플된 인출 테스트 순서로 구성됩니다.
+ * 1세션 12글자(4개씩 3세트) 출제 큐를 생성합니다.
+ * - sets가 주어지면 1·2·3세트 모두 각 세트의 풀 범위 내에서 인접 중복 없이 랜덤 추출합니다.
+ * - sets가 없으면 1세트(전반 4개) 고정 + 2~3세트(후반 8개) 인접 중복 방지 셔플로 구성합니다.
  */
 export function buildSessionQueue(
   pool: readonly string[],
   options?: {
+    sets?: StageSetsConfig;
     totalCount?: number;
     fixedCount?: number;
     rng?: () => number;
@@ -143,9 +222,33 @@ export function buildSessionQueue(
     throw new Error('syllablePool must not be empty');
   }
 
-  const totalCount = options?.totalCount ?? 10;
-  const fixedCount = Math.min(options?.fixedCount ?? 4, totalCount);
   const rng = options?.rng ?? Math.random;
+
+  if (options?.sets && options.totalCount === undefined) {
+    const { intro, practice, review } = options.sets;
+    const set1 = fillSetFromPool(intro, SET_SIZE, undefined, rng);
+    const set2 = fillSetFromPool(
+      practice,
+      SET_SIZE,
+      set1[set1.length - 1],
+      rng,
+      intro,
+    );
+    const reviewSource = review && review.length > 0 ? review : pool;
+    const set3 = fillSetFromPool(
+      reviewSource,
+      SET_SIZE,
+      set2[set2.length - 1],
+      rng,
+      intro,
+    );
+    return [...set1, ...set2, ...set3].map((char, idx) =>
+      createSyllableTarget(char, idx),
+    );
+  }
+
+  const totalCount = options?.totalCount ?? SET_SIZE * TOTAL_SETS;
+  const fixedCount = Math.min(options?.fixedCount ?? SET_SIZE, totalCount);
 
   const selected: string[] = [];
 
@@ -155,11 +258,13 @@ export function buildSessionQueue(
 
   const remaining = totalCount - fixedCount;
   if (remaining > 0) {
-    const shuffledPool: string[] = [];
-    while (shuffledPool.length < remaining) {
-      shuffledPool.push(...shuffleWithRng(pool, rng));
-    }
-    selected.push(...shuffledPool.slice(0, remaining));
+    const shuffled = fillSetFromPool(
+      pool,
+      remaining,
+      selected[selected.length - 1],
+      rng,
+    );
+    selected.push(...shuffled);
   }
 
   return selected.map((char, idx) => createSyllableTarget(char, idx));
@@ -168,12 +273,15 @@ export function buildSessionQueue(
 export class TypingEngine {
   private state: EngineSessionState;
   private readonly sound: SoundPlayer;
+  private readonly enableSetBreaks: boolean;
   private readonly stateListeners = new Set<(state: EngineSessionState) => void>();
   private readonly eventListeners = new Set<(event: TypingEngineEvent) => void>();
 
   constructor(config: TypingEngineConfig) {
     this.sound = config.sound ?? soundSynth;
+    this.enableSetBreaks = config.enableSetBreaks ?? false;
     const queue = buildSessionQueue(config.syllablePool, {
+      sets: config.sets,
       totalCount: config.totalCount,
       fixedCount: config.fixedCount,
       rng: config.rng,
@@ -190,6 +298,7 @@ export class TypingEngine {
       currentSyllableIndex: 0,
       currentStrokeIndex: 0,
       morphingDisplayChar: '',
+      errorJamo: '',
       activeFinger: firstFinger,
       targetKeyCode: firstKeyCode,
       targetNeedsShift: firstNeedsShift,
@@ -197,6 +306,7 @@ export class TypingEngine {
       isErrorShake: false,
       isCapsLocked: false,
       isHomeCheckinActive: config.isHomeCheckinActive ?? false,
+      isSetBreakActive: false,
       isSessionCompleted: false,
       totalKeystrokes: 0,
       correctKeystrokes: 0,
@@ -233,6 +343,12 @@ export class TypingEngine {
     this.notifyState();
   }
 
+  public completeSetBreak(): void {
+    if (!this.state.isSetBreakActive) return;
+    this.state.isSetBreakActive = false;
+    this.notifyState();
+  }
+
   public clearErrorShake(): void {
     if (!this.state.isErrorShake) return;
     this.state.isErrorShake = false;
@@ -261,6 +377,15 @@ export class TypingEngine {
       return;
     }
 
+    if (this.state.isSetBreakActive) {
+      if (input.code === 'Space') {
+        this.completeSetBreak();
+      } else if (capsChanged) {
+        this.notifyState();
+      }
+      return;
+    }
+
     if (this.state.isSessionCompleted) {
       if (capsChanged) this.notifyState();
       return;
@@ -274,6 +399,7 @@ export class TypingEngine {
       if (input.code === 'Backspace') {
         this.state.isErrorState = false;
         this.state.isErrorShake = false;
+        this.state.errorJamo = '';
         this.syncTargetGuides();
         this.sound.playHit();
         this.emitEvent({
@@ -285,6 +411,21 @@ export class TypingEngine {
       } else {
         this.state.isErrorShake = true;
         this.sound.playMiss();
+        this.notifyState();
+      }
+      return;
+    }
+
+    // 정상 상태에서 Backspace 입력 시 오타로 처리하지 않고 직전 타수를 지움
+    if (input.code === 'Backspace') {
+      if (this.state.currentStrokeIndex > 0) {
+        this.state.currentStrokeIndex -= 1;
+        this.state.morphingDisplayChar = getMorphingDisplayChar(
+          currentTarget.char,
+          this.state.currentStrokeIndex,
+        );
+        this.syncTargetGuides();
+        this.sound.playHit();
         this.notifyState();
       }
       return;
@@ -336,6 +477,12 @@ export class TypingEngine {
           });
         } else {
           this.state.morphingDisplayChar = '';
+          if (
+            this.enableSetBreaks &&
+            this.state.currentSyllableIndex % SET_SIZE === 0
+          ) {
+            this.state.isSetBreakActive = true;
+          }
           this.syncTargetGuides();
         }
       } else {
@@ -365,6 +512,7 @@ export class TypingEngine {
 
     if (this.state.correctionMode === 'backspace') {
       this.state.isErrorState = true;
+      this.state.errorJamo = this.getInputDisplayChar(input);
       this.state.activeFinger = KEYBOARD_SSOT.Backspace.finger;
       this.state.targetKeyCode = 'Backspace';
       this.state.targetNeedsShift = false;
@@ -379,6 +527,26 @@ export class TypingEngine {
       mode: this.state.correctionMode,
     });
     this.notifyState();
+  }
+
+  private getInputDisplayChar(input: KeyInput): string {
+    const keyConfig = KEYBOARD_SSOT[input.code];
+    if (!keyConfig) return '✕';
+
+    if (input.shiftKey && keyConfig.charKoShift) {
+      return keyConfig.charKoShift;
+    }
+    if (input.shiftKey && keyConfig.charShift) {
+      return keyConfig.charShift;
+    }
+    if (
+      keyConfig.code === 'Backspace' ||
+      keyConfig.code === 'Enter' ||
+      keyConfig.code === 'Space'
+    ) {
+      return '✕';
+    }
+    return keyConfig.charKo;
   }
 
   private syncTargetGuides(): void {

@@ -1,6 +1,8 @@
 @import "tailwindcss";
 
 @theme {
+  --font-sans: "Nanum Gothic", ui-sans-serif, system-ui, sans-serif;
+
   /* 시안 3-3 소프트 마카롱 톤 팔레트 (TECH_SPEC v1.2) */
   --color-macaron-skin: #fdd9c1;
   --color-macaron-skin-stroke: #e2b99e;
@@ -30,6 +32,16 @@
   50% { box-shadow: 0 0 0 6px rgba(255, 155, 133, 0); }
 }
 
+@keyframes wedge-bounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes halo-pulse {
+  0%, 100% { opacity: 0.6; }
+  50% { opacity: 0.92; }
+}
+
 .animate-finger-shake {
   animation: finger-shake 0.3s ease-in-out;
 }
@@ -42,10 +54,20 @@
   animation: target-ring-pulse 1.4s ease-in-out infinite;
 }
 
+.animate-wedge-bounce {
+  animation: wedge-bounce 0.9s ease-in-out infinite;
+}
+
+.animate-halo-pulse {
+  animation: halo-pulse 1.5s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-finger-shake,
   .animate-stamp-bounce,
-  .animate-target-ring {
+  .animate-target-ring,
+  .animate-wedge-bounce,
+  .animate-halo-pulse {
     animation: none !important;
   }
 }

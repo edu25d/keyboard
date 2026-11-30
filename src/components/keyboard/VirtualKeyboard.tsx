@@ -1,33 +1,79 @@
 import {
+  type ColorGroup,
   KEYBOARD_ROWS,
   KEYBOARD_SSOT,
   type KeyConfig,
   THEME_PALETTE,
 } from '../../constants/keyboardLayout';
 
+const GROUP_BORDER_PALETTE: Record<
+  ColorGroup,
+  { prepared: string; target: string; ring: string }
+> = {
+  index: {
+    prepared: '#F78C72',
+    target: '#E85D3F',
+    ring: 'rgba(232, 93, 63, 0.25)',
+  },
+  middle: {
+    prepared: '#EAB33A',
+    target: '#C98A00',
+    ring: 'rgba(201, 138, 0, 0.25)',
+  },
+  ring: {
+    prepared: '#68C28B',
+    target: '#2E9E63',
+    ring: 'rgba(46, 158, 99, 0.25)',
+  },
+  pinky: {
+    prepared: '#72B5F5',
+    target: '#2B82E0',
+    ring: 'rgba(43, 130, 224, 0.25)',
+  },
+  thumb: {
+    prepared: '#E0A379',
+    target: '#C27442',
+    ring: 'rgba(194, 116, 66, 0.25)',
+  },
+};
+
 export interface VirtualKeyboardProps {
   targetKeyCode?: string;
   /** F/J 홈 체크인 등 복수 키를 동시에 강조할 때 사용 */
   highlightKeyCodes?: readonly string[];
+  /** 현재 글자에 쓰이는 키들 (살짝 밝게 준비 강조) */
+  preparedKeyCodes?: readonly string[];
   targetNeedsShift?: boolean;
   /** 현재 스테이지에서 허용된 키 집합 (미지정 시 전체 활성) */
   allowedKeyCodes?: ReadonlySet<string>;
   isErrorState?: boolean;
+  /** 3단계 이후 첫 오타 시 지우개 키 위 말풍선 안내 표시 */
+  showBackspaceCoachmark?: boolean;
 }
 
 const ROW_OFFSETS: Record<'row1' | 'row2' | 'row3' | 'row4', string> = {
   row1: 'pl-0',
-  row2: 'pl-5',
-  row3: 'pl-8',
-  row4: 'pl-12',
+  row2: 'pl-[31px]',
+  row3: 'pl-[46px]',
+  row4: 'pl-0',
+};
+
+const SPECIAL_KEY_WIDTHS: Record<string, string> = {
+  Backspace: 'w-[89px] h-[54px]',
+  Enter: 'w-[105px] h-[54px]',
+  ShiftLeft: 'w-[73px] h-[54px]',
+  ShiftRight: 'w-[73px] h-[54px]',
+  Space: 'w-[340px] h-11',
 };
 
 export function VirtualKeyboard({
   targetKeyCode,
   highlightKeyCodes,
+  preparedKeyCodes = [],
   targetNeedsShift = false,
   allowedKeyCodes,
   isErrorState = false,
+  showBackspaceCoachmark = false,
 }: VirtualKeyboardProps) {
   const isKeyHighlighted = (code: string): boolean => {
     if (highlightKeyCodes && highlightKeyCodes.length > 0) {
@@ -37,17 +83,34 @@ export function VirtualKeyboard({
   };
 
   const renderKeyCap = (config: KeyConfig) => {
-    const highlighted = isKeyHighlighted(config.code);
+    const isShiftKey =
+      config.code === 'ShiftLeft' || config.code === 'ShiftRight';
+    const highlighted =
+      isKeyHighlighted(config.code) || (isShiftKey && targetNeedsShift);
+    const isPrepared = !highlighted && preparedKeyCodes.includes(config.code);
     const isBackspaceGuide =
       isErrorState && config.code === 'Backspace' && highlighted;
     const isAllowed =
       !allowedKeyCodes ||
       allowedKeyCodes.has(config.code) ||
-      highlighted;
+      highlighted ||
+      isPrepared;
 
     const baseColor = THEME_PALETTE[config.colorGroup];
+    const borderColors = GROUP_BORDER_PALETTE[config.colorGroup];
     const isBackspace = config.code === 'Backspace';
+    const isEnter = config.code === 'Enter';
     const isSpace = config.code === 'Space';
+    const isWordKey = isBackspace || isEnter || isShiftKey || isSpace;
+    const sizeClass = SPECIAL_KEY_WIDTHS[config.code] ?? 'w-[58px] h-[54px]';
+    const shiftLabel = config.charKoShift ?? config.charShift;
+
+    const opacityClass =
+      highlighted || isPrepared
+        ? 'opacity-100'
+        : isAllowed
+          ? 'opacity-70'
+          : 'opacity-45';
 
     return (
       <div
@@ -56,28 +119,54 @@ export function VirtualKeyboard({
         style={{
           backgroundColor: isBackspaceGuide
             ? '#FECDD3'
-            : `${baseColor}CC`,
+            : highlighted
+              ? `${baseColor}D9`
+              : isPrepared
+                ? `${baseColor}B8`
+                : `${baseColor}80`,
+          borderColor: isBackspaceGuide
+            ? '#F43F5E'
+            : highlighted
+              ? borderColors.target
+              : isPrepared
+                ? borderColors.prepared
+                : undefined,
+          boxShadow: isBackspaceGuide
+            ? '0 0 0 3px rgba(244, 63, 94, 0.25)'
+            : highlighted
+              ? `0 0 0 3px ${borderColors.ring}`
+              : undefined,
         }}
         className={[
           'relative flex flex-col items-center justify-center rounded-xl border-2 select-none transition-all duration-150 shadow-sm',
-          isSpace
-            ? 'w-56 h-10'
-            : isBackspace
-              ? 'w-16 h-10'
-              : 'w-11 h-11',
-          !isAllowed ? 'opacity-50' : 'opacity-100',
+          sizeClass,
+          opacityClass,
           isBackspaceGuide
-            ? 'border-rose-500 ring-4 ring-rose-300/70 scale-105 z-10'
+            ? 'scale-[1.03] z-10'
             : highlighted
-              ? 'border-slate-800 scale-105 z-10 animate-target-ring'
+              ? 'scale-[1.02] z-10'
               : 'border-white/80',
         ].join(' ')}
       >
-        {/* 한글 자모 (상단/중앙) */}
+        {/* Shift 조합 자모/기호 (우측 상단 보조 표기) */}
+        {shiftLabel && !isWordKey && (
+          <span
+            className={[
+              'absolute top-1 right-1.5 text-[10px] font-bold leading-none',
+              targetNeedsShift && highlighted
+                ? 'text-rose-600 scale-110'
+                : 'text-slate-500/80',
+            ].join(' ')}
+          >
+            {shiftLabel}
+          </span>
+        )}
+
+        {/* 기본 한글 자모 또는 기능 키 라벨 */}
         <span
           className={[
             'font-bold leading-none text-slate-800',
-            isBackspace ? 'text-[11px]' : 'text-base',
+            isWordKey ? 'text-xs' : 'text-lg',
           ].join(' ')}
         >
           {isSpace
@@ -87,9 +176,9 @@ export function VirtualKeyboard({
               : config.charKo}
         </span>
 
-        {/* 영문 각인 (우측 하단 보조) */}
-        {!isSpace && !isBackspace && (
-          <span className="text-[9px] font-semibold text-slate-500 leading-none mt-0.5">
+        {/* 영문 각인 (한글 자모가 배정된 키에만 하단 보조 표기) */}
+        {!isWordKey && config.charKo !== config.charEn && (
+          <span className="text-[10px] font-semibold text-slate-500 leading-none mt-0.5">
             {config.charEn}
           </span>
         )}
@@ -101,12 +190,33 @@ export function VirtualKeyboard({
             className="absolute bottom-1 w-4 h-1 rounded-full bg-slate-700/80"
           />
         )}
+
+        {/* 첫 오타 지우개(←) 키 말풍선 코치마크 */}
+        {showBackspaceCoachmark && isBackspaceGuide && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="absolute bottom-full right-0 mb-2.5 w-60 px-3.5 py-2.5 rounded-2xl bg-rose-600 text-white text-xs font-bold leading-snug shadow-xl z-40 pointer-events-none animate-bounce"
+          >
+            <span>
+              틀렸을 땐 오른손 새끼손가락으로{' '}
+              <span className="underline decoration-amber-300 decoration-2 underline-offset-2">
+                지우개(←)
+              </span>
+              를 눌러 고쳐보세요!
+            </span>
+            <span
+              aria-hidden="true"
+              className="absolute -bottom-1.5 right-8 w-3 h-3 bg-rose-600 rotate-45"
+            />
+          </div>
+        )}
       </div>
     );
   };
 
   const renderRow = (rowKey: 'row1' | 'row2' | 'row3' | 'row4') => (
-    <div className={`flex items-center gap-1.5 ${ROW_OFFSETS[rowKey]}`}>
+    <div className={`flex items-center gap-1 ${ROW_OFFSETS[rowKey]}`}>
       {KEYBOARD_ROWS[rowKey].map((code) => {
         const config = KEYBOARD_SSOT[code];
         return config ? renderKeyCap(config) : null;
@@ -116,19 +226,14 @@ export function VirtualKeyboard({
 
   return (
     <div
-      className="flex flex-col items-center gap-1.5 p-3 rounded-2xl bg-white/85 backdrop-blur-sm border border-slate-200/90 shadow-md select-none"
+      className="flex flex-col items-start gap-1.5 p-3 rounded-2xl bg-white/90 backdrop-blur-sm border border-slate-200/90 shadow-md select-none"
       aria-label="두벌식 가상 키보드"
     >
       {renderRow('row1')}
       {renderRow('row2')}
       {renderRow('row3')}
       {renderRow('row4')}
-      <div className="flex items-center justify-center gap-2 pt-0.5">
-        {targetNeedsShift && (
-          <span className="px-2.5 py-1 rounded-lg bg-amber-100 border border-amber-400 text-amber-800 text-xs font-bold">
-            Shift +
-          </span>
-        )}
+      <div className="w-full flex items-center justify-center pt-0.5">
         {renderKeyCap(KEYBOARD_SSOT.Space)}
       </div>
     </div>

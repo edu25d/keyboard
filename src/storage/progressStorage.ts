@@ -10,6 +10,7 @@ export interface StudentProfile {
   unlockedStageIds: string[];
   clearedStageIds: string[];
   bestAccuracyByStage: Record<string, number>;
+  hasSeenBackspaceTip?: boolean;
   updatedAt: string;
 }
 
@@ -40,7 +41,7 @@ function createProfile(id: string, name: string, now: string): StudentProfile {
   return {
     id,
     name: name.trim() || '학생',
-    unlockedStageIds: ['1-A'],
+    unlockedStageIds: ['1'],
     clearedStageIds: [],
     bestAccuracyByStage: {},
     updatedAt: now,
@@ -79,7 +80,14 @@ export function loadProgress(storage = getBrowserStorage()): UserProgressV1 {
     if (!isValidProgressV1(parsed)) {
       return createDefaultProgress();
     }
-    return parsed;
+    return {
+      ...parsed,
+      profiles: parsed.profiles.map((p) =>
+        p.unlockedStageIds.includes('1')
+          ? p
+          : { ...p, unlockedStageIds: ['1', ...p.unlockedStageIds] },
+      ),
+    };
   } catch {
     return createDefaultProgress();
   }
@@ -172,6 +180,24 @@ export function recordStageResult(
   return {
     ...progress,
     profiles,
+    lastPlayedAt: now,
+  };
+}
+
+export function markBackspaceTipSeen(
+  progress: UserProgressV1,
+): UserProgressV1 {
+  const active = getActiveProfile(progress);
+  if (active.hasSeenBackspaceTip) return progress;
+
+  const now = new Date().toISOString();
+  return {
+    ...progress,
+    profiles: progress.profiles.map((profile) =>
+      profile.id === progress.activeProfileId
+        ? { ...profile, hasSeenBackspaceTip: true, updatedAt: now }
+        : profile,
+    ),
     lastPlayedAt: now,
   };
 }

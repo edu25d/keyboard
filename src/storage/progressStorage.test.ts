@@ -6,6 +6,7 @@ import {
   getActiveProfile,
   importProgressBackup,
   loadProgress,
+  markBackspaceTipSeen,
   recordStageResult,
   saveProgress,
   setActiveProfile,
@@ -42,7 +43,7 @@ describe('progressStorage', () => {
     const initial = loadProgress(storage);
     expect(initial.schemaVersion).toBe(1);
     expect(initial.profiles).toHaveLength(1);
-    expect(getActiveProfile(initial).unlockedStageIds).toEqual(['1-A']);
+    expect(getActiveProfile(initial).unlockedStageIds).toEqual(['1']);
 
     storage.setItem(STORAGE_KEY, '{broken-json');
     expect(loadProgress(storage).schemaVersion).toBe(1);
@@ -56,16 +57,16 @@ describe('progressStorage', () => {
     expect(progress.profiles).toHaveLength(2);
     expect(getActiveProfile(progress).name).toBe('민수');
 
-    progress = recordStageResult(progress, '1-A', 98, true, '1-B');
+    progress = recordStageResult(progress, '1', 98, true, '2');
     const active = getActiveProfile(progress);
-    expect(active.clearedStageIds).toContain('1-A');
-    expect(active.unlockedStageIds).toContain('1-B');
-    expect(active.bestAccuracyByStage['1-A']).toBe(98);
+    expect(active.clearedStageIds).toContain('1');
+    expect(active.unlockedStageIds).toContain('2');
+    expect(active.bestAccuracyByStage['1']).toBe(98);
 
     saveProgress(progress, storage);
     const reloaded = loadProgress(storage);
     expect(getActiveProfile(reloaded).name).toBe('민수');
-    expect(getActiveProfile(reloaded).unlockedStageIds).toContain('1-B');
+    expect(getActiveProfile(reloaded).unlockedStageIds).toContain('2');
 
     const switched = setActiveProfile(reloaded, 'student-1');
     expect(getActiveProfile(switched).name).toBe('기본 학생');
@@ -73,15 +74,24 @@ describe('progressStorage', () => {
 
   it('exports and imports v1 JSON backups and rejects invalid backups', () => {
     let progress = createDefaultProgress('2026-11-30T00:00:00Z');
-    progress = recordStageResult(progress, '1-A', 100, true, '1-B');
+    progress = recordStageResult(progress, '1', 100, true, '2');
 
     const json = exportProgressBackup(progress);
     const restored = importProgressBackup(json);
     expect(restored.schemaVersion).toBe(1);
-    expect(getActiveProfile(restored).bestAccuracyByStage['1-A']).toBe(100);
+    expect(getActiveProfile(restored).bestAccuracyByStage['1']).toBe(100);
 
     expect(() =>
       importProgressBackup(JSON.stringify({ app: 'other', version: 1 })),
     ).toThrow();
+  });
+
+  it('records one-time backspace tip dismissal per active profile', () => {
+    let progress = createDefaultProgress('2026-11-30T00:00:00Z');
+    expect(getActiveProfile(progress).hasSeenBackspaceTip).toBeUndefined();
+
+    const updated = markBackspaceTipSeen(progress);
+    expect(getActiveProfile(updated).hasSeenBackspaceTip).toBe(true);
+    expect(markBackspaceTipSeen(updated)).toBe(updated);
   });
 });

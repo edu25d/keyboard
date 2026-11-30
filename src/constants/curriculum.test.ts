@@ -10,27 +10,48 @@ import {
 import { getKeyLookupByJamo } from './keyboardLayout';
 
 describe('curriculum', () => {
-  it('defines 7 stages from 1-A through 5 with proper correction modes', () => {
+  it('defines 17 stages across foundation, finger_pillar, and integration phases', () => {
     expect(CURRICULUM_STAGES.map((s) => s.id)).toEqual([
-      '1-A',
-      '1-B',
-      '2-A',
-      '2-B',
+      '1',
+      '2',
       '3',
-      '4',
+      '4-1',
+      '4-2',
+      '4-3',
+      '4-4',
+      '4-5',
+      '4-6',
+      '4-7',
+      '4-8',
+      '4-9',
+      '4-10',
+      '4-11',
+      '4-12',
       '5',
+      '6',
     ]);
 
-    for (const stage of CURRICULUM_STAGES.slice(0, 4)) {
+    for (const stage of CURRICULUM_STAGES.slice(0, 2)) {
       expect(stage.correctionMode).toBe('guard');
+      expect(stage.kind).toBe('foundation');
     }
-    for (const stage of CURRICULUM_STAGES.slice(4)) {
+    expect(CURRICULUM_STAGES[2].correctionMode).toBe('backspace');
+    expect(CURRICULUM_STAGES[2].kind).toBe('foundation');
+
+    for (const stage of CURRICULUM_STAGES.slice(3, 15)) {
       expect(stage.correctionMode).toBe('backspace');
+      expect(stage.kind).toBe('finger_pillar');
+      expect(stage.allowedKeyCodes).toContain('Backspace');
+    }
+
+    for (const stage of CURRICULUM_STAGES.slice(15)) {
+      expect(stage.correctionMode).toBe('backspace');
+      expect(stage.kind).toBe('integration');
       expect(stage.allowedKeyCodes).toContain('Backspace');
     }
   });
 
-  it('includes every required physical key in allowedKeyCodes for each stage', () => {
+  it('includes every required physical key in allowedKeyCodes and mixes 2/3-stroke items in Phase 2', () => {
     for (const stage of CURRICULUM_STAGES) {
       const allowedSet = new Set(stage.allowedKeyCodes);
       for (const item of stage.syllablePool) {
@@ -40,31 +61,50 @@ describe('curriculum', () => {
           expect(allowedSet.has(lookup!.config.code)).toBe(true);
         }
       }
+
+      expect(stage.sets.intro.length).toBeGreaterThanOrEqual(4);
+      expect(stage.sets.practice.length).toBeGreaterThanOrEqual(4);
+
+      if (stage.kind === 'finger_pillar') {
+        const strokeCounts = stage.sets.intro.map((c) => decomposeText(c).length);
+        expect(strokeCounts.some((len) => len === 2)).toBe(true);
+        expect(strokeCounts.some((len) => len >= 3)).toBe(true);
+      }
     }
   });
 
   it('resolves stage lookup and next stage progression', () => {
-    expect(getStageById('3').backspaceOnboarding).toBeDefined();
-    expect(getNextStage('1-A')?.id).toBe('1-B');
-    expect(getNextStage('5')).toBeUndefined();
+    expect(getStageById('3').title).toBe('3단계 · 가운데 줄 완성');
+    expect(getNextStage('1')?.id).toBe('2');
+    expect(getNextStage('3')?.id).toBe('4-1');
+    expect(getNextStage('4-12')?.id).toBe('5');
+    expect(getNextStage('6')).toBeUndefined();
   });
 });
 
 describe('evaluateMasteryGate', () => {
-  it('passes at >= 95% and awards 2 or 3 stars', () => {
-    expect(MASTERY_ACCURACY_THRESHOLD).toBe(95);
+  it('passes at >= 80% (2 stars) and awards 3 stars at >= 90%', () => {
+    expect(MASTERY_ACCURACY_THRESHOLD).toBe(80);
 
-    const exact = evaluateMasteryGate(95);
-    expect(exact.passed).toBe(true);
-    expect(exact.stars).toBe(2);
+    const exactPass = evaluateMasteryGate(80);
+    expect(exactPass.passed).toBe(true);
+    expect(exactPass.stars).toBe(2);
+
+    const highTwo = evaluateMasteryGate(89);
+    expect(highTwo.passed).toBe(true);
+    expect(highTwo.stars).toBe(2);
+
+    const threeStars = evaluateMasteryGate(90);
+    expect(threeStars.passed).toBe(true);
+    expect(threeStars.stars).toBe(3);
 
     const perfect = evaluateMasteryGate(100);
     expect(perfect.passed).toBe(true);
     expect(perfect.stars).toBe(3);
   });
 
-  it('requires retry below 95%', () => {
-    const low = evaluateMasteryGate(94);
+  it('requires retry below 80%', () => {
+    const low = evaluateMasteryGate(79);
     expect(low.passed).toBe(false);
     expect(low.stars).toBe(1);
   });

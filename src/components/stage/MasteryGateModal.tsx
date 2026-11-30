@@ -1,13 +1,16 @@
+import { useEffect } from 'react';
 import {
   evaluateMasteryGate,
   type StageDefinition,
 } from '../../constants/curriculum';
+import { type StoryPanel } from '../../constants/stories';
 
 export interface MasteryGateModalProps {
   visible: boolean;
   accuracy: number;
   streakMax: number;
   nextStage?: StageDefinition;
+  storyPanel?: StoryPanel;
   onRetry: () => void;
   onNextStage: () => void;
 }
@@ -17,12 +20,28 @@ export function MasteryGateModal({
   accuracy,
   streakMax,
   nextStage,
+  storyPanel,
   onRetry,
   onNextStage,
 }: MasteryGateModalProps) {
-  if (!visible) return null;
-
   const evaluation = evaluateMasteryGate(accuracy);
+  const canAdvance = visible && evaluation.passed && Boolean(nextStage);
+
+  useEffect(() => {
+    if (!canAdvance) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.code === 'Space' && !e.repeat) {
+        e.preventDefault();
+        onNextStage();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [canAdvance, onNextStage]);
+
+  if (!visible) return null;
 
   return (
     <div
@@ -31,6 +50,19 @@ export function MasteryGateModal({
       className="absolute inset-0 z-40 flex items-center justify-center bg-slate-900/35 backdrop-blur-xs pointer-events-auto"
     >
       <div className="w-full max-w-md mx-4 p-6 rounded-3xl bg-white border-3 border-amber-300 shadow-2xl text-center space-y-4 animate-stamp-bounce">
+        {storyPanel && (
+          <div className="flex flex-col items-center gap-2">
+            <img
+              src={storyPanel.image}
+              alt={storyPanel.caption}
+              className="w-28 h-28 rounded-2xl object-cover border-2 border-amber-200 shadow-sm"
+            />
+            <p className="text-xs font-bold text-amber-700">
+              “{storyPanel.caption}”
+            </p>
+          </div>
+        )}
+
         {/* 별점 표시 */}
         <div className="flex items-center justify-center gap-2 text-3xl">
           {[1, 2, 3].map((idx) => (
@@ -83,6 +115,14 @@ export function MasteryGateModal({
             </button>
           )}
         </div>
+        {evaluation.passed && nextStage && (
+          <p className="text-xs text-slate-500">
+            <span className="px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800 font-bold">
+              스페이스 바
+            </span>
+            를 누르면 바로 다음 단계로 넘어가요!
+          </p>
+        )}
       </div>
     </div>
   );

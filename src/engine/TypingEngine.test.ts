@@ -16,15 +16,69 @@ function createMockSound(): SoundPlayer {
 }
 
 describe('buildSessionQueue', () => {
-  it('creates 10 items with first 4 fixed and last 6 shuffled', () => {
+  it('creates 12 items (4 per set x 3 sets) with first 4 fixed and last 8 shuffled', () => {
     const pool = ['로', '러', '호', '허'];
     const queue = buildSessionQueue(pool, { rng: () => 0.42 });
 
-    expect(queue).toHaveLength(10);
+    expect(queue).toHaveLength(12);
     expect(queue.slice(0, 4).map((q) => q.char)).toEqual(['로', '러', '호', '허']);
     for (const item of queue.slice(4)) {
       expect(pool).toContain(item.char);
     }
+    for (let i = 1; i < queue.length; i++) {
+      expect(queue[i].char).not.toBe(queue[i - 1].char);
+    }
+  });
+
+  it('builds 3 randomized sets when sets config is provided without adjacent duplicates', () => {
+    const sets = {
+      intro: ['로', '러', '호', '허'],
+      practice: ['롤', '헐', '홀', '럴'],
+      review: ['로', '러', '호', '허', '롤', '헐', '홀', '럴'],
+    };
+    const queue = buildSessionQueue(['로', '러', '호', '허', '롤', '헐', '홀', '럴'], {
+      sets,
+      rng: () => 0.37,
+    });
+
+    expect(queue).toHaveLength(12);
+    for (const item of queue.slice(0, 4)) {
+      expect(sets.intro).toContain(item.char);
+    }
+    for (const item of queue.slice(4, 8)) {
+      expect(sets.practice).toContain(item.char);
+    }
+    for (const item of queue.slice(8, 12)) {
+      expect(sets.review).toContain(item.char);
+    }
+    for (let i = 1; i < queue.length; i++) {
+      expect(queue[i].char).not.toBe(queue[i - 1].char);
+    }
+  });
+
+  it('splits 2-syllable and 3-syllable word pools into 1-char targets keeping 4 cards per set', () => {
+    const sets = {
+      intro: ['까', '꼬', '땀', '빵'],
+      practice: ['나무', '바다', '구름', '토끼'],
+      review: ['도토리', '다람쥐', '무지개'],
+    };
+    const queue = buildSessionQueue(
+      ['까', '꼬', '땀', '빵', '나무', '바다', '구름', '토끼', '도토리', '다람쥐', '무지개'],
+      { sets, rng: () => 0.25 },
+    );
+
+    expect(queue).toHaveLength(12);
+    for (const item of queue) {
+      expect(Array.from(item.char)).toHaveLength(1);
+    }
+    const set2Word = queue.slice(4, 6).map((q) => q.char).join('');
+    const set2WordB = queue.slice(6, 8).map((q) => q.char).join('');
+    expect(sets.practice).toContain(set2Word);
+    expect(sets.practice).toContain(set2WordB);
+
+    const set3Word = queue.slice(8, 11).map((q) => q.char).join('');
+    expect(sets.review).toContain(set3Word);
+    expect(sets.intro).toContain(queue[11].char);
   });
 });
 
@@ -118,10 +172,12 @@ describe('TypingEngine', () => {
     });
     engine.onEvent((e) => events.push(e));
 
-    // Miss on 'ㅁ' (KeyA) by pressing KeyS
+    // Miss on 'ㅁ' (KeyA) by pressing KeyS -> errorJamo is 'ㄴ', morphingDisplayChar stays ''
     engine.handleKeyDown({ code: 'KeyS' });
     let state = engine.getState();
     expect(state.isErrorState).toBe(true);
+    expect(state.morphingDisplayChar).toBe('');
+    expect(state.errorJamo).toBe('ㄴ');
     expect(state.activeFinger).toBe('right_pinky');
     expect(state.targetKeyCode).toBe('Backspace');
     expect(sound.playMiss).toHaveBeenCalledTimes(1);
@@ -132,18 +188,48 @@ describe('TypingEngine', () => {
     expect(engine.getState().currentStrokeIndex).toBe(0);
     expect(sound.playMiss).toHaveBeenCalledTimes(2);
 
-    // Pressing Backspace clears error state and restores KeyA target
+    // Pressing Backspace clears error state and errorJamo, and restores KeyA target
     engine.handleKeyDown({ code: 'Backspace' });
     state = engine.getState();
     expect(state.isErrorState).toBe(false);
     expect(state.isErrorShake).toBe(false);
+    expect(state.morphingDisplayChar).toBe('');
+    expect(state.errorJamo).toBe('');
     expect(state.targetKeyCode).toBe('KeyA');
     expect(state.activeFinger).toBe('left_pinky');
     expect(events.some((e) => e.type === 'backspace_cleared')).toBe(true);
 
-    // Now KeyA succeeds
+    // Now KeyA succeeds -> 'ㅁ', then miss 'ㅣ' with KeyK ('ㅏ') -> morphingDisplayChar stays 'ㅁ', errorJamo is 'ㅏ'
     engine.handleKeyDown({ code: 'KeyA' });
     expect(engine.getState().morphingDisplayChar).toBe('ㅁ');
+
+    engine.handleKeyDown({ code: 'KeyK' });
+    state = engine.getState();
+    expect(state.isErrorState).toBe(true);
+    expect(state.morphingDisplayChar).toBe('ㅁ');
+    expect(state.errorJamo).toBe('ㅏ');
+
+    // Backspace clears errorJamo 'ㅏ' and keeps 'ㅁ'
+    engine.handleKeyDown({ code: 'Backspace' });
+    state = engine.getState();
+    expect(state.isErrorState).toBe(false);
+    expect(state.morphingDisplayChar).toBe('ㅁ');
+    expect(state.errorJamo).toBe('');
+
+    // Pressing Backspace when not in error state erases the last typed stroke ('ㅁ' -> '') without counting as a miss
+    engine.handleKeyDown({ code: 'Backspace' });
+    state = engine.getState();
+    expect(state.isErrorState).toBe(false);
+    expect(state.currentStrokeIndex).toBe(0);
+    expect(state.morphingDisplayChar).toBe('');
+    expect(state.targetKeyCode).toBe('KeyA');
+
+    // Pressing Backspace at stroke 0 is a no-op
+    const prevTotal = state.totalKeystrokes;
+    engine.handleKeyDown({ code: 'Backspace' });
+    state = engine.getState();
+    expect(state.isErrorState).toBe(false);
+    expect(state.totalKeystrokes).toBe(prevTotal);
   });
 
   it('handles home check-in, CapsLock detection, and full session completion', () => {

@@ -6,20 +6,21 @@ import { CapsLockBanner } from './components/stage/CapsLockBanner';
 import { HomeCheckinOverlay } from './components/stage/HomeCheckinOverlay';
 import { MasteryGateModal } from './components/stage/MasteryGateModal';
 import { ProfileModal } from './components/stage/ProfileModal';
-import { StageSelector } from './components/stage/StageSelector';
 import { StatsBar } from './components/stage/StatsBar';
 import {
   evaluateMasteryGate,
   getNextStage,
   getStageById,
 } from './constants/curriculum';
-import { type FingerId } from './constants/keyboardLayout';
-import { type EngineSessionState } from './engine/TypingEngine';
+import { type FingerId, KEYBOARD_SSOT } from './constants/keyboardLayout';
+import { getStoryForStage } from './constants/stories';
+import { SET_SIZE, type EngineSessionState } from './engine/TypingEngine';
 import { useTypingEngine } from './hooks/useTypingEngine';
 import {
   addStudentProfile,
   getActiveProfile,
   loadProgress,
+  markBackspaceTipSeen,
   recordStageResult,
   saveProgress,
   setActiveProfile,
@@ -34,7 +35,7 @@ export function App() {
   const stageRef = useRef<HTMLDivElement>(null);
   const [isMuted, setIsMuted] = useState(() => soundSynth.isMuted());
   const [progress, setProgress] = useState<UserProgressV1>(() => loadProgress());
-  const [currentStageId, setCurrentStageId] = useState('1-A');
+  const [currentStageId, setCurrentStageId] = useState('1');
   const [isProfileOpen, setIsProfileOpen] = useState(false);
 
   const activeProfile = useMemo(() => getActiveProfile(progress), [progress]);
@@ -63,6 +64,10 @@ export function App() {
     () => new Set(currentStage.allowedKeyCodes),
     [currentStage.allowedKeyCodes],
   );
+  const currentStory = useMemo(
+    () => getStoryForStage(currentStage.id),
+    [currentStage.id],
+  );
 
   const handleSessionComplete = useCallback(
     (finalState: EngineSessionState) => {
@@ -83,17 +88,65 @@ export function App() {
 
   const {
     state,
-    checkinRemainingSec,
     handleContainerKeyDown,
-    skipHomeCheckin,
+    continueNextSet,
     restartSession,
   } = useTypingEngine({
     stageId: currentStage.id,
     correctionMode: currentStage.correctionMode,
     syllablePool: currentStage.syllablePool,
+    sets: currentStage.sets,
     enableHomeCheckin: true,
     onSessionComplete: handleSessionComplete,
   });
+
+  const { preparedKeyCodes, preparedFingers } = useMemo(() => {
+    if (
+      state.isHomeCheckinActive ||
+      state.isSetBreakActive ||
+      state.isSessionCompleted
+    ) {
+      return { preparedKeyCodes: [] as string[], preparedFingers: [] as FingerId[] };
+    }
+    const target = state.queue[state.currentSyllableIndex];
+    if (!target) {
+      return { preparedKeyCodes: [] as string[], preparedFingers: [] as FingerId[] };
+    }
+    const codes = Array.from(new Set(target.keyCodes));
+    const fingers = Array.from(
+      new Set(
+        codes
+          .map((c) => KEYBOARD_SSOT[c]?.finger)
+          .filter((f): f is FingerId => Boolean(f)),
+      ),
+    );
+    return { preparedKeyCodes: codes, preparedFingers: fingers };
+  }, [
+    state.isHomeCheckinActive,
+    state.isSetBreakActive,
+    state.isSessionCompleted,
+    state.queue,
+    state.currentSyllableIndex,
+  ]);
+
+  const showBackspaceCoachmark =
+    !activeProfile.hasSeenBackspaceTip &&
+    !state.isHomeCheckinActive &&
+    !state.isSetBreakActive &&
+    currentStage.correctionMode === 'backspace' &&
+    state.isErrorState;
+
+  const wasShowingCoachmarkRef = useRef(false);
+  useEffect(() => {
+    if (
+      wasShowingCoachmarkRef.current &&
+      !state.isErrorState &&
+      currentStage.correctionMode === 'backspace'
+    ) {
+      setProgress((prev) => markBackspaceTipSeen(prev));
+    }
+    wasShowingCoachmarkRef.current = showBackspaceCoachmark;
+  }, [showBackspaceCoachmark, state.isErrorState, currentStage.correctionMode]);
 
   useEffect(() => {
     if (!isProfileOpen) {
@@ -117,11 +170,6 @@ export function App() {
     focusStage();
   };
 
-  const handleStartNow = () => {
-    skipHomeCheckin();
-    focusStage();
-  };
-
   const handleSelectStage = (stageId: string) => {
     if (!unlockedStageIds.has(stageId)) return;
     setCurrentStageId(stageId);
@@ -139,7 +187,7 @@ export function App() {
       const next = setActiveProfile(prev, profileId);
       const profile = getActiveProfile(next);
       if (!profile.unlockedStageIds.includes(currentStageId)) {
-        setCurrentStageId(profile.unlockedStageIds[0] ?? '1-A');
+        setCurrentStageId(profile.unlockedStageIds[0] ?? '1');
       }
       return next;
     });
@@ -149,18 +197,18 @@ export function App() {
 
   const handleAddProfile = (name: string) => {
     setProgress((prev) => addStudentProfile(prev, name));
-    setCurrentStageId('1-A');
+    setCurrentStageId('1');
   };
 
   const handleImportProgress = (restored: UserProgressV1) => {
     setProgress(restored);
     const profile = getActiveProfile(restored);
-    setCurrentStageId(profile.unlockedStageIds[0] ?? '1-A');
+    setCurrentStageId(profile.unlockedStageIds[0] ?? '1');
   };
 
   return (
-    <main className="min-h-screen w-full bg-amber-50/40 flex items-center justify-center p-2 sm:p-4">
-      {/* 1376 x 768 (16:9) 일체형 반응형 스테이지: tabIndex={0} 전역 키다운 리스너 */}
+    <main className="h-dvh w-full overflow-hidden bg-amber-50/40 flex items-center justify-center p-2">
+      {/* 1376 x 768 (16:9) 일체형 반응형 스테이지: 일반 창에서도 세로 스크롤 없이 뷰포트 맞춤 */}
       <div
         ref={stageRef}
         tabIndex={0}
@@ -171,86 +219,118 @@ export function App() {
         onClick={() => {
           if (!isProfileOpen) focusStage();
         }}
-        className="relative w-full max-w-[1376px] aspect-[1376/768] rounded-3xl bg-gradient-to-b from-sky-50/60 via-white to-amber-50/50 border border-slate-200 shadow-xl overflow-hidden outline-none focus-visible:ring-4 focus-visible:ring-amber-300/60"
+        style={{
+          width: 'min(100%, calc((100dvh - 16px) * 1376 / 768), 1376px)',
+        }}
+        className="relative aspect-[1376/768] flex flex-col rounded-3xl bg-gradient-to-b from-sky-50/60 via-white to-amber-50/50 border border-slate-200 shadow-xl overflow-hidden outline-none focus-visible:ring-4 focus-visible:ring-amber-300/60"
         aria-label="꼬마 타자 연습 스테이지"
       >
-        {/* 상단 진행 바 및 스테이지 선택기 */}
-        <div className="relative z-30">
+        {/* 상단 1줄 통합 헤더 (단계 드롭다운 + 4x3 도트 프로그레스 + 지표) */}
+        <div className="relative z-30 shrink-0">
           <StatsBar
+            currentStageId={currentStage.id}
             stageTitle={currentStage.title}
+            unlockedStageIds={unlockedStageIds}
+            clearedStageIds={clearedStageIds}
             studentName={activeProfile.name}
             currentIndex={state.currentSyllableIndex}
             totalCount={state.queue.length}
+            isSessionCompleted={state.isSessionCompleted}
             accuracy={state.accuracy}
             streak={state.streak}
             isMuted={isMuted}
+            onSelectStage={handleSelectStage}
             onOpenProfiles={() => setIsProfileOpen(true)}
             onToggleMute={handleToggleMute}
             onRestart={handleRestart}
           />
-          <StageSelector
-            currentStageId={currentStage.id}
-            unlockedStageIds={unlockedStageIds}
-            clearedStageIds={clearedStageIds}
-            onSelectStage={handleSelectStage}
-          />
         </div>
 
-        {/* Caps Lock 경고 배너 & Stage 3 지우개 안내 */}
-        <div className="absolute inset-x-0 top-[13%] z-30 flex flex-col items-center gap-1.5 pointer-events-none">
-          <CapsLockBanner visible={state.isCapsLocked} />
-          {!state.isHomeCheckinActive &&
-            currentStage.backspaceOnboarding &&
-            state.isErrorState && (
-              <div className="px-4 py-1.5 rounded-xl bg-rose-100 border-2 border-rose-400 text-rose-900 text-xs sm:text-sm font-bold shadow-md">
-                {currentStage.backspaceOnboarding}
-              </div>
+        {/* 메인 스테이지 영역: 좌우 손 가이드(z-10) 위 중앙 배너/큐/키보드(z-20) */}
+        <div className="relative flex-1 flex flex-col items-center justify-evenly py-1.5 px-6">
+          {/* Caps Lock 경고 배너 (고정 높이 슬롯 + absolute 오버레이로 레이아웃 시프트 방지) */}
+          <div className="relative z-30 w-full h-9 shrink-0 flex items-center justify-center pointer-events-none">
+            <div className="absolute top-0 inset-x-0 flex flex-col items-center gap-1">
+              <CapsLockBanner visible={state.isCapsLocked} />
+            </div>
+          </div>
+
+          {/* 상단 중앙: 홈 체크인 또는 큐(세트 전환 시 스토리 카드로 전환) */}
+          <div className="relative z-20 flex items-center justify-center">
+            {state.isHomeCheckinActive ? (
+              <HomeCheckinOverlay
+                visible={state.isHomeCheckinActive}
+                storyPanel={currentStory.panels[0]}
+              />
+            ) : (
+              <SyllableQueue
+                queue={state.queue}
+                currentSyllableIndex={state.currentSyllableIndex}
+                currentStrokeIndex={state.currentStrokeIndex}
+                morphingDisplayChar={state.morphingDisplayChar}
+                errorJamo={state.errorJamo}
+                isErrorState={state.isErrorState}
+                isSessionCompleted={state.isSessionCompleted}
+                storyBreak={
+                  state.isSetBreakActive
+                    ? (() => {
+                        const completedSet = Math.floor(
+                          state.currentSyllableIndex / SET_SIZE,
+                        );
+                        return {
+                          panel:
+                            currentStory.panels[completedSet] ??
+                            currentStory.panels[1],
+                          completedSetNumber: completedSet,
+                          nextSetNumber: completedSet + 1,
+                          onContinue: () => {
+                            continueNextSet();
+                            focusStage();
+                          },
+                        };
+                      })()
+                    : undefined
+                }
+              />
             )}
+          </div>
+
+          {/* 하단 중앙: 두벌식 컬러 가상 키보드 (손목 앞 레이어 z-20) */}
+          <div className="relative z-20 flex justify-center">
+            <VirtualKeyboard
+              targetKeyCode={
+                state.isHomeCheckinActive || state.isSetBreakActive
+                  ? undefined
+                  : state.targetKeyCode
+              }
+              highlightKeyCodes={
+                state.isHomeCheckinActive
+                  ? HOME_CHECKIN_KEYS
+                  : state.isSetBreakActive
+                    ? ['Space']
+                    : undefined
+              }
+              preparedKeyCodes={preparedKeyCodes}
+              targetNeedsShift={state.targetNeedsShift}
+              allowedKeyCodes={stageAllowedKeyCodes}
+              isErrorState={state.isErrorState}
+              showBackspaceCoachmark={showBackspaceCoachmark}
+            />
+          </div>
         </div>
 
-        {/* 5초 F/J 홈 포지션 체크인 온보딩 팝업 */}
-        <HomeCheckinOverlay
-          visible={state.isHomeCheckinActive}
-          remainingSec={checkinRemainingSec}
-          onStartNow={handleStartNow}
-        />
-
-        {/* 상단 글자 칩 큐 */}
-        <div className="absolute inset-x-0 top-[18%] z-10 flex justify-center">
-          <SyllableQueue
-            queue={state.queue}
-            currentSyllableIndex={state.currentSyllableIndex}
-            currentStrokeIndex={state.currentStrokeIndex}
-            morphingDisplayChar={state.morphingDisplayChar}
-            isErrorState={state.isErrorState}
-            isSessionCompleted={state.isSessionCompleted}
-          />
-        </div>
-
-        {/* 하단 두벌식 컬러 가상 키보드 */}
-        <div className="absolute inset-x-0 bottom-[5%] z-10 flex justify-center">
-          <VirtualKeyboard
-            targetKeyCode={
-              state.isHomeCheckinActive ? undefined : state.targetKeyCode
-            }
-            highlightKeyCodes={
-              state.isHomeCheckinActive ? HOME_CHECKIN_KEYS : undefined
-            }
-            targetNeedsShift={state.targetNeedsShift}
-            allowedKeyCodes={stageAllowedKeyCodes}
-            isErrorState={state.isErrorState}
-          />
-        </div>
-
-        {/* 좌우 손가락 가이드 (1376x768 시안 3-3 원본 오버레이) */}
-        <div className="absolute inset-0 z-20 pointer-events-none">
+        {/* 좌우 손가락 가이드 (키보드 뒤 레이어 z-10) */}
+        <div className="absolute inset-0 z-10 pointer-events-none">
           <HandsGuide
             activeFinger={
-              state.isHomeCheckinActive ? undefined : state.activeFinger
+              state.isHomeCheckinActive || state.isSetBreakActive
+                ? undefined
+                : state.activeFinger
             }
             highlightFingers={
               state.isHomeCheckinActive ? HOME_CHECKIN_FINGERS : undefined
             }
+            preparedFingers={preparedFingers}
             isErrorShake={state.isErrorShake}
           />
         </div>
@@ -261,6 +341,7 @@ export function App() {
           accuracy={state.accuracy}
           streakMax={state.streakMax}
           nextStage={nextStage}
+          storyPanel={currentStory.panels[3]}
           onRetry={handleRestart}
           onNextStage={handleGoNextStage}
         />
