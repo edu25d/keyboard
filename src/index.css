@@ -10,3 +10,42 @@
   --color-macaron-index: #ff9b85;
   --color-macaron-thumb: #fdd9c1;
 }
+
+@keyframes finger-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-7px); }
+  40% { transform: translateX(7px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(5px); }
+}
+
+@keyframes stamp-bounce {
+  0% { transform: scale(0.5); opacity: 0; }
+  60% { transform: scale(1.15); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes target-ring-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 155, 133, 0.55); }
+  50% { box-shadow: 0 0 0 6px rgba(255, 155, 133, 0); }
+}
+
+.animate-finger-shake {
+  animation: finger-shake 0.3s ease-in-out;
+}
+
+.animate-stamp-bounce {
+  animation: stamp-bounce 0.32s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+.animate-target-ring {
+  animation: target-ring-pulse 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-finger-shake,
+  .animate-stamp-bounce,
+  .animate-target-ring {
+    animation: none !important;
+  }
+}

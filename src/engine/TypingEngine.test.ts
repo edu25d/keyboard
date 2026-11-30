@@ -1,0 +1,192 @@
+import { describe, expect, it, vi } from 'vitest';
+import { type SoundPlayer } from '../utils/soundSynth';
+import {
+  buildSessionQueue,
+  TypingEngine,
+  type TypingEngineEvent,
+} from './TypingEngine';
+
+function createMockSound(): SoundPlayer {
+  return {
+    playHit: vi.fn(),
+    playComplete: vi.fn(),
+    playMiss: vi.fn(),
+    playStamp: vi.fn(),
+  };
+}
+
+describe('buildSessionQueue', () => {
+  it('creates 10 items with first 4 fixed and last 6 shuffled', () => {
+    const pool = ['로', '러', '호', '허'];
+    const queue = buildSessionQueue(pool, { rng: () => 0.42 });
+
+    expect(queue).toHaveLength(10);
+    expect(queue.slice(0, 4).map((q) => q.char)).toEqual(['로', '러', '호', '허']);
+    for (const item of queue.slice(4)) {
+      expect(pool).toContain(item.char);
+    }
+  });
+});
+
+describe('TypingEngine', () => {
+  it('updates morphing state, finger guides, and sounds on each stroke', () => {
+    const sound = createMockSound();
+    const events: TypingEngineEvent[] = [];
+    const engine = new TypingEngine({
+      stageId: '1-B',
+      correctionMode: 'guard',
+      syllablePool: ['헐', '롤', '홀', '럴'],
+      totalCount: 2,
+      fixedCount: 2,
+      sound,
+    });
+    engine.onEvent((e) => events.push(e));
+
+    // Initial target: '헐' -> 'ㅎ' (KeyG, left_index)
+    expect(engine.getState().targetKeyCode).toBe('KeyG');
+    expect(engine.getState().activeFinger).toBe('left_index');
+    expect(engine.getState().morphingDisplayChar).toBe('');
+
+    // Stroke 1: 'ㅎ' (KeyG) -> morphs to 'ㅎ', next is 'ㅓ' (KeyJ, right_index)
+    engine.handleKeyDown({ code: 'KeyG' });
+    expect(engine.getState().morphingDisplayChar).toBe('ㅎ');
+    expect(engine.getState().targetKeyCode).toBe('KeyJ');
+    expect(engine.getState().activeFinger).toBe('right_index');
+    expect(sound.playHit).toHaveBeenCalledTimes(1);
+
+    // Stroke 2: 'ㅓ' (KeyJ) -> morphs to '허', next is 'ㄹ' (KeyF, left_index)
+    engine.handleKeyDown({ code: 'KeyJ' });
+    expect(engine.getState().morphingDisplayChar).toBe('허');
+    expect(engine.getState().targetKeyCode).toBe('KeyF');
+    expect(engine.getState().activeFinger).toBe('left_index');
+    expect(sound.playHit).toHaveBeenCalledTimes(2);
+
+    // Stroke 3: 'ㄹ' (KeyF) -> completes '헐', moves to '롤'
+    engine.handleKeyDown({ code: 'KeyF' });
+    expect(sound.playComplete).toHaveBeenCalledTimes(1);
+    expect(engine.getState().currentSyllableIndex).toBe(1);
+    expect(engine.getState().currentStrokeIndex).toBe(0);
+    expect(engine.getState().morphingDisplayChar).toBe('');
+    expect(engine.getState().queue[0].completed).toBe(true);
+    expect(events.some((e) => e.type === 'syllable_complete' && e.char === '헐')).toBe(
+      true,
+    );
+  });
+
+  it('handles guard mode misses in place without requiring Backspace', () => {
+    const sound = createMockSound();
+    const engine = new TypingEngine({
+      stageId: '1-A',
+      correctionMode: 'guard',
+      syllablePool: ['로', '러', '호', '허'],
+      totalCount: 1,
+      fixedCount: 1,
+      sound,
+    });
+
+    // Miss on 'ㄹ' (KeyF) by pressing KeyA
+    engine.handleKeyDown({ code: 'KeyA' });
+    let state = engine.getState();
+    expect(state.isErrorState).toBe(false);
+    expect(state.isErrorShake).toBe(true);
+    expect(state.targetKeyCode).toBe('KeyF');
+    expect(state.streak).toBe(0);
+    expect(state.totalKeystrokes).toBe(1);
+    expect(state.correctKeystrokes).toBe(0);
+    expect(state.accuracy).toBe(0);
+    expect(sound.playMiss).toHaveBeenCalledTimes(1);
+
+    // Immediate retry with KeyF passes
+    engine.handleKeyDown({ code: 'KeyF' });
+    state = engine.getState();
+    expect(state.isErrorShake).toBe(false);
+    expect(state.morphingDisplayChar).toBe('ㄹ');
+    expect(state.streak).toBe(1);
+    expect(state.accuracy).toBe(50);
+  });
+
+  it('handles backspace mode misses by requiring Backspace with right_pinky', () => {
+    const sound = createMockSound();
+    const events: TypingEngineEvent[] = [];
+    const engine = new TypingEngine({
+      stageId: '3',
+      correctionMode: 'backspace',
+      syllablePool: ['미'],
+      totalCount: 1,
+      fixedCount: 1,
+      sound,
+    });
+    engine.onEvent((e) => events.push(e));
+
+    // Miss on 'ㅁ' (KeyA) by pressing KeyS
+    engine.handleKeyDown({ code: 'KeyS' });
+    let state = engine.getState();
+    expect(state.isErrorState).toBe(true);
+    expect(state.activeFinger).toBe('right_pinky');
+    expect(state.targetKeyCode).toBe('Backspace');
+    expect(sound.playMiss).toHaveBeenCalledTimes(1);
+
+    // Typing the right key while in error state is blocked until Backspace
+    engine.handleKeyDown({ code: 'KeyA' });
+    expect(engine.getState().isErrorState).toBe(true);
+    expect(engine.getState().currentStrokeIndex).toBe(0);
+    expect(sound.playMiss).toHaveBeenCalledTimes(2);
+
+    // Pressing Backspace clears error state and restores KeyA target
+    engine.handleKeyDown({ code: 'Backspace' });
+    state = engine.getState();
+    expect(state.isErrorState).toBe(false);
+    expect(state.isErrorShake).toBe(false);
+    expect(state.targetKeyCode).toBe('KeyA');
+    expect(state.activeFinger).toBe('left_pinky');
+    expect(events.some((e) => e.type === 'backspace_cleared')).toBe(true);
+
+    // Now KeyA succeeds
+    engine.handleKeyDown({ code: 'KeyA' });
+    expect(engine.getState().morphingDisplayChar).toBe('ㅁ');
+  });
+
+  it('handles home check-in, CapsLock detection, and full session completion', () => {
+    const sound = createMockSound();
+    const events: TypingEngineEvent[] = [];
+    const engine = new TypingEngine({
+      stageId: '1-A',
+      correctionMode: 'guard',
+      syllablePool: ['로'],
+      isHomeCheckinActive: true,
+      totalCount: 1,
+      fixedCount: 1,
+      sound,
+    });
+    engine.onEvent((e) => events.push(e));
+
+    // Typing is ignored during home check-in, except CapsLock tracking and Space
+    engine.handleKeyDown({ code: 'KeyF', capsLock: true });
+    expect(engine.getState().isHomeCheckinActive).toBe(true);
+    expect(engine.getState().isCapsLocked).toBe(true);
+    expect(engine.getState().totalKeystrokes).toBe(0);
+
+    // Space finishes home check-in
+    engine.handleKeyDown({ code: 'Space', capsLock: false });
+    expect(engine.getState().isHomeCheckinActive).toBe(false);
+    expect(engine.getState().isCapsLocked).toBe(false);
+
+    // Complete '로' (KeyF + KeyH)
+    engine.handleKeyDown({ code: 'KeyF' });
+    engine.handleKeyDown({ code: 'KeyH' });
+
+    const finalState = engine.getState();
+    expect(finalState.isSessionCompleted).toBe(true);
+    expect(finalState.accuracy).toBe(100);
+    expect(finalState.streakMax).toBe(2);
+    expect(sound.playStamp).toHaveBeenCalledTimes(1);
+    expect(
+      events.some(
+        (e) =>
+          e.type === 'session_complete' &&
+          e.accuracy === 100 &&
+          e.streakMax === 2,
+      ),
+    ).toBe(true);
+  });
+});
