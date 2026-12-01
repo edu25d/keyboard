@@ -296,15 +296,34 @@ describe('TypingEngine', () => {
     ).toBe(true);
   });
 
-  it('supports item-based sets with spaces, punctuation, and contralateral shiftSide', () => {
+  it('supports word (2x5) and item (single-set) modes with spaces, punctuation, and contralateral shiftSide', () => {
     const sound = createMockSound();
+    const wordEngine = new TypingEngine({
+      stageId: '6',
+      correctionMode: 'backspace',
+      syllablePool: ['가', '나', '다', '라', '마', '바', '사', '아', '자', '차'],
+      sets: {
+        setMode: 'word',
+        itemsPerSet: 2,
+        totalSets: 5,
+        intro: ['가', '나', '다', '라'],
+        practice: ['마', '바', '사', '아'],
+        review: ['자', '차'],
+      },
+      enableSetBreaks: true,
+      rng: () => 0,
+      sound,
+    });
+    const wq = wordEngine.getState().queue;
+    expect(wq).toHaveLength(10);
+    expect(new Set(wq.map((t) => t.setIndex)).size).toBe(5);
+
     const engine = new TypingEngine({
       stageId: '19',
       correctionMode: 'backspace',
       syllablePool: ['가!', '나?'],
       sets: {
         setMode: 'item',
-        itemsPerSet: 1,
         intro: ['가!'],
         practice: ['나?'],
         review: ['가 나'],
@@ -316,9 +335,10 @@ describe('TypingEngine', () => {
 
     const q = engine.getState().queue;
     expect(q.map((t) => t.char).join('')).toBe('가!나?가 나');
-    expect(q[0].setIndex).toBe(0);
-    expect(q[2].setIndex).toBe(1);
-    expect(q[4].setIndex).toBe(2);
+    expect(q.every((t) => t.setIndex === 0)).toBe(true);
+    expect(q[0].itemIndex).toBe(0);
+    expect(q[2].itemIndex).toBe(1);
+    expect(q[4].itemIndex).toBe(2);
 
     // Type '가' (KeyR + KeyK) -> next target is '!' (Digit1 + right Shift)
     engine.handleKeyDown({ code: 'KeyR' });
@@ -327,9 +347,9 @@ describe('TypingEngine', () => {
     expect(engine.getState().targetNeedsShift).toBe(true);
     expect(engine.getState().targetShiftSide).toBe('right');
 
-    // Type '!' -> triggers set break after set 0
+    // Type '!' -> moves to next item without set break in single-set item mode
     engine.handleKeyDown({ code: 'Digit1', shiftKey: true });
-    expect(engine.getState().isSetBreakActive).toBe(true);
+    expect(engine.getState().isSetBreakActive).toBe(false);
     expect(engine.getState().targetKeyCode).toBe('KeyS');
   });
 });

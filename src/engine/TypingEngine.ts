@@ -72,10 +72,12 @@ export type TypingEngineEvent =
     };
 
 export interface StageSetsConfig {
-  /** 출제 단위: 'syllable'(기본 4음절/세트) | 'item'(단어·어절·문장 항목/세트) */
-  setMode?: 'syllable' | 'item';
-  /** 'item' 모드일 때 세트당 출제 항목 수 (기본 3) */
+  /** 출제 단위: 'syllable'(기본 4음절×3세트) | 'word'(2단어×5세트) | 'item'(어절·문장 1항목씩, 단일 묶음) */
+  setMode?: 'syllable' | 'word' | 'item';
+  /** 'word' 모드일 때 세트당 출제 단어 수 (기본 2) */
   itemsPerSet?: number;
+  /** 'word' 모드일 때 총 세트 수 (기본 5) */
+  totalSets?: number;
   /** 1세트 출제 풀 */
   intro: readonly string[];
   /** 2세트 출제 풀 */
@@ -286,27 +288,69 @@ export function buildSessionQueue(
 
   const rng = options?.rng ?? Math.random;
 
-  if (options?.sets && options.sets.setMode === 'item') {
-    const { intro, practice, review, itemsPerSet = 3 } = options.sets;
-    const setPools = [
-      intro,
-      practice,
-      review && review.length > 0 ? review : pool,
-    ];
+  if (options?.sets && options.sets.setMode === 'word') {
+    const { intro, practice, review, itemsPerSet = 2, totalSets = 5 } =
+      options.sets;
+    const reviewPool = review && review.length > 0 ? review : pool;
+    const usedWords = new Set<string>();
     const targets: SyllableTarget[] = [];
     let globalCharIdx = 0;
     let globalItemIdx = 0;
 
-    setPools.forEach((setPool, setIndex) => {
-      const picked = pickItemsForSet(setPool, itemsPerSet, rng);
-      for (const item of picked) {
-        for (const ch of Array.from(item)) {
+    for (let setIndex = 0; setIndex < totalSets; setIndex++) {
+      // 5세트 기준: 0~1세트는 intro, 2~3세트는 practice, 4세트는 review 우선
+      const primaryPool =
+        totalSets === 5
+          ? setIndex < 2
+            ? intro
+            : setIndex < 4
+              ? practice
+              : reviewPool
+          : setIndex === 0
+            ? intro
+            : setIndex === 1
+              ? practice
+              : reviewPool;
+
+      const unusedPrimary = primaryPool.filter((w) => !usedWords.has(w));
+      const fallbackUnused = pool.filter((w) => !usedWords.has(w));
+      const source =
+        unusedPrimary.length >= itemsPerSet
+          ? unusedPrimary
+          : fallbackUnused.length >= itemsPerSet
+            ? fallbackUnused
+            : primaryPool;
+
+      const picked = pickItemsForSet(source, itemsPerSet, rng);
+      for (const word of picked) {
+        usedWords.add(word);
+        for (const ch of Array.from(word)) {
           targets.push(
             createSyllableTarget(ch, globalCharIdx, setIndex, globalItemIdx),
           );
           globalCharIdx += 1;
         }
         globalItemIdx += 1;
+      }
+    }
+
+    return targets;
+  }
+
+  if (options?.sets && options.sets.setMode === 'item') {
+    const { intro, practice, review } = options.sets;
+    const allItems = [
+      ...shuffleWithRng(intro, rng),
+      ...shuffleWithRng(practice, rng),
+      ...(review && review.length > 0 ? shuffleWithRng(review, rng) : []),
+    ];
+    const targets: SyllableTarget[] = [];
+    let globalCharIdx = 0;
+
+    allItems.forEach((item, itemIdx) => {
+      for (const ch of Array.from(item)) {
+        targets.push(createSyllableTarget(ch, globalCharIdx, 0, itemIdx));
+        globalCharIdx += 1;
       }
     });
 

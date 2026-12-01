@@ -52,12 +52,12 @@ describe('curriculum', () => {
         }
       }
 
-      if (stage.sets.setMode === 'item') {
+      if (stage.sets.setMode === 'word') {
         expect(stage.sets.intro.length).toBeGreaterThanOrEqual(
-          stage.sets.itemsPerSet ?? 3,
+          stage.sets.itemsPerSet ?? 2,
         );
         expect(stage.sets.practice.length).toBeGreaterThanOrEqual(
-          stage.sets.itemsPerSet ?? 3,
+          stage.sets.itemsPerSet ?? 2,
         );
       } else {
         expect(stage.sets.intro.length).toBeGreaterThanOrEqual(2);

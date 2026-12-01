@@ -318,6 +318,7 @@ export function App() {
             unlockedStageIds={unlockedStageIds}
             clearedStageIds={clearedStageIds}
             studentName={activeProfile.name}
+            queue={state.queue}
             currentIndex={state.currentSyllableIndex}
             totalCount={state.queue.length}
             isSessionCompleted={state.isSessionCompleted}
@@ -357,14 +358,19 @@ export function App() {
                 errorJamo={state.errorJamo}
                 isErrorState={state.isErrorState}
                 isSessionCompleted={state.isSessionCompleted}
+                setMode={currentStage.sets.setMode ?? 'syllable'}
                 storyBreak={
                   state.isSetBreakActive
                     ? (() => {
                         const completedSet =
                           state.queue[state.currentSyllableIndex]?.setIndex ?? 1;
+                        const panelIndex = Math.min(
+                          completedSet,
+                          currentStory.panels.length - 1,
+                        );
                         return {
                           panel:
-                            currentStory.panels[completedSet] ??
+                            currentStory.panels[panelIndex] ??
                             currentStory.panels[1],
                           completedSetNumber: completedSet,
                           nextSetNumber: completedSet + 1,

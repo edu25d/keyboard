@@ -176,8 +176,9 @@ export const CURRICULUM_STAGES: readonly StageDefinition[] = [
     kind: 'integration',
     correctionMode: 'backspace',
     sets: {
-      setMode: 'item',
-      itemsPerSet: 3,
+      setMode: 'word',
+      itemsPerSet: 2,
+      totalSets: 5,
       intro: ['어머니', '고구마', '바나나', '우리', '미소', '소리'],
       practice: ['하늘', '구름', '바람', '사랑', '사람', '호랑이', '물고기'],
       review: ['사과', '가위', '바위', '화분', '과일', '공원'],
@@ -266,8 +267,9 @@ export const CURRICULUM_STAGES: readonly StageDefinition[] = [
     kind: 'integration',
     correctionMode: 'backspace',
     sets: {
-      setMode: 'item',
-      itemsPerSet: 3,
+      setMode: 'word',
+      itemsPerSet: 2,
+      totalSets: 5,
       intro: ['네모', '세모', '그네', '숙제', '케이크', '테이프', '레몬'],
       practice: ['학교', '연필', '요리', '겨울', '여름', '여행', '우유'],
       review: ['병원', '의자', '맑다', '태권도', '없다', '읽다', '지우개'],
@@ -328,8 +330,9 @@ export const CURRICULUM_STAGES: readonly StageDefinition[] = [
     kind: 'integration',
     correctionMode: 'backspace',
     sets: {
-      setMode: 'item',
-      itemsPerSet: 3,
+      setMode: 'word',
+      itemsPerSet: 2,
+      totalSets: 5,
       intro: ['토끼', '딸기', '빵집', '코끼리', '까치', '씨앗', '쪽지'],
       practice: ['시계', '얘기', '차례', '세계', '계산', '계절', '예절'],
       review: ['짜장면', '돼지', '많다', '회사', '넓다', '쓰레기', '아저씨'],
@@ -348,8 +351,9 @@ export const CURRICULUM_STAGES: readonly StageDefinition[] = [
     kind: 'integration',
     correctionMode: 'backspace',
     sets: {
-      setMode: 'item',
-      itemsPerSet: 3,
+      setMode: 'word',
+      itemsPerSet: 2,
+      totalSets: 5,
       intro: ['외투', '스웨터', '궤도', '가위', '과자', '사위'],
       practice: ['삶다', '읽다', '괜찮다', '맑다', '없다', '밟다'],
       review: ['무늬', '넓다', '원숭이', '바위', '의사', '많다'],
@@ -365,7 +369,6 @@ export const CURRICULUM_STAGES: readonly StageDefinition[] = [
     correctionMode: 'backspace',
     sets: {
       setMode: 'item',
-      itemsPerSet: 3,
       intro: ['파란 하늘', '작은 별빛', '맑은 시냇물'],
       practice: ['토끼가 뛴다', '비가 온다', '꽃이 핀다'],
       review: ['예쁜 꽃잎', '따뜻한 햇살', '시원한 바람'],
@@ -381,7 +384,6 @@ export const CURRICULUM_STAGES: readonly StageDefinition[] = [
     correctionMode: 'backspace',
     sets: {
       setMode: 'item',
-      itemsPerSet: 3,
       intro: ['사과, 배.', '봄, 여름.', '하늘, 바다.'],
       practice: ['어디 가니?', '정말 멋지다!', '누구니?'],
       review: ['안녕, 친구야!', '밥 먹었니?', '고마워, 다람쥐야!'],
@@ -397,7 +399,6 @@ export const CURRICULUM_STAGES: readonly StageDefinition[] = [
     correctionMode: 'backspace',
     sets: {
       setMode: 'item',
-      itemsPerSet: 2,
       intro: [
         '다람쥐가 도토리를 줍는다.',
         '고양이가 햇볕을 쬔다.',

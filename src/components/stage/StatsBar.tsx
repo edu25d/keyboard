@@ -4,7 +4,7 @@ import {
   STAGE_GROUP_META,
   type StageGroup,
 } from '../../constants/curriculum';
-import { SET_SIZE } from '../../engine/TypingEngine';
+import { type SyllableTarget } from '../../engine/TypingEngine';
 
 const GROUP_BADGE_STYLE: Record<StageGroup, string> = {
   basic: 'bg-sky-100 text-sky-700',
@@ -19,6 +19,7 @@ export interface StatsBarProps {
   unlockedStageIds: ReadonlySet<string>;
   clearedStageIds: ReadonlySet<string>;
   studentName: string;
+  queue: readonly SyllableTarget[];
   currentIndex: number;
   totalCount: number;
   isSessionCompleted: boolean;
@@ -37,6 +38,7 @@ export function StatsBar({
   unlockedStageIds,
   clearedStageIds,
   studentName,
+  queue,
   currentIndex,
   totalCount,
   isSessionCompleted,
@@ -69,12 +71,42 @@ export function StatsBar({
     return () => window.removeEventListener('mousedown', handleClickOutside);
   }, [isDropdownOpen]);
 
-  const totalSets = Math.max(1, Math.ceil(totalCount / SET_SIZE));
   const currentGroupLabel =
     STAGE_GROUP_META.find((g) => g.id === currentStageGroup)?.label ?? '기초';
   const activeTabStages = CURRICULUM_STAGES.filter(
     (stage) => stage.group === selectedTabGroup,
   );
+
+  // 세트(setIndex)별 → 항목(itemIndex) 단위로 진행 도트 그룹 생성
+  const currentTargetItemIndex = queue[currentIndex]?.itemIndex;
+  const progressSets = (() => {
+    const setMap = new Map<
+      number,
+      Map<number, { itemIndex: number; completed: boolean }>
+    >();
+    for (const target of queue) {
+      let itemsMap = setMap.get(target.setIndex);
+      if (!itemsMap) {
+        itemsMap = new Map();
+        setMap.set(target.setIndex, itemsMap);
+      }
+      const existing = itemsMap.get(target.itemIndex);
+      if (!existing) {
+        itemsMap.set(target.itemIndex, {
+          itemIndex: target.itemIndex,
+          completed: target.completed,
+        });
+      } else {
+        existing.completed = existing.completed && target.completed;
+      }
+    }
+    return Array.from(setMap.entries())
+      .sort(([a], [b]) => a - b)
+      .map(([setIndex, itemsMap]) => ({
+        setIndex,
+        items: Array.from(itemsMap.values()),
+      }));
+  })();
 
   return (
     <header className="flex items-center justify-between gap-3 px-5 py-2.5 bg-white/90 backdrop-blur-sm border-b border-slate-200/80 select-none">
@@ -240,7 +272,7 @@ export function StatsBar({
         )}
       </div>
 
-      {/* 중앙: 4칸 x 3묶음 도트 프로그레스 */}
+      {/* 중앙: 세트·항목별 도트 프로그레스 */}
       <div
         className="flex items-center gap-2"
         role="progressbar"
@@ -249,20 +281,21 @@ export function StatsBar({
         aria-valuemin={0}
         aria-valuemax={totalCount}
       >
-        {Array.from({ length: totalSets }).map((_, setIdx) => (
+        {progressSets.map((setGroup) => (
           <div
-            key={setIdx}
+            key={setGroup.setIndex}
             className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100/90 border border-slate-200/70"
           >
-            {Array.from({ length: SET_SIZE }).map((__, itemOffset) => {
-              const itemIdx = setIdx * SET_SIZE + itemOffset;
-              if (itemIdx >= totalCount) return null;
-              const isDone = isSessionCompleted || itemIdx < currentIndex;
-              const isCurrent = !isSessionCompleted && itemIdx === currentIndex;
+            {setGroup.items.map((item) => {
+              const isDone = isSessionCompleted || item.completed;
+              const isCurrent =
+                !isSessionCompleted &&
+                !isDone &&
+                item.itemIndex === currentTargetItemIndex;
 
               return (
                 <span
-                  key={itemIdx}
+                  key={item.itemIndex}
                   className={[
                     'w-2.5 h-2.5 rounded-full transition-all duration-200',
                     isDone
