@@ -49,6 +49,7 @@ export function StatsBar({
   onRestart,
 }: StatsBarProps) {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [hoveredStageId, setHoveredStageId] = useState<string | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -70,17 +71,23 @@ export function StatsBar({
     CURRICULUM_STAGES.find((s) => s.id === currentStageId)?.group ?? 'basic';
   const currentGroupLabel =
     STAGE_GROUP_META.find((g) => g.id === currentStageGroup)?.label ?? '기초';
+  const previewStage =
+    CURRICULUM_STAGES.find((s) => s.id === hoveredStageId) ??
+    CURRICULUM_STAGES.find((s) => s.id === currentStageId);
 
   return (
     <header className="flex items-center justify-between gap-3 px-5 py-2.5 bg-white/90 backdrop-blur-sm border-b border-slate-200/80 select-none">
-      {/* 좌측: 로고 + 1줄 통합 단계 드롭다운 */}
+      {/* 좌측: 로고 + 4대 영역 가로 그리드 단계 드롭다운 */}
       <div className="relative flex items-center gap-2" ref={dropdownRef}>
         <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold shrink-0">
           꼬마 타자
         </span>
         <button
           type="button"
-          onClick={() => setIsDropdownOpen((prev) => !prev)}
+          onClick={() => {
+            setHoveredStageId(null);
+            setIsDropdownOpen((prev) => !prev);
+          }}
           aria-expanded={isDropdownOpen}
           aria-label="학습 단계 선택"
           className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl hover:bg-amber-50 border border-transparent hover:border-amber-200 text-sm sm:text-base font-bold text-slate-800 transition-colors cursor-pointer"
@@ -93,14 +100,17 @@ export function StatsBar({
           >
             {currentGroupLabel}
           </span>
-          <span className="truncate max-w-[240px]">{stageTitle}</span>
+          <span className="truncate max-w-[320px] lg:max-w-none">
+            {stageTitle}
+          </span>
           <span className="text-xs text-slate-500">▾</span>
         </button>
 
         {isDropdownOpen && (
           <div
             role="menu"
-            className="absolute left-0 top-full mt-1.5 w-84 max-h-96 overflow-y-auto p-2 rounded-2xl bg-white border border-slate-200 shadow-xl z-50 space-y-2.5"
+            onMouseLeave={() => setHoveredStageId(null)}
+            className="absolute left-0 top-full mt-1.5 w-[440px] max-w-[calc(100vw-2rem)] p-3 rounded-2xl bg-white border border-slate-200 shadow-xl z-50 space-y-2.5"
           >
             {STAGE_GROUP_META.map((groupMeta) => {
               const stagesInGroup = CURRICULUM_STAGES.filter(
@@ -108,8 +118,8 @@ export function StatsBar({
               );
 
               return (
-                <div key={groupMeta.id} className="space-y-0.5">
-                  <div className="px-2 py-1 flex items-center gap-1.5">
+                <div key={groupMeta.id} className="space-y-1.5">
+                  <div className="flex items-center gap-1.5">
                     <span
                       className={[
                         'px-2 py-0.5 rounded-md text-[11px] font-extrabold',
@@ -124,44 +134,67 @@ export function StatsBar({
                     </span>
                   </div>
 
-                  {stagesInGroup.map((stage) => {
-                    const isCurrent = stage.id === currentStageId;
-                    const isUnlocked = unlockedStageIds.has(stage.id);
-                    const isCleared = clearedStageIds.has(stage.id);
+                  <div className="flex flex-wrap gap-1.5">
+                    {stagesInGroup.map((stage) => {
+                      const isCurrent = stage.id === currentStageId;
+                      const isUnlocked = unlockedStageIds.has(stage.id);
+                      const isCleared = clearedStageIds.has(stage.id);
+                      const isMilestone = stage.kind === 'integration';
 
-                    return (
-                      <button
-                        key={stage.id}
-                        type="button"
-                        role="menuitem"
-                        disabled={!isUnlocked}
-                        onClick={() => {
-                          onSelectStage(stage.id);
-                          setIsDropdownOpen(false);
-                        }}
-                        className={[
-                          'w-full flex items-center justify-between px-3 py-1.5 rounded-xl text-xs font-bold text-left transition-colors',
-                          isCurrent
-                            ? 'bg-amber-100 text-slate-900'
-                            : isUnlocked
-                              ? 'hover:bg-slate-50 text-slate-700 cursor-pointer'
-                              : 'text-slate-400 cursor-not-allowed opacity-70',
-                        ].join(' ')}
-                      >
-                        <span className="truncate">{stage.title}</span>
-                        <span className="shrink-0 ml-2">
-                          {!isUnlocked ? (
-                            '🔒'
-                          ) : isCleared ? (
-                            <span className="text-emerald-600">✓</span>
-                          ) : null}
-                        </span>
-                      </button>
-                    );
-                  })}
+                      return (
+                        <button
+                          key={stage.id}
+                          type="button"
+                          role="menuitem"
+                          disabled={!isUnlocked}
+                          title={stage.title}
+                          onMouseEnter={() => setHoveredStageId(stage.id)}
+                          onFocus={() => setHoveredStageId(stage.id)}
+                          onClick={() => {
+                            onSelectStage(stage.id);
+                            setIsDropdownOpen(false);
+                          }}
+                          className={[
+                            'px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1',
+                            isCurrent
+                              ? 'bg-amber-400 text-slate-900 shadow-sm ring-2 ring-amber-200'
+                              : isUnlocked
+                                ? isMilestone
+                                  ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 cursor-pointer'
+                                  : 'bg-slate-50 hover:bg-amber-50 text-slate-700 border border-slate-200/80 cursor-pointer'
+                                : 'bg-slate-100 text-slate-400 border border-slate-200/50 cursor-not-allowed opacity-70',
+                          ].join(' ')}
+                        >
+                          {!isUnlocked && (
+                            <span className="text-[10px]" aria-hidden="true">
+                              🔒
+                            </span>
+                          )}
+                          {isUnlocked && isCleared && !isCurrent && (
+                            <span
+                              className="text-emerald-600"
+                              aria-hidden="true"
+                            >
+                              ✓
+                            </span>
+                          )}
+                          <span>{stage.shortLabel}단계</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               );
             })}
+
+            {previewStage && (
+              <div className="pt-2 border-t border-slate-100 flex items-center gap-1.5 text-xs text-slate-600">
+                <span aria-hidden="true">💡</span>
+                <span className="font-bold text-slate-800 truncate">
+                  {previewStage.title}
+                </span>
+              </div>
+            )}
           </div>
         )}
       </div>
