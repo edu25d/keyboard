@@ -318,13 +318,147 @@ export function SyllableQueue({
   }
 
   // ---------------------------------------------------------------------------
-  // 어절·문장형 ('item': 한 화면에 1항목씩) 또는 자모형 ('syllable': 4음절씩)
+  // 어절·부호·문장형 ('item': 한 화면에 1항목씩, 하나의 통일된 카드 안에 표시)
   // ---------------------------------------------------------------------------
-  const isSingleItemMode = setMode === 'item';
-  const visibleItems = isSingleItemMode
-    ? setTargets.filter((t) => t.itemIndex === currentTarget?.itemIndex)
-    : setTargets;
-  const isLongSentence = visibleItems.length > 10;
+  if (setMode === 'item') {
+    const visibleItems = setTargets.filter(
+      (t) => t.itemIndex === currentTarget?.itemIndex,
+    );
+    const isLongSentence = visibleItems.length > 12;
+    const slotWidthClass = isLongSentence ? 'w-9' : 'w-11';
+    const glyphSizeClass = isLongSentence ? 'text-2xl' : 'text-4xl';
+    const errorSizeClass = isLongSentence ? 'text-lg' : 'text-2xl';
+
+    return (
+      <div
+        className="flex items-center justify-center min-h-24 select-none"
+        aria-label="문장 연습 큐"
+      >
+        <div
+          className={[
+            'relative flex flex-col items-center px-6 py-3 rounded-3xl border-3 shadow-lg transition-all duration-300 ease-out max-w-3xl',
+            isLongSentence ? 'min-h-24' : 'h-24',
+            isErrorState
+              ? 'bg-rose-50 border-rose-400 ring-4 ring-rose-200/70'
+              : 'bg-white border-amber-400 ring-4 ring-amber-200/60',
+          ].join(' ')}
+        >
+          <div className="flex-1 flex items-center justify-center flex-wrap gap-y-1">
+            {visibleItems.map((ch) => {
+              const isCharDone = isSessionCompleted || ch.completed;
+              const isCharCurrent =
+                !isSessionCompleted && ch.id === currentTarget?.id;
+              const isSpace = ch.char === ' ';
+
+              if (isCharCurrent) {
+                return (
+                  <div
+                    key={ch.id}
+                    className={[
+                      slotWidthClass,
+                      isLongSentence ? 'h-10' : 'h-full',
+                      'flex items-center justify-center',
+                    ].join(' ')}
+                  >
+                    <ActiveSyllableGlyph
+                      targetChar={ch.char}
+                      morphingDisplayChar={morphingDisplayChar}
+                      errorJamo={errorJamo}
+                      isErrorState={isErrorState}
+                      textSizeClass={glyphSizeClass}
+                      errorTextSizeClass={errorSizeClass}
+                    />
+                  </div>
+                );
+              }
+
+              return (
+                <span
+                  key={ch.id}
+                  className={[
+                    slotWidthClass,
+                    'flex items-center justify-center font-extrabold leading-none',
+                    glyphSizeClass,
+                    isCharDone
+                      ? isSpace
+                        ? 'text-emerald-500'
+                        : 'text-slate-800'
+                      : isSpace
+                        ? 'text-sky-300'
+                        : 'text-slate-300',
+                  ].join(' ')}
+                >
+                  {displayChar(ch.char)}
+                </span>
+              );
+            })}
+          </div>
+
+          {/* 하단 타수 도트: 짧은 어절(<=12자)은 음절별 묶음, 긴 문장은 현재 글자 타수 도트 */}
+          {!isSessionCompleted && currentTarget && (
+            <div className="relative z-10 flex items-center gap-2.5 pt-1.5">
+              {isLongSentence ? (
+                <div className="flex items-center gap-1.5">
+                  {currentTarget.jamos.map((_, strokeIdx) => {
+                    const isActiveStroke = strokeIdx === currentStrokeIndex;
+                    const isReached = strokeIdx <= currentStrokeIndex;
+                    return (
+                      <span
+                        key={strokeIdx}
+                        className={[
+                          'w-1.5 h-1.5 rounded-full transition-all duration-150',
+                          isActiveStroke && isErrorState
+                            ? 'bg-rose-400 scale-125'
+                            : isReached
+                              ? 'bg-emerald-500'
+                              : 'bg-slate-200',
+                        ].join(' ')}
+                      />
+                    );
+                  })}
+                </div>
+              ) : (
+                visibleItems.map((ch) => {
+                  const isCharDone = ch.completed;
+                  const isCharCurrent = ch.id === currentTarget.id;
+                  return (
+                    <div key={ch.id} className="flex items-center gap-1">
+                      {ch.jamos.map((_, strokeIdx) => {
+                        const isActiveStroke =
+                          isCharCurrent && strokeIdx === currentStrokeIndex;
+                        const isReached =
+                          isCharDone ||
+                          (isCharCurrent && strokeIdx <= currentStrokeIndex);
+                        return (
+                          <span
+                            key={strokeIdx}
+                            className={[
+                              'w-1.5 h-1.5 rounded-full transition-all duration-150',
+                              isActiveStroke && isErrorState
+                                ? 'bg-rose-400 scale-125'
+                                : isReached
+                                  ? 'bg-emerald-500'
+                                  : 'bg-slate-200',
+                            ].join(' ')}
+                          />
+                        );
+                      })}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // 자모형 ('syllable': 4음절씩)
+  // ---------------------------------------------------------------------------
+  const visibleItems = setTargets;
+  const isLongSentence = false;
   const indexInVisible = visibleItems.findIndex(
     (t) => t.id === currentTarget?.id,
   );
