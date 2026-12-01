@@ -1,6 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import { CURRICULUM_STAGES } from '../../constants/curriculum';
+import {
+  CURRICULUM_STAGES,
+  STAGE_GROUP_META,
+  type StageGroup,
+} from '../../constants/curriculum';
 import { SET_SIZE } from '../../engine/TypingEngine';
+
+const GROUP_BADGE_STYLE: Record<StageGroup, string> = {
+  basic: 'bg-sky-100 text-sky-700',
+  intermediate: 'bg-amber-100 text-amber-800',
+  advanced: 'bg-rose-100 text-rose-700',
+  practical: 'bg-emerald-100 text-emerald-700',
+};
 
 export interface StatsBarProps {
   currentStageId: string;
@@ -55,6 +66,10 @@ export function StatsBar({
   }, [isDropdownOpen]);
 
   const totalSets = Math.max(1, Math.ceil(totalCount / SET_SIZE));
+  const currentStageGroup =
+    CURRICULUM_STAGES.find((s) => s.id === currentStageId)?.group ?? 'basic';
+  const currentGroupLabel =
+    STAGE_GROUP_META.find((g) => g.id === currentStageGroup)?.label ?? '기초';
 
   return (
     <header className="flex items-center justify-between gap-3 px-5 py-2.5 bg-white/90 backdrop-blur-sm border-b border-slate-200/80 select-none">
@@ -70,48 +85,81 @@ export function StatsBar({
           aria-label="학습 단계 선택"
           className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl hover:bg-amber-50 border border-transparent hover:border-amber-200 text-sm sm:text-base font-bold text-slate-800 transition-colors cursor-pointer"
         >
-          <span className="truncate max-w-[260px]">{stageTitle}</span>
+          <span
+            className={[
+              'px-1.5 py-0.5 rounded-md text-[11px] font-extrabold shrink-0',
+              GROUP_BADGE_STYLE[currentStageGroup],
+            ].join(' ')}
+          >
+            {currentGroupLabel}
+          </span>
+          <span className="truncate max-w-[240px]">{stageTitle}</span>
           <span className="text-xs text-slate-500">▾</span>
         </button>
 
         {isDropdownOpen && (
           <div
             role="menu"
-            className="absolute left-0 top-full mt-1.5 w-80 max-h-80 overflow-y-auto p-1.5 rounded-2xl bg-white border border-slate-200 shadow-xl z-50 space-y-1"
+            className="absolute left-0 top-full mt-1.5 w-84 max-h-96 overflow-y-auto p-2 rounded-2xl bg-white border border-slate-200 shadow-xl z-50 space-y-2.5"
           >
-            {CURRICULUM_STAGES.map((stage) => {
-              const isCurrent = stage.id === currentStageId;
-              const isUnlocked = unlockedStageIds.has(stage.id);
-              const isCleared = clearedStageIds.has(stage.id);
+            {STAGE_GROUP_META.map((groupMeta) => {
+              const stagesInGroup = CURRICULUM_STAGES.filter(
+                (stage) => stage.group === groupMeta.id,
+              );
 
               return (
-                <button
-                  key={stage.id}
-                  type="button"
-                  role="menuitem"
-                  disabled={!isUnlocked}
-                  onClick={() => {
-                    onSelectStage(stage.id);
-                    setIsDropdownOpen(false);
-                  }}
-                  className={[
-                    'w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold text-left transition-colors',
-                    isCurrent
-                      ? 'bg-amber-100 text-slate-900'
-                      : isUnlocked
-                        ? 'hover:bg-slate-50 text-slate-700 cursor-pointer'
-                        : 'text-slate-400 cursor-not-allowed opacity-70',
-                  ].join(' ')}
-                >
-                  <span className="truncate">{stage.title}</span>
-                  <span className="shrink-0 ml-2">
-                    {!isUnlocked ? (
-                      '🔒'
-                    ) : isCleared ? (
-                      <span className="text-emerald-600">✓</span>
-                    ) : null}
-                  </span>
-                </button>
+                <div key={groupMeta.id} className="space-y-0.5">
+                  <div className="px-2 py-1 flex items-center gap-1.5">
+                    <span
+                      className={[
+                        'px-2 py-0.5 rounded-md text-[11px] font-extrabold',
+                        GROUP_BADGE_STYLE[groupMeta.id],
+                      ].join(' ')}
+                    >
+                      {groupMeta.label}
+                    </span>
+                    <span className="text-[11px] font-semibold text-slate-400">
+                      {stagesInGroup[0]?.id}~
+                      {stagesInGroup[stagesInGroup.length - 1]?.id}단계
+                    </span>
+                  </div>
+
+                  {stagesInGroup.map((stage) => {
+                    const isCurrent = stage.id === currentStageId;
+                    const isUnlocked = unlockedStageIds.has(stage.id);
+                    const isCleared = clearedStageIds.has(stage.id);
+
+                    return (
+                      <button
+                        key={stage.id}
+                        type="button"
+                        role="menuitem"
+                        disabled={!isUnlocked}
+                        onClick={() => {
+                          onSelectStage(stage.id);
+                          setIsDropdownOpen(false);
+                        }}
+                        className={[
+                          'w-full flex items-center justify-between px-3 py-1.5 rounded-xl text-xs font-bold text-left transition-colors',
+                          isCurrent
+                            ? 'bg-amber-100 text-slate-900'
+                            : isUnlocked
+                              ? 'hover:bg-slate-50 text-slate-700 cursor-pointer'
+                              : 'text-slate-400 cursor-not-allowed opacity-70',
+                        ].join(' ')}
+                      >
+                        <span className="truncate">{stage.title}</span>
+                        <span className="shrink-0 ml-2">
+                          {!isUnlocked ? (
+                            '🔒'
+                          ) : isCleared ? (
+                            <span className="text-emerald-600">✓</span>
+                          ) : null}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               );
             })}
           </div>
