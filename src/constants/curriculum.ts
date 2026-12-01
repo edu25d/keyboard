@@ -100,7 +100,7 @@ export const CURRICULUM_STAGES: readonly StageDefinition[] = [
   createStage({
     id: '1',
     shortLabel: '1',
-    title: '1단계 · 가운데 줄 기본 자리 (ㄹ, ㅎ, ㅓ, ㅗ)',
+    title: '1단계 · 가운데 줄 첫걸음 (ㄹ, ㅎ, ㅓ, ㅗ)',
     description: '왼손 검지(ㄹ, ㅎ)와 오른손 검지(ㅗ, ㅓ)로 첫 글자를 쳐봐요.',
     group: 'basic',
     kind: 'foundation',
@@ -114,7 +114,7 @@ export const CURRICULUM_STAGES: readonly StageDefinition[] = [
   createStage({
     id: '2',
     shortLabel: '2',
-    title: '2단계 · 가장 많이 쓰는 ㅇ·ㅏ (ㄹ, ㅎ, ㅇ, ㅏ)',
+    title: '2단계 · 자주 쓰는 ㅇ과 ㅏ (ㄹ, ㅎ, ㅇ, ㅏ)',
     description: '가장 자주 나오는 ㅇ과 ㅏ를 더해 재미있는 글자를 만들어요.',
     group: 'basic',
     kind: 'foundation',
@@ -128,7 +128,7 @@ export const CURRICULUM_STAGES: readonly StageDefinition[] = [
   createStage({
     id: '3',
     shortLabel: '3',
-    title: '3단계 · 왼손 검지 위로! (ㄱ, ㅅ, ㅣ)',
+    title: '3단계 · 왼손 검지 위로 쭉! (ㄱ, ㅅ, ㅣ)',
     description: '왼손 검지를 윗줄(ㄱ, ㅅ)로 올리고 오른손 약지(ㅣ)를 이어 쳐요.',
     group: 'basic',
     kind: 'foundation',
@@ -142,7 +142,7 @@ export const CURRICULUM_STAGES: readonly StageDefinition[] = [
   createStage({
     id: '4',
     shortLabel: '4',
-    title: '4단계 · 오른손 검지 아래로! (ㄴ, ㅜ, ㅡ)',
+    title: '4단계 · 오른손 검지 아래로 쏙! (ㄴ, ㅜ, ㅡ)',
     description: '왼손 약지(ㄴ)와 오른손 검지 아랫줄(ㅜ, ㅡ)을 익혀요.',
     group: 'basic',
     kind: 'foundation',
@@ -156,7 +156,7 @@ export const CURRICULUM_STAGES: readonly StageDefinition[] = [
   createStage({
     id: '5',
     shortLabel: '5',
-    title: '5단계 · 왼손 새끼손가락 (ㅁ, ㅂ)',
+    title: '5단계 · 왼손 새끼손가락 힘! (ㅁ, ㅂ)',
     description: '왼손 새끼손가락(ㅁ, ㅂ)으로 가운데 줄과 윗줄을 오가요.',
     group: 'basic',
     kind: 'foundation',
@@ -170,7 +170,7 @@ export const CURRICULUM_STAGES: readonly StageDefinition[] = [
   createStage({
     id: '6',
     shortLabel: '6',
-    title: '6단계 · 낱말 연습 1 · 배운 글자 모으기',
+    title: '6단계 · 낱말 놀이 1 (배운 14글자 모음)',
     description: '지금까지 배운 14개 글자로 낱말을 치고, ㅘ·ㅟ도 살짝 맛봐요.',
     group: 'basic',
     kind: 'integration',
@@ -190,7 +190,7 @@ export const CURRICULUM_STAGES: readonly StageDefinition[] = [
   createStage({
     id: '7',
     shortLabel: '7',
-    title: '7단계 · 왼손 검지 아래로! (ㅍ, ㅠ)',
+    title: '7단계 · 왼손 검지 아래로 쏙! (ㅍ, ㅠ)',
     description: '가운데 줄(ㄹ, ㅎ)을 지나 아랫줄(ㅍ, ㅠ)까지 부드럽게 내려가요.',
     group: 'intermediate',
     kind: 'finger_pillar',
@@ -218,7 +218,7 @@ export const CURRICULUM_STAGES: readonly StageDefinition[] = [
   createStage({
     id: '9',
     shortLabel: '9',
-    title: '9단계 · 아랫줄과 윗줄 연결! (ㅋ, ㅕ, ㅛ)',
+    title: '9단계 · ㅋ과 윗줄 모음 연결! (ㅋ, ㅕ, ㅛ)',
     description: '왼손 아랫줄 ㅋ과 오른손 검지 윗줄(ㅕ, ㅛ)을 이어 쳐요.',
     group: 'intermediate',
     kind: 'finger_pillar',
@@ -246,7 +246,7 @@ export const CURRICULUM_STAGES: readonly StageDefinition[] = [
   createStage({
     id: '11',
     shortLabel: '11',
-    title: '11단계 · 오른손 새끼손가락 (ㅔ, ㅣ)',
+    title: '11단계 · 오른손 새끼손가락 ㅔ! (ㅂ, ㅈ, ㅋ, ㅌ, ㅣ, ㅔ)',
     description: '기본 자리 ㅣ를 거쳐 오른손 새끼손가락(ㅔ) 위치를 또렷이 익혀요.',
     group: 'intermediate',
     kind: 'finger_pillar',
@@ -260,7 +260,7 @@ export const CURRICULUM_STAGES: readonly StageDefinition[] = [
   createStage({
     id: '12',
     shortLabel: '12',
-    title: '12단계 · 낱말 연습 2 · 기본 자음·모음 완성',
+    title: '12단계 · 낱말 놀이 2 (기본 자음·모음 26개)',
     description: '기본 자음 14개와 모음 12개로 낱말을 치고 ㅝ·ㅢ·ㄺ·ㅄ을 만나봐요.',
     group: 'intermediate',
     kind: 'integration',
@@ -280,7 +280,7 @@ export const CURRICULUM_STAGES: readonly StageDefinition[] = [
   createStage({
     id: '13',
     shortLabel: '13',
-    title: '13단계 · 오른손 시프트 1 · 쌍자음 (ㄲ, ㅆ)',
+    title: '13단계 · 오른손 시프트 쌍자음 1 (ㄲ, ㅆ)',
     description: '오른손 새끼로 시프트를 누른 채 왼손 검지(ㄲ, ㅆ)를 쳐요.',
     group: 'advanced',
     kind: 'finger_pillar',
@@ -294,7 +294,7 @@ export const CURRICULUM_STAGES: readonly StageDefinition[] = [
   createStage({
     id: '14',
     shortLabel: '14',
-    title: '14단계 · 오른손 시프트 2 · 쌍자음 (ㄸ, ㅉ, ㅃ)',
+    title: '14단계 · 오른손 시프트 쌍자음 2 (ㄸ, ㅉ, ㅃ)',
     description: '오른손 시프트와 왼손 손가락(ㄸ, ㅉ, ㅃ) 조합을 완성해요.',
     group: 'advanced',
     kind: 'finger_pillar',
@@ -308,7 +308,7 @@ export const CURRICULUM_STAGES: readonly StageDefinition[] = [
   createStage({
     id: '15',
     shortLabel: '15',
-    title: '15단계 · 왼손 시프트 · 겹모음 (ㅒ, ㅖ)',
+    title: '15단계 · 왼손 시프트 겹모음 (ㅒ, ㅖ)',
     description: '왼손 새끼로 시프트를 누르고 오른손 약지·새끼(ㅒ, ㅖ)를 쳐요.',
     group: 'advanced',
     kind: 'finger_pillar',
@@ -322,7 +322,7 @@ export const CURRICULUM_STAGES: readonly StageDefinition[] = [
   createStage({
     id: '16',
     shortLabel: '16',
-    title: '16단계 · 낱말 연습 3 · 쌍자음 낱말 도전',
+    title: '16단계 · 낱말 놀이 3 (쌍자음 낱말 도전)',
     description: '양쪽 시프트 쌍자음과 ㅒ·ㅖ를 낱말 속에서 자연스럽게 쳐봐요.',
     group: 'advanced',
     kind: 'integration',
@@ -342,7 +342,7 @@ export const CURRICULUM_STAGES: readonly StageDefinition[] = [
   createStage({
     id: '17',
     shortLabel: '17',
-    title: '17단계 · 낱말 연습 4 · 어려운 겹받침 완성',
+    title: '17단계 · 낱말 놀이 4 (어려운 겹받침 완성)',
     description: 'ㅞ·ㄻ처럼 타수가 많은 겹모음과 겹받침 낱말을 차근차근 쳐요.',
     group: 'practical',
     kind: 'integration',
@@ -358,7 +358,7 @@ export const CURRICULUM_STAGES: readonly StageDefinition[] = [
   createStage({
     id: '18',
     shortLabel: '18',
-    title: '18단계 · 띄어쓰기 연습 · 두 마디 이어 치기',
+    title: '18단계 · 띄어쓰기 (스페이스 바로 두 마디)',
     description: '오른손 엄지로 스페이스 바를 눌러 두 낱말을 부드럽게 이어 쳐요.',
     group: 'practical',
     kind: 'integration',
@@ -374,7 +374,7 @@ export const CURRICULUM_STAGES: readonly StageDefinition[] = [
   createStage({
     id: '19',
     shortLabel: '19',
-    title: '19단계 · 문장부호 연습 · 마침표와 느낌표 (. , ? !)',
+    title: '19단계 · 문장부호 4가지 (. , ? !)',
     description: '쉼표·마침표·물음표·느낌표를 시프트와 함께 리듬감 있게 붙여요.',
     group: 'practical',
     kind: 'integration',
@@ -390,7 +390,7 @@ export const CURRICULUM_STAGES: readonly StageDefinition[] = [
   createStage({
     id: '20',
     shortLabel: '20',
-    title: '20단계 · 짧은 문장 완성 · 타자 마스터!',
+    title: '20단계 · 짧은 문장 완성 (타자 마스터!)',
     description: '배운 모든 글자와 띄어쓰기·문장부호로 재미있는 짧은 문장을 완성해요.',
     group: 'practical',
     kind: 'integration',
