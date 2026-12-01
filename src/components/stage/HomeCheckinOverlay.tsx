@@ -8,11 +8,15 @@ export interface HomeCheckinOverlayProps {
 
 function InlineHomeKeyCap({ jamo }: { jamo: string }) {
   return (
-    <kbd className="relative inline-flex flex-col items-center justify-center w-8 h-8 mx-0.5 align-middle rounded-lg border border-slate-300 bg-slate-50/90 font-sans font-bold text-base leading-none shadow-xs">
-      <span className="-mt-1 text-slate-700/40">{jamo}</span>
+    <kbd className="relative inline-flex flex-col items-center justify-center w-8 h-8 mx-0.5 align-middle rounded-lg border-2 border-[#E85D3F] bg-[#FF9B85]/80 font-sans font-bold text-lg leading-none shadow-xs">
+      <span className="-mt-0.5 text-slate-800/45">{jamo}</span>
       <span
         aria-hidden="true"
-        className="absolute bottom-1 w-4 h-1 rounded-full bg-amber-500 ring-2 ring-amber-300/70 shadow-[0_0_6px_rgba(245,158,11,0.75)] animate-pulse"
+        className="absolute bottom-0.5 w-4 h-1 rounded-full bg-rose-500/60 blur-[3px] animate-pulse"
+      />
+      <span
+        aria-hidden="true"
+        className="absolute bottom-0.5 w-3.5 h-0.5 rounded-full bg-slate-800"
       />
     </kbd>
   );

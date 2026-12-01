@@ -197,15 +197,18 @@ export function VirtualKeyboard({
 
         {/* F / J 홈 포지션 물리적 돌기 마커 */}
         {config.isHomePosition && (
-          <span
-            aria-label="홈 포지션 돌기"
-            className={[
-              'absolute bottom-1 rounded-full transition-all',
-              highlightHomeBumps
-                ? 'w-5 h-1.5 bg-amber-500 ring-4 ring-amber-300/75 shadow-[0_0_10px_rgba(245,158,11,0.9)] animate-pulse'
-                : 'w-4 h-1 bg-slate-700/80',
-            ].join(' ')}
-          />
+          <>
+            {highlightHomeBumps && (
+              <span
+                aria-hidden="true"
+                className="absolute bottom-0.5 w-6 h-2.5 rounded-full bg-rose-500/55 blur-[4px] animate-pulse pointer-events-none"
+              />
+            )}
+            <span
+              aria-label="홈 포지션 돌기"
+              className="absolute bottom-1 z-10 w-4 h-1 rounded-full bg-slate-700/85"
+            />
+          </>
         )}
 
         {/* 첫 오타 지우개(←) 키 말풍선 코치마크 */}
