@@ -5,6 +5,7 @@ import {
   type KeyConfig,
   THEME_PALETTE,
 } from '../../constants/keyboardLayout';
+import { type ShiftSide } from '../../engine/TypingEngine';
 
 const GROUP_BORDER_PALETTE: Record<
   ColorGroup,
@@ -44,6 +45,8 @@ export interface VirtualKeyboardProps {
   /** 현재 글자에 쓰이는 키들 (살짝 밝게 준비 강조) */
   preparedKeyCodes?: readonly string[];
   targetNeedsShift?: boolean;
+  /** 대측 Shift 격리: 지정 시 해당 손(left/right)의 Shift 키만 강조 */
+  targetShiftSide?: ShiftSide;
   /** 현재 스테이지에서 허용된 키 집합 (미지정 시 전체 활성) */
   allowedKeyCodes?: ReadonlySet<string>;
   isErrorState?: boolean;
@@ -71,6 +74,7 @@ export function VirtualKeyboard({
   highlightKeyCodes,
   preparedKeyCodes = [],
   targetNeedsShift = false,
+  targetShiftSide,
   allowedKeyCodes,
   isErrorState = false,
   showBackspaceCoachmark = false,
@@ -85,8 +89,13 @@ export function VirtualKeyboard({
   const renderKeyCap = (config: KeyConfig) => {
     const isShiftKey =
       config.code === 'ShiftLeft' || config.code === 'ShiftRight';
-    const highlighted =
-      isKeyHighlighted(config.code) || (isShiftKey && targetNeedsShift);
+    const isTargetShiftKey =
+      isShiftKey &&
+      targetNeedsShift &&
+      (!targetShiftSide ||
+        (config.code === 'ShiftLeft' && targetShiftSide === 'left') ||
+        (config.code === 'ShiftRight' && targetShiftSide === 'right'));
+    const highlighted = isKeyHighlighted(config.code) || isTargetShiftKey;
     const isPrepared = !highlighted && preparedKeyCodes.includes(config.code);
     const isBackspaceGuide =
       isErrorState && config.code === 'Backspace' && highlighted;

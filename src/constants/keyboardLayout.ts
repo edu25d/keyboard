@@ -122,6 +122,11 @@ export const KEYBOARD_ROWS = {
 export interface JamoKeyLookup {
   config: KeyConfig;
   needsShift: boolean;
+  shiftSide?: 'left' | 'right';
+}
+
+function getContralateralShiftSide(finger: FingerId): 'left' | 'right' {
+  return finger.startsWith('left_') ? 'right' : 'left';
 }
 
 const NON_CHAR_KEYS = new Set(['Backspace', 'Enter', 'ShiftLeft', 'ShiftRight']);
@@ -130,7 +135,18 @@ for (const config of Object.values(KEYBOARD_SSOT)) {
   if (NON_CHAR_KEYS.has(config.code)) continue;
   jamoLookupMap.set(config.charKo, { config, needsShift: false });
   if (config.charKoShift) {
-    jamoLookupMap.set(config.charKoShift, { config, needsShift: true });
+    jamoLookupMap.set(config.charKoShift, {
+      config,
+      needsShift: true,
+      shiftSide: getContralateralShiftSide(config.finger),
+    });
+  }
+  if (config.charShift) {
+    jamoLookupMap.set(config.charShift, {
+      config,
+      needsShift: true,
+      shiftSide: getContralateralShiftSide(config.finger),
+    });
   }
 }
 

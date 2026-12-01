@@ -8,12 +8,24 @@ import { getKeyLookupByJamo } from './keyboardLayout';
 export const MASTERY_ACCURACY_THRESHOLD = 80;
 
 export type StageKind = 'foundation' | 'finger_pillar' | 'integration';
+export type StageGroup = 'basic' | 'intermediate' | 'advanced' | 'practical';
+
+export const STAGE_GROUP_META: ReadonlyArray<{
+  id: StageGroup;
+  label: string;
+}> = [
+  { id: 'basic', label: '기초' },
+  { id: 'intermediate', label: '중급' },
+  { id: 'advanced', label: '고급' },
+  { id: 'practical', label: '실전' },
+];
 
 export interface StageDefinition {
   id: string;
   shortLabel: string;
   title: string;
   description: string;
+  group: StageGroup;
   kind: StageKind;
   correctionMode: CorrectionMode;
   sets: StageSetsConfig;
@@ -47,6 +59,7 @@ function createStage(config: {
   shortLabel: string;
   title: string;
   description: string;
+  group: StageGroup;
   kind: StageKind;
   correctionMode: CorrectionMode;
   sets: StageSetsConfig;
@@ -66,6 +79,7 @@ function createStage(config: {
     shortLabel: config.shortLabel,
     title: config.title,
     description: config.description,
+    group: config.group,
     kind: config.kind,
     correctionMode: config.correctionMode,
     sets: config.sets,
@@ -79,261 +93,322 @@ function createStage(config: {
   };
 }
 
-function createPillarStage(config: {
-  id: string;
-  shortLabel: string;
-  title: string;
-  description: string;
-  pool: readonly string[];
-}): StageDefinition {
-  return createStage({
-    id: config.id,
-    shortLabel: config.shortLabel,
-    title: config.title,
-    description: config.description,
-    kind: 'finger_pillar',
-    correctionMode: 'backspace',
-    sets: {
-      intro: config.pool,
-      practice: config.pool,
-      review: config.pool,
-    },
-  });
-}
-
-const STAGE1_INTRO = ['로', '러', '호', '허'] as const;
-const STAGE1_PRACTICE = ['롤', '럴', '홀', '헐'] as const;
-
-const STAGE2_INTRO = ['나', '노', '너', '라', '로', '러', '하', '호', '허'] as const;
-const STAGE2_PRACTICE = [
-  '난', '논', '넌', '날', '놀', '널',
-  '란', '론', '런', '랄', '롤', '럴',
-  '한', '혼', '헌', '할', '홀', '헐',
-] as const;
-
-const STAGE3_INTRO = [
-  '미', '마', '모', '머',
-  '니', '리', '히',
-  '아', '어', '오', '이',
-  '나', '노', '너', '라', '하',
-] as const;
-const STAGE3_PRACTICE = [
-  '말', '맘', '만', '망', '몰', '몸', '몬', '몽',
-  '남', '난', '날', '낭',
-  '알', '안', '암', '앙', '얼', '언', '엄', '엉',
-  '올', '온', '옴', '옹', '일', '인', '임', '잉',
-  '림', '린', '릴', '링', '힘', '힌', '힐', '힝',
-] as const;
-
-const STAGE5_INTRO = [
-  '외', '왜', '워', '와', '위', '의',
-  '원', '완', '월', '왕', '광', '관', '권', '활', '화',
-] as const;
-const STAGE5_PRACTICE = [
-  '달', '별', '봄', '곰', '산', '강', '숲', '길',
-  '집', '책', '문', '손', '발', '눈', '입', '물', '불', '돌', '풀',
-] as const;
-
 export const CURRICULUM_STAGES: readonly StageDefinition[] = [
-  // Phase 1: 가운데 줄(홈) 자리 정착 (2타 + 3타 받침 혼합, 세트별 랜덤 출제)
+  // ============================================================================
+  // 기초 그룹 (1~6단계)
+  // ============================================================================
   createStage({
     id: '1',
-    shortLabel: '1단계',
-    title: '1단계 · 검지 기본 자리',
+    shortLabel: '1',
+    title: '1단계 · 가운데 행 검지 (ㄹ, ㅎ, ㅓ, ㅗ)',
     description: '왼손 검지(ㄹ, ㅎ)와 오른손 검지(ㅗ, ㅓ)로 2타와 받침 글자를 익혀요.',
+    group: 'basic',
     kind: 'foundation',
     correctionMode: 'guard',
     sets: {
-      intro: STAGE1_INTRO,
-      practice: STAGE1_PRACTICE,
-      review: [...STAGE1_INTRO, ...STAGE1_PRACTICE],
+      intro: ['로', '러', '호', '허'],
+      practice: ['롤', '럴', '홀', '헐'],
+      review: ['로', '러', '호', '허', '롤', '럴', '홀', '헐'],
     },
   }),
   createStage({
     id: '2',
-    shortLabel: '2단계',
-    title: '2단계 · 약지·중지 더하기',
-    description: '왼손 약지(ㄴ)와 오른손 중지(ㅏ)를 더해 2타와 받침을 함께 쳐요.',
+    shortLabel: '2',
+    title: '2단계 · 최빈도 조기 도입 (ㅇ, ㅏ)',
+    description: '가장 많이 쓰이는 ㅇ과 ㅏ를 더해 2타와 받침을 함께 쳐요.',
+    group: 'basic',
     kind: 'foundation',
     correctionMode: 'guard',
     sets: {
-      intro: STAGE2_INTRO,
-      practice: STAGE2_PRACTICE,
-      review: [...STAGE2_INTRO, ...STAGE2_PRACTICE],
+      intro: ['라', '러', '하', '허', '아', '어'],
+      practice: ['랄', '럴', '할', '헐', '알', '얼', '랑', '렁', '항', '헝'],
+      review: ['라', '하', '아', '랄', '할', '알', '랑', '항'],
     },
   }),
   createStage({
     id: '3',
-    shortLabel: '3단계',
-    title: '3단계 · 가운데 줄 완성',
-    description: '가운데 줄 10키(ㅁ, ㅇ, ㅣ 포함)를 모두 사용해 글자를 완성해요.',
+    shortLabel: '3',
+    title: '3단계 · 왼검지 상행 (ㄱ, ㅅ, ㅣ)',
+    description: '왼손 검지를 윗줄(ㄱ, ㅅ)로 올리고 오른손 약지(ㅣ)를 연결해요.',
+    group: 'basic',
     kind: 'foundation',
     correctionMode: 'backspace',
     sets: {
-      intro: STAGE3_INTRO,
-      practice: STAGE3_PRACTICE,
-      review: [...STAGE3_INTRO, ...STAGE3_PRACTICE],
+      intro: ['기', '리', '시', '히'],
+      practice: ['길', '실', '힐', '릭', '식', '힉', '깃', '릿', '싯'],
+      review: ['기', '리', '시', '히', '길', '실', '힐', '식'],
     },
-    extraCodes: ['Semicolon'],
   }),
-
-  // Phase 2: 손가락 세로 기둥 격리 (각 스테이지 범위 내 가능한 글자 전체 풀에서 랜덤 출제)
-  createPillarStage({
-    id: '4-1',
-    shortLabel: '검지1',
-    title: '4-1 · [검지 집중] 가운데 ↔ 윗줄',
-    description: '양손 검지만 사용해 가운데 줄과 윗줄(ㄱ, ㅅ, ㅛ, ㅕ)을 오르내려요.',
-    pool: [
-      '고', '거', '교', '겨', '소', '서', '쇼', '셔',
-      '로', '러', '료', '려', '호', '허', '효', '혀',
-      '곡', '골', '곳', '격', '걸', '것', '속', '솔', '솟',
-      '석', '설', '섯', '록', '롤', '럭', '럴', '혹', '홀', '헉', '헐',
-    ],
-  }),
-  createPillarStage({
-    id: '4-2',
-    shortLabel: '검지2',
-    title: '4-2 · [검지 집중] 가운데 ↔ 아랫줄',
-    description: '양손 검지만 사용해 아랫줄(ㅍ, ㅜ, ㅡ, ㅠ)과 받침을 연습해요.',
-    pool: [
-      '구', '그', '규', '수', '스', '슈', '루', '르', '류',
-      '후', '흐', '휴', '포', '퍼', '푸', '프', '퓨',
-      '국', '글', '굴', '긋', '숙', '술', '슬', '숲',
-      '룩', '룰', '훅', '훌', '흑', '흘', '푹', '풀', '플',
-    ],
-  }),
-  createPillarStage({
-    id: '4-3',
-    shortLabel: '검지3',
-    title: '4-3 · [검지 집중] 위아래 모두 연습',
-    description: '양손 검지 세로 구역 전체를 자유롭게 오가며 완성해요.',
-    pool: [
-      '고', '교', '구', '그', '서', '셔', '수', '스',
-      '로', '료', '루', '르', '효', '혀', '후', '흐',
-      '포', '표', '푸', '프',
-      '곡', '골', '국', '글', '속', '솔', '숙', '술', '숲',
-      '록', '롤', '혹', '홀', '폭', '풀',
-    ],
-  }),
-  createPillarStage({
-    id: '4-4',
-    shortLabel: '중지1',
-    title: '4-4 · [중지 집중] 가운데 ↔ 윗줄',
-    description: '왼손 중지(ㅇ, ㄷ)만 사용해 오른손 검지·중지와 글자를 만들어요.',
-    pool: [
-      '오', '어', '아', '도', '더', '다',
-      '옹', '엉', '앙', '얻', '동', '덩', '당', '돋',
-    ],
-  }),
-  createPillarStage({
-    id: '4-5',
-    shortLabel: '중지2',
-    title: '4-5 · [중지 집중] 아랫줄 (ㅊ)',
-    description: '왼손 중지를 아랫줄(ㅊ)까지 내려 받침 글자를 조립해요.',
-    pool: [
-      '우', '으', '두', '드', '초', '처', '추', '츠',
-      '웅', '응', '둥', '등', '총', '충', '층', '동', '옹',
-    ],
-  }),
-  createPillarStage({
-    id: '4-6',
-    shortLabel: '중지3',
-    title: '4-6 · [중지 집중] 위아래 모두 연습',
-    description: '왼손 중지(ㅇ, ㄷ, ㅊ)와 오른손 검지·중지 전체를 집중 연습해요.',
-    pool: [
-      '차', '아', '다', '야', '요', '여', '초', '처', '추',
-      '창', '양', '용', '영', '앙', '당', '동', '둥', '충',
-    ],
-  }),
-  createPillarStage({
-    id: '4-7',
-    shortLabel: '약지1',
-    title: '4-7 · [약지 집중] 가운데 ↔ 윗줄',
-    description: '양손 약지(ㄴ, ㅈ, ㅣ, ㅐ)만 사용해 약지 감각을 깨워요.',
-    pool: ['니', '내', '지', '재', '닌', '낸', '진', '잰', '짖'],
-  }),
-  createPillarStage({
-    id: '4-8',
-    shortLabel: '약지2',
-    title: '4-8 · [약지 집중] 윗줄 ↔ 아랫줄',
-    description: '양손 약지만으로 아랫줄(ㅌ)까지 정확하게 짚어내요.',
-    pool: ['지', '재', '티', '태', '진', '잰', '틴', '탠', '짙'],
-  }),
-  createPillarStage({
-    id: '4-9',
-    shortLabel: '약지3',
-    title: '4-9 · [약지 집중] 위아래 모두 연습',
-    description: '양손 약지 세로 구역의 2타와 3타 받침을 흔들림 없이 쳐요.',
-    pool: [
-      '니', '내', '지', '재', '티', '태',
-      '닌', '낸', '진', '잰', '틴', '탠', '짖', '짙',
-    ],
-  }),
-  createPillarStage({
-    id: '4-10',
-    shortLabel: '새끼1',
-    title: '4-10 · [새끼 집중] 양손 새끼 짝꿍',
-    description: '왼손 새끼(ㅁ, ㅂ)와 오른손 새끼(ㅔ) 중심으로 힘을 길러요.',
-    pool: [
-      '메', '모', '머', '베', '보', '버',
-      '멤', '몸', '멈', '봄', '범', '법',
-    ],
-  }),
-  createPillarStage({
-    id: '4-11',
-    shortLabel: '새끼2',
-    title: '4-11 · [새끼 집중] 왼손 새끼 3줄 왕복',
-    description: '왼손 새끼손가락으로 ㅂ, ㅁ, ㅋ 구역을 정확히 구분해요.',
-    pool: [
-      '모', '머', '보', '버', '코', '커',
-      '몸', '멈', '봄', '범', '법', '콤', '컴', '컵',
-    ],
-  }),
-  createPillarStage({
-    id: '4-12',
-    shortLabel: '새끼3',
-    title: '4-12 · [새끼 집중] 위아래 모두 연습',
-    description: '새끼손가락 세로 기둥(ㅋ 포함)과 받침을 완성해요.',
-    pool: [
-      '메', '베', '케', '모', '보', '코', '머', '버', '커',
-      '몸', '봄', '범', '법', '콤', '컴', '컵',
-    ],
-  }),
-
-  // Phase 3: 통합 & 실전 낱말 전이
   createStage({
-    id: '5',
-    shortLabel: '5단계',
-    title: '5단계 · 겹모음 & 여러 받침',
-    description: '배운 자음·모음을 모두 모아 겹모음(외, 왜, 워)과 받침을 쳐요.',
-    kind: 'integration',
+    id: '4',
+    shortLabel: '4',
+    title: '4단계 · 오른검지 하행 (ㄴ, ㅜ, ㅡ)',
+    description: '왼손 약지(ㄴ)와 오른손 검지 아랫줄(ㅜ, ㅡ)을 익혀요.',
+    group: 'basic',
+    kind: 'foundation',
     correctionMode: 'backspace',
     sets: {
-      intro: STAGE5_INTRO,
-      practice: STAGE5_PRACTICE,
-      review: [...STAGE5_INTRO, ...STAGE5_PRACTICE],
+      intro: ['너', '노', '누', '느'],
+      practice: ['넌', '논', '눈', '는'],
+      review: ['너', '노', '누', '느', '넌', '논', '눈', '는'],
+    },
+  }),
+  createStage({
+    id: '5',
+    shortLabel: '5',
+    title: '5단계 · 왼새끼 확장 (ㅁ, ㅂ)',
+    description: '왼손 새끼손가락(ㅁ, ㅂ)으로 가운데 줄과 윗줄을 오가요.',
+    group: 'basic',
+    kind: 'foundation',
+    correctionMode: 'backspace',
+    sets: {
+      intro: ['마', '머', '모', '바', '버', '보'],
+      practice: ['맘', '멈', '몸', '밤', '범', '봄', '밥', '법'],
+      review: ['마', '모', '바', '보', '맘', '몸', '밤', '봄'],
     },
   }),
   createStage({
     id: '6',
-    shortLabel: '6단계',
-    title: '6단계 · 쌍자음(시프트) & 낱말',
-    description: '시프트(⇧) 쌍자음과 두세 글자 낱말로 실전 타자를 완성해요.',
+    shortLabel: '6',
+    title: '6단계 · 단어 1차 (14키 종합)',
+    description: '지금까지 배운 14키로 낱말을 치고, 3세트에서 ㅘ·ㅟ를 맛봐요.',
+    group: 'basic',
     kind: 'integration',
     correctionMode: 'backspace',
     sets: {
+      setMode: 'item',
+      itemsPerSet: 3,
+      intro: ['어머니', '고구마', '바나나', '우리', '미소', '소리'],
+      practice: ['하늘', '구름', '바람', '사랑', '사람', '호랑이', '물고기'],
+      review: ['사과', '가위', '바위', '화분', '과일', '공원'],
+    },
+  }),
+
+  // ============================================================================
+  // 중급 그룹 (7~12단계)
+  // ============================================================================
+  createStage({
+    id: '7',
+    shortLabel: '7',
+    title: '7단계 · 왼검지 하행 (ㅍ, ㅠ)',
+    description: '가운데 행(ㄹ, ㅎ)을 경유해 아랫줄(ㅍ, ㅠ)까지 부드럽게 내려가요.',
+    group: 'intermediate',
+    kind: 'finger_pillar',
+    correctionMode: 'backspace',
+    sets: {
+      intro: ['피', '퓨', '리', '류', '히', '휴'],
+      practice: ['필', '릴', '힐', '핍', '립', '힙', '퓔'],
+      review: ['피', '퓨', '리', '휴', '필', '릴', '힐', '핍'],
+    },
+  }),
+  createStage({
+    id: '8',
+    shortLabel: '8',
+    title: '8단계 · 중지 집중 확장 (ㄷ, ㅊ, ㅑ)',
+    description: '양손 중지를 윗줄·가운데·아랫줄(ㄷ, ㅇ, ㅊ, ㅏ, ㅑ)로 확장해요.',
+    group: 'intermediate',
+    kind: 'finger_pillar',
+    correctionMode: 'backspace',
+    sets: {
+      intro: ['다', '댜', '아', '야', '차', '챠'],
+      practice: ['당', '양', '창', '닫', '앋', '챋'],
+      review: ['다', '야', '차', '당', '양', '창', '닫', '앋'],
+    },
+  }),
+  createStage({
+    id: '9',
+    shortLabel: '9',
+    title: '9단계 · 중지·새끼+검지 (ㅋ, ㅕ, ㅛ)',
+    description: '왼손 아랫줄 ㅋ과 오른손 검지 윗줄(ㅕ, ㅛ)을 연결해요.',
+    group: 'intermediate',
+    kind: 'finger_pillar',
+    correctionMode: 'backspace',
+    sets: {
+      intro: ['뎌', '됴', '벼', '뵤', '쳐', '쵸', '켜', '쿄'],
+      practice: ['볍', '첩', '켑', '뎓', '쳗', '켇'],
+      review: ['벼', '뵤', '쳐', '켜', '볍', '첩', '켑', '뎓'],
+    },
+  }),
+  createStage({
+    id: '10',
+    shortLabel: '10',
+    title: '10단계 · 약지 3행 확장 (ㅈ, ㅌ, ㅐ)',
+    description: '양손 약지로 위·가운데·아랫줄(ㅈ, ㄴ, ㅌ, ㅐ)을 정확히 짚어요.',
+    group: 'intermediate',
+    kind: 'finger_pillar',
+    correctionMode: 'backspace',
+    sets: {
+      intro: ['내', '재', '태'],
+      practice: ['낸', '잰', '탠', '냍', '쟂', '탣'],
+      review: ['내', '재', '태', '낸', '잰', '탠', '냍'],
+    },
+  }),
+  createStage({
+    id: '11',
+    shortLabel: '11',
+    title: '11단계 · 오른새끼 ㅔ 집중 (ㅂ, ㅈ, ㅋ, ㅌ, ㅣ, ㅔ)',
+    description: '홈키 ㅣ를 경유해 오른손 새끼손가락(ㅔ) 위치를 또렷이 익혀요.',
+    group: 'intermediate',
+    kind: 'finger_pillar',
+    correctionMode: 'backspace',
+    sets: {
+      intro: ['비', '베', '지', '제', '키', '케', '티', '테'],
+      practice: ['빕', '켑', '빚', '젳', '빜', '켘', '빝', '텥'],
+      review: ['베', '제', '케', '테', '비', '지', '빕', '켑'],
+    },
+  }),
+  createStage({
+    id: '12',
+    shortLabel: '12',
+    title: '12단계 · 단어 2차 (기본 26키 종합)',
+    description: '기본 자음 14자와 모음 12자로 낱말을 치고 ㅝ·ㅢ·ㄺ·ㅄ을 선행해요.',
+    group: 'intermediate',
+    kind: 'integration',
+    correctionMode: 'backspace',
+    sets: {
+      setMode: 'item',
+      itemsPerSet: 3,
+      intro: ['네모', '세모', '그네', '숙제', '케이크', '테이프', '레몬'],
+      practice: ['학교', '연필', '요리', '겨울', '여름', '여행', '우유'],
+      review: ['병원', '의자', '맑다', '태권도', '없다', '읽다', '지우개'],
+    },
+  }),
+
+  // ============================================================================
+  // 고급 그룹 (13~16단계)
+  // ============================================================================
+  createStage({
+    id: '13',
+    shortLabel: '13',
+    title: '13단계 · 오른손 Shift 1 (ㄲ, ㅆ)',
+    description: '오른손 새끼로 Shift를 누른 채 왼손 검지(ㄲ, ㅆ)를 쳐요.',
+    group: 'advanced',
+    kind: 'finger_pillar',
+    correctionMode: 'backspace',
+    sets: {
+      intro: ['끼', '씨'],
+      practice: ['끾', '끿', '씾', '씼'],
+      review: ['끼', '씨', '끾', '끿', '씾', '씼'],
+    },
+  }),
+  createStage({
+    id: '14',
+    shortLabel: '14',
+    title: '14단계 · 오른손 Shift 2 (ㄸ, ㅉ, ㅃ)',
+    description: '오른손 Shift와 왼손 중·약·새끼(ㄸ, ㅉ, ㅃ) 조합을 완성해요.',
+    group: 'advanced',
+    kind: 'finger_pillar',
+    correctionMode: 'backspace',
+    sets: {
+      intro: ['떠', '또', '쩌', '쪼', '뻐', '뽀'],
+      practice: ['떠', '또', '쩌', '쪼', '뻐', '뽀'],
+      review: ['떠', '또', '쩌', '쪼', '뻐', '뽀'],
+    },
+  }),
+  createStage({
+    id: '15',
+    shortLabel: '15',
+    title: '15단계 · 왼손 Shift 전용 (ㅒ, ㅖ)',
+    description: '왼손 새끼로 Shift를 누르고 오른손 약·새끼(ㅒ, ㅖ)를 쳐요.',
+    group: 'advanced',
+    kind: 'finger_pillar',
+    correctionMode: 'backspace',
+    sets: {
+      intro: ['얘', '예'],
+      practice: ['얭', '옝'],
+      review: ['얘', '예', '얭', '옝'],
+    },
+  }),
+  createStage({
+    id: '16',
+    shortLabel: '16',
+    title: '16단계 · 단어 3차 (누적 33키 종합)',
+    description: '양쪽 Shift 쌍자음과 ㅒ·ㅖ를 낱말에서 자연스럽게 연결해요.',
+    group: 'advanced',
+    kind: 'integration',
+    correctionMode: 'backspace',
+    sets: {
+      setMode: 'item',
+      itemsPerSet: 3,
+      intro: ['토끼', '딸기', '빵집', '코끼리', '까치', '씨앗', '쪽지'],
+      practice: ['시계', '얘기', '차례', '세계', '계산', '계절', '예절'],
+      review: ['짜장면', '돼지', '많다', '회사', '넓다', '쓰레기', '아저씨'],
+    },
+  }),
+
+  // ============================================================================
+  // 실전 그룹 (17~20단계)
+  // ============================================================================
+  createStage({
+    id: '17',
+    shortLabel: '17',
+    title: '17단계 · 단어 4차 (겹모음·겹받침 완성)',
+    description: 'ㅞ·ㄻ 등 복합 겹모음과 겹받침이 들어간 낱말을 안정적으로 쳐요.',
+    group: 'practical',
+    kind: 'integration',
+    correctionMode: 'backspace',
+    sets: {
+      setMode: 'item',
+      itemsPerSet: 3,
+      intro: ['외투', '스웨터', '궤도', '가위', '과자', '사위'],
+      practice: ['삶다', '읽다', '괜찮다', '맑다', '없다', '밟다'],
+      review: ['무늬', '넓다', '원숭이', '바위', '의사', '많다'],
+    },
+  }),
+  createStage({
+    id: '18',
+    shortLabel: '18',
+    title: '18단계 · 어절 (띄어쓰기 Space)',
+    description: '오른손 엄지로 스페이스 바를 눌러 두 어절을 부드럽게 이어 쳐요.',
+    group: 'practical',
+    kind: 'integration',
+    correctionMode: 'backspace',
+    sets: {
+      setMode: 'item',
+      itemsPerSet: 3,
+      intro: ['파란 하늘', '작은 별빛', '맑은 시냇물'],
+      practice: ['토끼가 뛴다', '비가 온다', '꽃이 핀다'],
+      review: ['예쁜 꽃잎', '따뜻한 햇살', '시원한 바람'],
+    },
+  }),
+  createStage({
+    id: '19',
+    shortLabel: '19',
+    title: '19단계 · 문장부호 4종 (. , ? !)',
+    description: '쉼표·마침표·물음표·느낌표를 대측 Shift와 함께 리듬감 있게 붙여요.',
+    group: 'practical',
+    kind: 'integration',
+    correctionMode: 'backspace',
+    sets: {
+      setMode: 'item',
+      itemsPerSet: 3,
+      intro: ['사과, 배.', '봄, 여름.', '하늘, 바다.'],
+      practice: ['어디 가니?', '정말 멋지다!', '누구니?'],
+      review: ['안녕, 친구야!', '밥 먹었니?', '고마워, 다람쥐야!'],
+    },
+  }),
+  createStage({
+    id: '20',
+    shortLabel: '20',
+    title: '20단계 · 짧은 문장 종합',
+    description: '배운 모든 자모와 띄어쓰기·문장부호를 합쳐 짧은 문장을 완성해요.',
+    group: 'practical',
+    kind: 'integration',
+    correctionMode: 'backspace',
+    sets: {
+      setMode: 'item',
+      itemsPerSet: 2,
       intro: [
-        '까', '꼬', '꾸', '따', '또', '뚜', '빠', '뽀', '뿌',
-        '싸', '쏘', '쓰', '짜', '쪼', '쭈',
-        '땀', '빵', '싹', '꿈', '꿀', '꽃', '예', '얘',
+        '다람쥐가 도토리를 줍는다.',
+        '고양이가 햇볕을 쬔다.',
       ],
       practice: [
-        '나무', '바다', '구름', '토끼', '사과', '학교',
-        '가방', '연필', '하늘', '바람', '별빛', '꽃잎',
+        '오늘 날씨가 정말 맑구나!',
+        '우리 함께 학교에 갈까?',
       ],
       review: [
-        '도토리', '다람쥐', '무지개', '코끼리', '기린',
-        '강아지', '고양이', '자동차', '비행기', '선생님',
+        '아침에 일어나면, 창문을 활짝 열어요.',
+        '비가 그치고, 무지개가 떴어요!',
       ],
     },
   }),

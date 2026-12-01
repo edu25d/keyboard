@@ -10,48 +10,38 @@ import {
 import { getKeyLookupByJamo } from './keyboardLayout';
 
 describe('curriculum', () => {
-  it('defines 17 stages across foundation, finger_pillar, and integration phases', () => {
-    expect(CURRICULUM_STAGES.map((s) => s.id)).toEqual([
-      '1',
-      '2',
-      '3',
-      '4-1',
-      '4-2',
-      '4-3',
-      '4-4',
-      '4-5',
-      '4-6',
-      '4-7',
-      '4-8',
-      '4-9',
-      '4-10',
-      '4-11',
-      '4-12',
-      '5',
-      '6',
-    ]);
+  it('defines 20 stages across basic, intermediate, advanced, and practical groups', () => {
+    expect(CURRICULUM_STAGES.map((s) => s.id)).toEqual(
+      Array.from({ length: 20 }, (_, i) => String(i + 1)),
+    );
+
+    expect(
+      CURRICULUM_STAGES.filter((s) => s.group === 'basic').map((s) => s.id),
+    ).toEqual(['1', '2', '3', '4', '5', '6']);
+    expect(
+      CURRICULUM_STAGES.filter((s) => s.group === 'intermediate').map(
+        (s) => s.id,
+      ),
+    ).toEqual(['7', '8', '9', '10', '11', '12']);
+    expect(
+      CURRICULUM_STAGES.filter((s) => s.group === 'advanced').map((s) => s.id),
+    ).toEqual(['13', '14', '15', '16']);
+    expect(
+      CURRICULUM_STAGES.filter((s) => s.group === 'practical').map((s) => s.id),
+    ).toEqual(['17', '18', '19', '20']);
 
     for (const stage of CURRICULUM_STAGES.slice(0, 2)) {
       expect(stage.correctionMode).toBe('guard');
       expect(stage.kind).toBe('foundation');
     }
-    expect(CURRICULUM_STAGES[2].correctionMode).toBe('backspace');
-    expect(CURRICULUM_STAGES[2].kind).toBe('foundation');
 
-    for (const stage of CURRICULUM_STAGES.slice(3, 15)) {
+    for (const stage of CURRICULUM_STAGES.slice(2)) {
       expect(stage.correctionMode).toBe('backspace');
-      expect(stage.kind).toBe('finger_pillar');
-      expect(stage.allowedKeyCodes).toContain('Backspace');
-    }
-
-    for (const stage of CURRICULUM_STAGES.slice(15)) {
-      expect(stage.correctionMode).toBe('backspace');
-      expect(stage.kind).toBe('integration');
       expect(stage.allowedKeyCodes).toContain('Backspace');
     }
   });
 
-  it('includes every required physical key in allowedKeyCodes and mixes 2/3-stroke items in Phase 2', () => {
+  it('includes every required physical key in allowedKeyCodes across all 20 stages', () => {
     for (const stage of CURRICULUM_STAGES) {
       const allowedSet = new Set(stage.allowedKeyCodes);
       for (const item of stage.syllablePool) {
@@ -62,23 +52,26 @@ describe('curriculum', () => {
         }
       }
 
-      expect(stage.sets.intro.length).toBeGreaterThanOrEqual(4);
-      expect(stage.sets.practice.length).toBeGreaterThanOrEqual(4);
-
-      if (stage.kind === 'finger_pillar') {
-        const strokeCounts = stage.sets.intro.map((c) => decomposeText(c).length);
-        expect(strokeCounts.some((len) => len === 2)).toBe(true);
-        expect(strokeCounts.some((len) => len >= 3)).toBe(true);
+      if (stage.sets.setMode === 'item') {
+        expect(stage.sets.intro.length).toBeGreaterThanOrEqual(
+          stage.sets.itemsPerSet ?? 3,
+        );
+        expect(stage.sets.practice.length).toBeGreaterThanOrEqual(
+          stage.sets.itemsPerSet ?? 3,
+        );
+      } else {
+        expect(stage.sets.intro.length).toBeGreaterThanOrEqual(2);
+        expect(stage.sets.practice.length).toBeGreaterThanOrEqual(2);
       }
     }
   });
 
   it('resolves stage lookup and next stage progression', () => {
-    expect(getStageById('3').title).toBe('3단계 · 가운데 줄 완성');
+    expect(getStageById('3').title).toContain('3단계');
     expect(getNextStage('1')?.id).toBe('2');
-    expect(getNextStage('3')?.id).toBe('4-1');
-    expect(getNextStage('4-12')?.id).toBe('5');
-    expect(getNextStage('6')).toBeUndefined();
+    expect(getNextStage('6')?.id).toBe('7');
+    expect(getNextStage('19')?.id).toBe('20');
+    expect(getNextStage('20')).toBeUndefined();
   });
 });
 

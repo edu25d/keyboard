@@ -41,12 +41,39 @@ describe('progressStorage', () => {
   it('loads default progress when storage is empty or corrupted', () => {
     const storage = createMemoryStorage();
     const initial = loadProgress(storage);
-    expect(initial.schemaVersion).toBe(1);
+    expect(initial.schemaVersion).toBe(2);
     expect(initial.profiles).toHaveLength(1);
     expect(getActiveProfile(initial).unlockedStageIds).toEqual(['1']);
 
     storage.setItem(STORAGE_KEY, '{broken-json');
-    expect(loadProgress(storage).schemaVersion).toBe(1);
+    expect(loadProgress(storage).schemaVersion).toBe(2);
+  });
+
+  it('migrates v1 stage IDs to v2 20-stage IDs without losing progress', () => {
+    const storage = createMemoryStorage();
+    const v1Data = {
+      schemaVersion: 1,
+      activeProfileId: 'student-1',
+      lastPlayedAt: '2026-11-30T00:00:00Z',
+      profiles: [
+        {
+          id: 'student-1',
+          name: '기본 학생',
+          unlockedStageIds: ['1', '2', '3', '4-1', '5'],
+          clearedStageIds: ['1', '2', '3', '4-1'],
+          bestAccuracyByStage: { '1': 95, '4-1': 88 },
+          updatedAt: '2026-11-30T00:00:00Z',
+        },
+      ],
+    };
+    storage.setItem(STORAGE_KEY, JSON.stringify(v1Data));
+
+    const migrated = loadProgress(storage);
+    expect(migrated.schemaVersion).toBe(2);
+    const active = getActiveProfile(migrated);
+    expect(active.clearedStageIds).toContain('7');
+    expect(active.unlockedStageIds).toContain('17');
+    expect(active.bestAccuracyByStage['7']).toBe(88);
   });
 
   it('saves, switches profiles, and records stage mastery results', () => {
@@ -78,7 +105,7 @@ describe('progressStorage', () => {
 
     const json = exportProgressBackup(progress);
     const restored = importProgressBackup(json);
-    expect(restored.schemaVersion).toBe(1);
+    expect(restored.schemaVersion).toBe(2);
     expect(getActiveProfile(restored).bestAccuracyByStage['1']).toBe(100);
 
     expect(() =>

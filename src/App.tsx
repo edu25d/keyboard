@@ -14,7 +14,7 @@ import {
 } from './constants/curriculum';
 import { type FingerId, KEYBOARD_SSOT } from './constants/keyboardLayout';
 import { getStoryForStage } from './constants/stories';
-import { SET_SIZE, type EngineSessionState } from './engine/TypingEngine';
+import { type EngineSessionState } from './engine/TypingEngine';
 import { useTypingEngine } from './hooks/useTypingEngine';
 import {
   addStudentProfile,
@@ -361,9 +361,8 @@ export function App() {
                 storyBreak={
                   state.isSetBreakActive
                     ? (() => {
-                        const completedSet = Math.floor(
-                          state.currentSyllableIndex / SET_SIZE,
-                        );
+                        const completedSet =
+                          state.queue[state.currentSyllableIndex]?.setIndex ?? 1;
                         return {
                           panel:
                             currentStory.panels[completedSet] ??
@@ -407,6 +406,11 @@ export function App() {
                   ? false
                   : state.targetNeedsShift
               }
+              targetShiftSide={
+                state.isHomeCheckinActive || state.isSetBreakActive
+                  ? undefined
+                  : state.targetShiftSide
+              }
               allowedKeyCodes={stageAllowedKeyCodes}
               isErrorState={state.isErrorState}
               showBackspaceCoachmark={showBackspaceCoachmark}
@@ -427,7 +431,18 @@ export function App() {
             highlightFingers={
               !isWavePlaying && state.isHomeCheckinActive
                 ? HOME_CHECKIN_FINGERS
-                : undefined
+                : !isWavePlaying &&
+                    !state.isHomeCheckinActive &&
+                    !state.isSetBreakActive &&
+                    state.targetNeedsShift &&
+                    state.targetShiftSide
+                  ? [
+                      state.activeFinger,
+                      state.targetShiftSide === 'left'
+                        ? 'left_pinky'
+                        : 'right_pinky',
+                    ]
+                  : undefined
             }
             preparedFingers={
               state.isHomeCheckinActive ? stageFingers : preparedFingers

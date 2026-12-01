@@ -8,12 +8,17 @@ import { type SoundPlayer, soundSynth } from '../utils/soundSynth';
 
 export type CorrectionMode = 'guard' | 'backspace';
 
+export type ShiftSide = 'left' | 'right';
+
 export interface SyllableTarget {
   id: string;
   char: string;
   jamos: string[];
   keyCodes: string[];
   needsShift: boolean[];
+  shiftSides: (ShiftSide | undefined)[];
+  setIndex: number;
+  itemIndex: number;
   completed: boolean;
 }
 
@@ -30,6 +35,7 @@ export interface EngineSessionState {
   activeFinger: FingerId;
   targetKeyCode: string;
   targetNeedsShift: boolean;
+  targetShiftSide?: ShiftSide;
   isErrorState: boolean;
   isErrorShake: boolean;
   isCapsLocked: boolean;
@@ -66,11 +72,15 @@ export type TypingEngineEvent =
     };
 
 export interface StageSetsConfig {
-  /** 1세트(4글자) 출제 풀 */
+  /** 출제 단위: 'syllable'(기본 4음절/세트) | 'item'(단어·어절·문장 항목/세트) */
+  setMode?: 'syllable' | 'item';
+  /** 'item' 모드일 때 세트당 출제 항목 수 (기본 3) */
+  itemsPerSet?: number;
+  /** 1세트 출제 풀 */
   intro: readonly string[];
-  /** 2세트(4글자) 출제 풀 */
+  /** 2세트 출제 풀 */
   practice: readonly string[];
-  /** 3세트(4글자) 출제 풀 (미지정 시 전체 풀) */
+  /** 3세트 출제 풀 (미지정 시 전체 풀) */
   review?: readonly string[];
 }
 
@@ -143,10 +153,16 @@ function shuffleWithRng<T>(items: readonly T[], rng: () => number): T[] {
   return arr;
 }
 
-function createSyllableTarget(char: string, index: number): SyllableTarget {
+function createSyllableTarget(
+  char: string,
+  index: number,
+  setIndex = Math.floor(index / SET_SIZE),
+  itemIndex = index,
+): SyllableTarget {
   const jamos = decomposeText(char);
   const keyCodes: string[] = [];
   const needsShift: boolean[] = [];
+  const shiftSides: (ShiftSide | undefined)[] = [];
 
   for (const jamo of jamos) {
     const lookup = getKeyLookupByJamo(jamo);
@@ -155,6 +171,7 @@ function createSyllableTarget(char: string, index: number): SyllableTarget {
     }
     keyCodes.push(lookup.config.code);
     needsShift.push(lookup.needsShift);
+    shiftSides.push(lookup.shiftSide);
   }
 
   return {
@@ -163,6 +180,9 @@ function createSyllableTarget(char: string, index: number): SyllableTarget {
     jamos,
     keyCodes,
     needsShift,
+    shiftSides,
+    setIndex,
+    itemIndex,
     completed: false,
   };
 }
@@ -231,8 +251,23 @@ function fillSetFromPool(
   return result;
 }
 
+function pickItemsForSet(
+  source: readonly string[],
+  count: number,
+  rng: () => number,
+): string[] {
+  if (source.length === 0) return [];
+  const shuffled = shuffleWithRng(source, rng);
+  const result: string[] = [];
+  for (let i = 0; i < count; i++) {
+    result.push(shuffled[i % shuffled.length]);
+  }
+  return result;
+}
+
 /**
- * 1세션 12글자(4개씩 3세트) 출제 큐를 생성합니다.
+ * 1세션 출제 큐를 생성합니다.
+ * - sets.setMode === 'item'이면 1·2·3세트마다 지정된 개수(itemsPerSet, 기본 3)의 단어·어절·문장 항목을 뽑아 음절 시퀀스로 펼칩니다.
  * - sets가 주어지면 1·2·3세트 모두 각 세트의 풀 범위 내에서 인접 중복 없이 랜덤 추출합니다.
  * - sets가 없으면 1세트(전반 4개) 고정 + 2~3세트(후반 8개) 인접 중복 방지 셔플로 구성합니다.
  */
@@ -250,6 +285,33 @@ export function buildSessionQueue(
   }
 
   const rng = options?.rng ?? Math.random;
+
+  if (options?.sets && options.sets.setMode === 'item') {
+    const { intro, practice, review, itemsPerSet = 3 } = options.sets;
+    const setPools = [
+      intro,
+      practice,
+      review && review.length > 0 ? review : pool,
+    ];
+    const targets: SyllableTarget[] = [];
+    let globalCharIdx = 0;
+    let globalItemIdx = 0;
+
+    setPools.forEach((setPool, setIndex) => {
+      const picked = pickItemsForSet(setPool, itemsPerSet, rng);
+      for (const item of picked) {
+        for (const ch of Array.from(item)) {
+          targets.push(
+            createSyllableTarget(ch, globalCharIdx, setIndex, globalItemIdx),
+          );
+          globalCharIdx += 1;
+        }
+        globalItemIdx += 1;
+      }
+    });
+
+    return targets;
+  }
 
   if (options?.sets && options.totalCount === undefined) {
     const { intro, practice, review } = options.sets;
@@ -316,6 +378,7 @@ export class TypingEngine {
 
     const firstKeyCode = queue[0]?.keyCodes[0] ?? 'KeyF';
     const firstNeedsShift = queue[0]?.needsShift[0] ?? false;
+    const firstShiftSide = queue[0]?.shiftSides[0];
     const firstFinger = KEYBOARD_SSOT[firstKeyCode]?.finger ?? 'left_index';
 
     this.state = {
@@ -329,6 +392,7 @@ export class TypingEngine {
       activeFinger: firstFinger,
       targetKeyCode: firstKeyCode,
       targetNeedsShift: firstNeedsShift,
+      targetShiftSide: firstShiftSide,
       isErrorState: false,
       isErrorShake: false,
       isCapsLocked: false,
@@ -509,9 +573,11 @@ export class TypingEngine {
           });
         } else {
           this.state.morphingDisplayChar = '';
+          const nextTarget = this.state.queue[this.state.currentSyllableIndex];
           if (
             this.enableSetBreaks &&
-            this.state.currentSyllableIndex % SET_SIZE === 0
+            nextTarget &&
+            nextTarget.setIndex !== currentTarget.setIndex
           ) {
             this.state.isSetBreakActive = true;
           }
@@ -548,6 +614,7 @@ export class TypingEngine {
       this.state.activeFinger = KEYBOARD_SSOT.Backspace.finger;
       this.state.targetKeyCode = 'Backspace';
       this.state.targetNeedsShift = false;
+      this.state.targetShiftSide = undefined;
     }
 
     this.emitEvent({
@@ -587,10 +654,12 @@ export class TypingEngine {
 
     const code = target.keyCodes[this.state.currentStrokeIndex];
     const needsShift = target.needsShift[this.state.currentStrokeIndex];
+    const shiftSide = target.shiftSides[this.state.currentStrokeIndex];
     const keyConfig = KEYBOARD_SSOT[code];
 
     this.state.targetKeyCode = code;
     this.state.targetNeedsShift = needsShift;
+    this.state.targetShiftSide = shiftSide;
     this.state.activeFinger = keyConfig?.finger ?? 'left_index';
   }
 

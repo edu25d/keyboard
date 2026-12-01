@@ -295,4 +295,41 @@ describe('TypingEngine', () => {
       ),
     ).toBe(true);
   });
+
+  it('supports item-based sets with spaces, punctuation, and contralateral shiftSide', () => {
+    const sound = createMockSound();
+    const engine = new TypingEngine({
+      stageId: '19',
+      correctionMode: 'backspace',
+      syllablePool: ['가!', '나?'],
+      sets: {
+        setMode: 'item',
+        itemsPerSet: 1,
+        intro: ['가!'],
+        practice: ['나?'],
+        review: ['가 나'],
+      },
+      enableSetBreaks: true,
+      rng: () => 0,
+      sound,
+    });
+
+    const q = engine.getState().queue;
+    expect(q.map((t) => t.char).join('')).toBe('가!나?가 나');
+    expect(q[0].setIndex).toBe(0);
+    expect(q[2].setIndex).toBe(1);
+    expect(q[4].setIndex).toBe(2);
+
+    // Type '가' (KeyR + KeyK) -> next target is '!' (Digit1 + right Shift)
+    engine.handleKeyDown({ code: 'KeyR' });
+    engine.handleKeyDown({ code: 'KeyK' });
+    expect(engine.getState().targetKeyCode).toBe('Digit1');
+    expect(engine.getState().targetNeedsShift).toBe(true);
+    expect(engine.getState().targetShiftSide).toBe('right');
+
+    // Type '!' -> triggers set break after set 0
+    engine.handleKeyDown({ code: 'Digit1', shiftKey: true });
+    expect(engine.getState().isSetBreakActive).toBe(true);
+    expect(engine.getState().targetKeyCode).toBe('KeyS');
+  });
 });

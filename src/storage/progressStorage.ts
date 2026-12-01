@@ -15,7 +15,7 @@ export interface StudentProfile {
 }
 
 export interface UserProgressV1 {
-  schemaVersion: 1;
+  schemaVersion: 1 | 2;
   profiles: StudentProfile[];
   activeProfileId: string;
   lastPlayedAt: string;
@@ -26,6 +26,78 @@ export interface ProgressBackupV1 {
   version: 1;
   exportedAt: string;
   data: UserProgressV1;
+}
+
+const V1_TO_V2_STAGE_MAP: Record<string, string> = {
+  '1': '1',
+  '2': '2',
+  '3': '3',
+  '4-1': '7',
+  '4-2': '7',
+  '4-3': '8',
+  '4-4': '8',
+  '4-5': '9',
+  '4-6': '9',
+  '4-7': '10',
+  '4-8': '10',
+  '4-9': '10',
+  '4-10': '11',
+  '4-11': '11',
+  '4-12': '11',
+  '5': '17',
+  '6': '20',
+};
+
+function migrateProfileV1ToV2(profile: StudentProfile): StudentProfile {
+  const mappedCleared = new Set<string>();
+  for (const id of profile.clearedStageIds) {
+    mappedCleared.add(V1_TO_V2_STAGE_MAP[id] ?? id);
+  }
+
+  let maxUnlockedNum = 1;
+  const mappedUnlocked = new Set<string>(['1']);
+  for (const id of profile.unlockedStageIds) {
+    const mapped = V1_TO_V2_STAGE_MAP[id] ?? id;
+    mappedUnlocked.add(mapped);
+    const n = Number(mapped);
+    if (Number.isInteger(n) && n > maxUnlockedNum && n <= 20) {
+      maxUnlockedNum = n;
+    }
+  }
+  for (let i = 1; i <= maxUnlockedNum; i++) {
+    mappedUnlocked.add(String(i));
+  }
+
+  const mappedBest: Record<string, number> = {};
+  for (const [id, acc] of Object.entries(profile.bestAccuracyByStage)) {
+    const mapped = V1_TO_V2_STAGE_MAP[id] ?? id;
+    mappedBest[mapped] = Math.max(mappedBest[mapped] ?? 0, acc);
+  }
+
+  return {
+    ...profile,
+    unlockedStageIds: Array.from(mappedUnlocked),
+    clearedStageIds: Array.from(mappedCleared),
+    bestAccuracyByStage: mappedBest,
+  };
+}
+
+function migrateProgressToV2(progress: UserProgressV1): UserProgressV1 {
+  if (progress.schemaVersion === 2) {
+    return {
+      ...progress,
+      profiles: progress.profiles.map((p) =>
+        p.unlockedStageIds.includes('1')
+          ? p
+          : { ...p, unlockedStageIds: ['1', ...p.unlockedStageIds] },
+      ),
+    };
+  }
+  return {
+    ...progress,
+    schemaVersion: 2,
+    profiles: progress.profiles.map(migrateProfileV1ToV2),
+  };
 }
 
 function getBrowserStorage(): Storage | undefined {
@@ -53,7 +125,7 @@ export function createDefaultProgress(
 ): UserProgressV1 {
   const defaultProfile = createProfile('student-1', '기본 학생', now);
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     profiles: [defaultProfile],
     activeProfileId: defaultProfile.id,
     lastPlayedAt: now,
@@ -64,7 +136,7 @@ function isValidProgressV1(value: unknown): value is UserProgressV1 {
   if (!value || typeof value !== 'object') return false;
   const candidate = value as Partial<UserProgressV1>;
   return (
-    candidate.schemaVersion === 1 &&
+    (candidate.schemaVersion === 1 || candidate.schemaVersion === 2) &&
     Array.isArray(candidate.profiles) &&
     candidate.profiles.length > 0 &&
     typeof candidate.activeProfileId === 'string'
@@ -80,14 +152,7 @@ export function loadProgress(storage = getBrowserStorage()): UserProgressV1 {
     if (!isValidProgressV1(parsed)) {
       return createDefaultProgress();
     }
-    return {
-      ...parsed,
-      profiles: parsed.profiles.map((p) =>
-        p.unlockedStageIds.includes('1')
-          ? p
-          : { ...p, unlockedStageIds: ['1', ...p.unlockedStageIds] },
-      ),
-    };
+    return migrateProgressToV2(parsed);
   } catch {
     return createDefaultProgress();
   }
@@ -227,5 +292,5 @@ export function importProgressBackup(jsonText: string): UserProgressV1 {
     throw new Error('꼬마 타자 v1 백업 형식과 일치하지 않습니다.');
   }
 
-  return backup.data;
+  return migrateProgressToV2(backup.data);
 }

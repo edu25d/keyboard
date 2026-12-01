@@ -44,5 +44,12 @@ describe('keyboardLayout SSOT', () => {
       expect(lookup).toBeDefined();
       expect(lookup?.needsShift).toBe(true);
     }
+
+    expect(getKeyLookupByJamo('ㄲ')?.shiftSide).toBe('right');
+    expect(getKeyLookupByJamo('ㅒ')?.shiftSide).toBe('left');
+    expect(getKeyLookupByJamo('!')?.config.code).toBe('Digit1');
+    expect(getKeyLookupByJamo('!')?.shiftSide).toBe('right');
+    expect(getKeyLookupByJamo('?')?.config.code).toBe('Slash');
+    expect(getKeyLookupByJamo('?')?.shiftSide).toBe('left');
   });
 });
