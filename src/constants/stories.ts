@@ -1,6 +1,9 @@
 import acorn1 from '../assets/stories/acorn_1.jpg';
 import acorn2 from '../assets/stories/acorn_2.jpg';
 import acorn3 from '../assets/stories/acorn_3.jpg';
+import airplane1 from '../assets/stories/airplane_1.jpg';
+import airplane2 from '../assets/stories/airplane_2.jpg';
+import airplane3 from '../assets/stories/airplane_3.jpg';
 import map1 from '../assets/stories/map_1.jpg';
 import map2 from '../assets/stories/map_2.jpg';
 import map3 from '../assets/stories/map_3.jpg';
@@ -87,25 +90,69 @@ export const STORIES: readonly StageStory[] = [
       },
     ],
   },
+  {
+    id: 'letter',
+    title: '친구에게 편지 쓰기',
+    panels: [
+      {
+        image: map1,
+        caption: '다람쥐가 예쁜 편지지를 꺼냈대! 누구에게 보낼까?',
+      },
+      {
+        image: map1,
+        caption: '친구에게 편지를 써볼까? 한 글자씩!',
+      },
+      {
+        image: map2,
+        caption: '정성스럽게 써 내려가고 있어. 끝까지 가자!',
+      },
+      {
+        image: map3,
+        caption: '편지 보내기 완료! 너의 마음이 전해졌어.',
+      },
+    ],
+  },
+  {
+    id: 'airplane',
+    title: '종이비행기 날리기',
+    panels: [
+      {
+        image: airplane1,
+        caption: '다람쥐가 종이비행기를 접었대! 얼마나 멀리 날아갈까?',
+      },
+      {
+        image: airplane1,
+        caption: '비행기 준비 완료! 출발선에 서자.',
+      },
+      {
+        image: airplane2,
+        caption: '가속 중! 더 또박또박 치면 더 빨라져!',
+      },
+      {
+        image: airplane3,
+        caption: '하늘로 날아올랐어! 드디어 성공!',
+      },
+    ],
+  },
 ];
 
 const STAGE_STORY_MAP: Record<string, string> = {
   '1': 'acorn',
-  '2': 'map',
+  '2': 'airplane',
   '3': 'treasure',
-  '4-1': 'acorn',
-  '4-2': 'map',
-  '4-3': 'treasure',
+  '4-1': 'map',
+  '4-2': 'letter',
+  '4-3': 'airplane',
   '4-4': 'acorn',
-  '4-5': 'map',
-  '4-6': 'treasure',
-  '4-7': 'acorn',
-  '4-8': 'map',
-  '4-9': 'treasure',
-  '4-10': 'acorn',
+  '4-5': 'treasure',
+  '4-6': 'map',
+  '4-7': 'letter',
+  '4-8': 'airplane',
+  '4-9': 'acorn',
+  '4-10': 'treasure',
   '4-11': 'map',
-  '4-12': 'treasure',
-  '5': 'acorn',
+  '4-12': 'letter',
+  '5': 'airplane',
   '6': 'treasure',
 };
 

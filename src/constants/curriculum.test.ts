@@ -89,23 +89,37 @@ describe('evaluateMasteryGate', () => {
     const exactPass = evaluateMasteryGate(80);
     expect(exactPass.passed).toBe(true);
     expect(exactPass.stars).toBe(2);
+    expect(exactPass.headline).toBe('잘했어요! 다음 단계 통과!');
 
     const highTwo = evaluateMasteryGate(89);
     expect(highTwo.passed).toBe(true);
     expect(highTwo.stars).toBe(2);
 
-    const threeStars = evaluateMasteryGate(90);
+    const threeStars = evaluateMasteryGate(95);
     expect(threeStars.passed).toBe(true);
     expect(threeStars.stars).toBe(3);
+    expect(threeStars.headline).toBe('정말 완벽해요! 최고예요!');
 
     const perfect = evaluateMasteryGate(100);
     expect(perfect.passed).toBe(true);
     expect(perfect.stars).toBe(3);
+    expect(perfect.headline).toBe('100점 만점! 완벽해요!');
+  });
+
+  it('tailors headline for final stage without a next stage', () => {
+    const finalClear = evaluateMasteryGate(100, false);
+    expect(finalClear.passed).toBe(true);
+    expect(finalClear.headline).toBe('🎉 축하해요! 타자 마스터 탄생!');
+
+    const finalPassTwo = evaluateMasteryGate(85, false);
+    expect(finalPassTwo.passed).toBe(true);
+    expect(finalPassTwo.headline).toBe('대단해요! 모든 단계를 마쳤어요!');
   });
 
   it('requires retry below 80%', () => {
     const low = evaluateMasteryGate(79);
     expect(low.passed).toBe(false);
     expect(low.stars).toBe(1);
+    expect(low.headline).toBe('아쉬워요! 한 번 더 해볼까요?');
   });
 });

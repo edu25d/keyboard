@@ -359,21 +359,51 @@ export interface MasteryEvaluation {
   message: string;
 }
 
-export function evaluateMasteryGate(accuracy: number): MasteryEvaluation {
+export function evaluateMasteryGate(
+  accuracy: number,
+  hasNextStage: boolean = true,
+): MasteryEvaluation {
   if (accuracy >= MASTERY_ACCURACY_THRESHOLD) {
-    const stars: 2 | 3 = accuracy >= 90 ? 3 : 2;
+    const isThreeStars = accuracy >= 90;
+
+    if (!hasNextStage) {
+      if (isThreeStars) {
+        return {
+          passed: true,
+          stars: 3,
+          headline: '🎉 축하해요! 타자 마스터 탄생!',
+          message: `정확도 ${accuracy}%로 모든 과정을 완벽하게 끝마쳤어요!`,
+        };
+      }
+      return {
+        passed: true,
+        stars: 2,
+        headline: '대단해요! 모든 단계를 마쳤어요!',
+        message: `정확도 ${accuracy}%로 멋지게 해냈어요! 별 3개(90% 이상)에도 도전해 볼까요?`,
+      };
+    }
+
+    if (isThreeStars) {
+      return {
+        passed: true,
+        stars: 3,
+        headline: accuracy === 100 ? '100점 만점! 완벽해요!' : '정말 완벽해요! 최고예요!',
+        message: `정확도 ${accuracy}%로 별 3개를 모두 모았어요!`,
+      };
+    }
+
     return {
       passed: true,
-      stars,
-      headline: '참 잘했어요! 다음 단계가 열렸어요!',
-      message: `정확도 ${accuracy}%로 숙련 기준(${MASTERY_ACCURACY_THRESHOLD}%)을 통과했어요.`,
+      stars: 2,
+      headline: '잘했어요! 다음 단계 통과!',
+      message: `정확도 ${accuracy}%로 통과했어요! 별 3개(90% 이상)에도 도전해 볼까요?`,
     };
   }
 
   return {
     passed: false,
     stars: 1,
-    headline: '조금만 더 연습해 볼까요?',
-    message: `정확도 ${accuracy}%예요. ${MASTERY_ACCURACY_THRESHOLD}% 이상 달성하면 다음 단계로 넘어갈 수 있어요!`,
+    headline: '아쉬워요! 한 번 더 해볼까요?',
+    message: `정확도 ${accuracy}%예요. 80%를 넘기면 다음 단계로 갈 수 있어요!`,
   };
 }

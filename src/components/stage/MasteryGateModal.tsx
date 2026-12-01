@@ -24,14 +24,20 @@ export function MasteryGateModal({
   onRetry,
   onNextStage,
 }: MasteryGateModalProps) {
-  const evaluation = evaluateMasteryGate(accuracy);
-  const canAdvance = visible && evaluation.passed && Boolean(nextStage);
+  const hasNextStage = Boolean(nextStage);
+  const evaluation = evaluateMasteryGate(accuracy, hasNextStage);
+  const canAdvance = visible && evaluation.passed && hasNextStage;
 
   useEffect(() => {
-    if (!canAdvance) return;
+    if (!visible) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.code === 'Space' && !e.repeat) {
+      if (e.repeat) return;
+
+      if (e.code === 'Enter') {
+        e.preventDefault();
+        onRetry();
+      } else if (e.code === 'Space' && canAdvance) {
         e.preventDefault();
         onNextStage();
       }
@@ -39,7 +45,7 @@ export function MasteryGateModal({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [canAdvance, onNextStage]);
+  }, [visible, canAdvance, onRetry, onNextStage]);
 
   if (!visible) return null;
 
@@ -97,32 +103,43 @@ export function MasteryGateModal({
           </div>
         </div>
 
-        <div className="flex items-center justify-center gap-3 pt-1">
-          <button
-            type="button"
-            onClick={onRetry}
-            className="px-4 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold transition-colors cursor-pointer"
-          >
-            다시 도전하기
-          </button>
-          {evaluation.passed && nextStage && (
+        <div className="flex items-start justify-center gap-4 pt-1">
+          {/* 다시 도전하기 / 다시 연습하기 */}
+          <div className="flex flex-col items-center gap-1.5">
             <button
               type="button"
-              onClick={onNextStage}
-              className="px-5 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-bold shadow-md transition-colors cursor-pointer"
+              onClick={onRetry}
+              className="px-5 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold transition-colors cursor-pointer shadow-xs"
             >
-              다음 단계 ({nextStage.shortLabel}) →
+              {evaluation.passed ? '다시 연습하기' : '다시 도전하기'}
             </button>
+            <span className="text-[11px] text-slate-600 font-semibold flex items-center gap-1">
+              <kbd className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-300 text-slate-800 text-[10px] font-bold shadow-2xs">
+                엔터
+              </kbd>
+              키
+            </span>
+          </div>
+
+          {/* 다음 단계 진행 (마지막 단계가 아닐 때만 노출) */}
+          {evaluation.passed && nextStage && (
+            <div className="flex flex-col items-center gap-1.5">
+              <button
+                type="button"
+                onClick={onNextStage}
+                className="px-5 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-bold shadow-md transition-colors cursor-pointer"
+              >
+                다음 단계 ({nextStage.shortLabel}) →
+              </button>
+              <span className="text-[11px] text-emerald-700 font-semibold flex items-center gap-1">
+                <kbd className="px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-300 text-emerald-800 text-[10px] font-bold shadow-2xs">
+                  스페이스 바
+                </kbd>
+                키
+              </span>
+            </div>
           )}
         </div>
-        {evaluation.passed && nextStage && (
-          <p className="text-xs text-slate-500">
-            <span className="px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800 font-bold">
-              스페이스 바
-            </span>
-            를 누르면 바로 다음 단계로 넘어가요!
-          </p>
-        )}
       </div>
     </div>
   );

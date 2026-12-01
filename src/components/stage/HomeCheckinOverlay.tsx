@@ -3,6 +3,7 @@ import { type StoryPanel } from '../../constants/stories';
 export interface HomeCheckinOverlayProps {
   visible: boolean;
   storyPanel?: StoryPanel;
+  isWavePlaying?: boolean;
 }
 
 function InlineHomeKeyCap({ jamo }: { jamo: string }) {
@@ -20,6 +21,7 @@ function InlineHomeKeyCap({ jamo }: { jamo: string }) {
 export function HomeCheckinOverlay({
   visible,
   storyPanel,
+  isWavePlaying = false,
 }: HomeCheckinOverlayProps) {
   if (!visible) return null;
 
@@ -45,12 +47,18 @@ export function HomeCheckinOverlay({
             볼록한 점 <InlineHomeKeyCap jamo="ㄹ" /> <InlineHomeKeyCap jamo="ㅓ" /> 에
             검지 손가락을 올려볼까요?
           </h2>
-          <p className="text-xs text-slate-600">
-            <span className="px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800 font-bold">
-              스페이스 바
-            </span>
-            를 누르면 바로 연습이 시작돼요!
-          </p>
+          {isWavePlaying ? (
+            <p className="text-xs font-bold text-sky-700">
+              이번 단계에서 쓸 손가락과 자판 위치를 살펴보세요…
+            </p>
+          ) : (
+            <p className="text-xs text-slate-600">
+              <span className="px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800 font-bold">
+                스페이스 바
+              </span>
+              를 누르면 바로 연습이 시작돼요!
+            </p>
+          )}
         </div>
       </div>
     </div>

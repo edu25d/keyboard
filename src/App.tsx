@@ -30,6 +30,50 @@ import { soundSynth } from './utils/soundSynth';
 
 const HOME_CHECKIN_FINGERS: readonly FingerId[] = ['left_index', 'right_index'];
 const HOME_CHECKIN_KEYS = ['KeyF', 'KeyJ'] as const;
+const WAVE_FINGER_ORDER: readonly FingerId[] = [
+  'left_pinky',
+  'left_ring',
+  'left_middle',
+  'left_index',
+  'right_index',
+  'right_middle',
+  'right_ring',
+  'right_pinky',
+];
+
+interface WaveStep {
+  finger: FingerId;
+  keyCodes: string[];
+}
+
+function buildStageWaveSteps(allowedCodes: ReadonlySet<string>): WaveStep[] {
+  const byFinger = new Map<FingerId, string[]>();
+  for (const code of allowedCodes) {
+    if (
+      code === 'Backspace' ||
+      code === 'Enter' ||
+      code === 'Space' ||
+      code === 'ShiftLeft' ||
+      code === 'ShiftRight'
+    ) {
+      continue;
+    }
+    const cfg = KEYBOARD_SSOT[code];
+    if (!cfg) continue;
+    const list = byFinger.get(cfg.finger) ?? [];
+    list.push(code);
+    byFinger.set(cfg.finger, list);
+  }
+
+  const steps: WaveStep[] = [];
+  for (const finger of WAVE_FINGER_ORDER) {
+    const keyCodes = byFinger.get(finger);
+    if (keyCodes && keyCodes.length > 0) {
+      steps.push({ finger, keyCodes });
+    }
+  }
+  return steps;
+}
 
 export function App() {
   const stageRef = useRef<HTMLDivElement>(null);
@@ -99,6 +143,44 @@ export function App() {
     enableHomeCheckin: true,
     onSessionComplete: handleSessionComplete,
   });
+
+  const waveSteps = useMemo(
+    () => buildStageWaveSteps(stageAllowedKeyCodes),
+    [stageAllowedKeyCodes],
+  );
+  const [waveStepIndex, setWaveStepIndex] = useState(-1);
+
+  useEffect(() => {
+    if (!state.isHomeCheckinActive || waveSteps.length === 0) {
+      setWaveStepIndex(-1);
+      return;
+    }
+
+    setWaveStepIndex(0);
+    const stepMs = Math.min(550, Math.max(260, Math.round(2000 / waveSteps.length)));
+    const timer = window.setInterval(() => {
+      setWaveStepIndex((prev) => {
+        if (prev + 1 >= waveSteps.length) {
+          window.clearInterval(timer);
+          return -1;
+        }
+        return prev + 1;
+      });
+    }, stepMs);
+
+    return () => window.clearInterval(timer);
+  }, [state.isHomeCheckinActive, waveSteps, currentStageId]);
+
+  const isWavePlaying = state.isHomeCheckinActive && waveStepIndex >= 0;
+  const activeWaveStep = isWavePlaying ? waveSteps[waveStepIndex] : undefined;
+  const stageFingers = useMemo(
+    () => waveSteps.map((s) => s.finger),
+    [waveSteps],
+  );
+  const stageWaveKeyCodes = useMemo(
+    () => waveSteps.flatMap((s) => s.keyCodes),
+    [waveSteps],
+  );
 
   const { preparedKeyCodes, preparedFingers } = useMemo(() => {
     if (
@@ -214,6 +296,10 @@ export function App() {
         tabIndex={0}
         onKeyDown={(e) => {
           if (isProfileOpen) return;
+          if (isWavePlaying && e.code === 'Space') {
+            e.preventDefault();
+            return;
+          }
           handleContainerKeyDown(e);
         }}
         onClick={() => {
@@ -261,6 +347,7 @@ export function App() {
               <HomeCheckinOverlay
                 visible={state.isHomeCheckinActive}
                 storyPanel={currentStory.panels[0]}
+                isWavePlaying={isWavePlaying}
               />
             ) : (
               <SyllableQueue
@@ -304,14 +391,22 @@ export function App() {
                   : state.targetKeyCode
               }
               highlightKeyCodes={
-                state.isHomeCheckinActive
-                  ? HOME_CHECKIN_KEYS
-                  : state.isSetBreakActive
-                    ? ['Space']
-                    : undefined
+                isWavePlaying && activeWaveStep
+                  ? activeWaveStep.keyCodes
+                  : state.isHomeCheckinActive
+                    ? HOME_CHECKIN_KEYS
+                    : state.isSetBreakActive
+                      ? ['Space']
+                      : undefined
               }
-              preparedKeyCodes={preparedKeyCodes}
-              targetNeedsShift={state.targetNeedsShift}
+              preparedKeyCodes={
+                state.isHomeCheckinActive ? stageWaveKeyCodes : preparedKeyCodes
+              }
+              targetNeedsShift={
+                state.isHomeCheckinActive || state.isSetBreakActive
+                  ? false
+                  : state.targetNeedsShift
+              }
               allowedKeyCodes={stageAllowedKeyCodes}
               isErrorState={state.isErrorState}
               showBackspaceCoachmark={showBackspaceCoachmark}
@@ -323,14 +418,20 @@ export function App() {
         <div className="absolute inset-0 z-10 pointer-events-none">
           <HandsGuide
             activeFinger={
-              state.isHomeCheckinActive || state.isSetBreakActive
-                ? undefined
-                : state.activeFinger
+              isWavePlaying && activeWaveStep
+                ? activeWaveStep.finger
+                : state.isHomeCheckinActive || state.isSetBreakActive
+                  ? undefined
+                  : state.activeFinger
             }
             highlightFingers={
-              state.isHomeCheckinActive ? HOME_CHECKIN_FINGERS : undefined
+              !isWavePlaying && state.isHomeCheckinActive
+                ? HOME_CHECKIN_FINGERS
+                : undefined
             }
-            preparedFingers={preparedFingers}
+            preparedFingers={
+              state.isHomeCheckinActive ? stageFingers : preparedFingers
+            }
             isErrorShake={state.isErrorShake}
           />
         </div>

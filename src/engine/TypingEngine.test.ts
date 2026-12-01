@@ -159,6 +159,26 @@ describe('TypingEngine', () => {
     expect(state.accuracy).toBe(50);
   });
 
+  it('ignores Shift presses (including ShiftRight or non-standard code with key="Shift")', () => {
+    const sound = createMockSound();
+    const engine = new TypingEngine({
+      stageId: '6',
+      correctionMode: 'backspace',
+      syllablePool: ['쓰'],
+      totalCount: 1,
+      fixedCount: 1,
+      sound,
+    });
+
+    engine.handleKeyDown({ code: 'ShiftRight', key: 'Shift', shiftKey: true });
+    engine.handleKeyDown({ code: 'Unidentified', key: 'Shift', shiftKey: true });
+    expect(engine.getState().isErrorState).toBe(false);
+    expect(sound.playMiss).not.toHaveBeenCalled();
+
+    engine.handleKeyDown({ code: 'KeyT', shiftKey: true });
+    expect(engine.getState().morphingDisplayChar).toBe('ㅆ');
+  });
+
   it('handles backspace mode misses by requiring Backspace with right_pinky', () => {
     const sound = createMockSound();
     const events: TypingEngineEvent[] = [];

@@ -107,6 +107,7 @@ export function useTypingEngine({
 
       engine.handleKeyDown({
         code: e.code,
+        key: e.key,
         shiftKey: e.shiftKey,
         capsLock,
       });

@@ -89,11 +89,14 @@ export interface TypingEngineConfig {
 
 export interface KeyInput {
   code: string;
+  key?: string;
   shiftKey?: boolean;
   capsLock?: boolean;
 }
 
 const IGNORED_KEY_CODES = new Set([
+  '',
+  'Unidentified',
   'ShiftLeft',
   'ShiftRight',
   'ControlLeft',
@@ -105,6 +108,30 @@ const IGNORED_KEY_CODES = new Set([
   'CapsLock',
   'Tab',
   'Escape',
+  'ContextMenu',
+  'HangulMode',
+  'HanjaMode',
+  'Lang1',
+  'Lang2',
+  'IntlRo',
+  'IntlYen',
+]);
+
+const IGNORED_KEY_NAMES = new Set([
+  'Shift',
+  'Control',
+  'Alt',
+  'Meta',
+  'CapsLock',
+  'Tab',
+  'Escape',
+  'ContextMenu',
+  'HangulMode',
+  'HanjaMode',
+  'KanaMode',
+  'KanjiMode',
+  'Unidentified',
+  'Dead',
 ]);
 
 function shuffleWithRng<T>(items: readonly T[], rng: () => number): T[] {
@@ -363,7 +390,12 @@ export class TypingEngine {
       this.state.isCapsLocked = input.capsLock;
     }
 
-    if (IGNORED_KEY_CODES.has(input.code)) {
+    const isIgnoredKey =
+      IGNORED_KEY_CODES.has(input.code) ||
+      (input.key !== undefined && IGNORED_KEY_NAMES.has(input.key)) ||
+      (input.key === 'Process' && !KEYBOARD_SSOT[input.code]);
+
+    if (isIgnoredKey) {
       if (capsChanged) this.notifyState();
       return;
     }
