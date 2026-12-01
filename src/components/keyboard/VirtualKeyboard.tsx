@@ -117,12 +117,19 @@ export function VirtualKeyboard({
     const sizeClass = SPECIAL_KEY_WIDTHS[config.code] ?? 'w-[58px] h-[54px]';
     const shiftLabel = config.charKoShift ?? config.charShift;
 
-    const opacityClass =
-      highlighted || isPrepared
+    const useContentDimOnly = Boolean(config.isHomePosition) && !highlighted && !isPrepared;
+    const opacityClass = useContentDimOnly
+      ? 'opacity-100'
+      : highlighted || isPrepared
         ? 'opacity-100'
         : isAllowed
           ? 'opacity-70'
           : 'opacity-45';
+    const homeKeyContentOpacity = useContentDimOnly
+      ? isAllowed
+        ? 'opacity-70'
+        : 'opacity-45'
+      : '';
 
     return (
       <div
@@ -135,7 +142,11 @@ export function VirtualKeyboard({
               ? `${baseColor}D9`
               : isPrepared
                 ? `${baseColor}B8`
-                : `${baseColor}80`,
+                : useContentDimOnly && !isAllowed
+                  ? `${baseColor}38`
+                  : useContentDimOnly
+                    ? `${baseColor}59`
+                    : `${baseColor}80`,
           borderColor: isBackspaceGuide
             ? '#F43F5E'
             : highlighted
@@ -179,6 +190,7 @@ export function VirtualKeyboard({
           className={[
             'font-bold leading-none text-slate-800',
             isWordKey ? 'text-xs' : 'text-lg',
+            homeKeyContentOpacity,
           ].join(' ')}
         >
           {isSpace
@@ -190,7 +202,12 @@ export function VirtualKeyboard({
 
         {/* 영문 각인 (한글 자모가 배정된 키에만 하단 보조 표기) */}
         {!isWordKey && config.charKo !== config.charEn && (
-          <span className="text-[10px] font-semibold text-slate-500 leading-none mt-0.5">
+          <span
+            className={[
+              'text-[10px] font-semibold text-slate-500 leading-none mt-0.5',
+              homeKeyContentOpacity,
+            ].join(' ')}
+          >
             {config.charEn}
           </span>
         )}
@@ -206,7 +223,7 @@ export function VirtualKeyboard({
             )}
             <span
               aria-label="홈 포지션 돌기"
-              className="absolute bottom-1 z-10 w-4 h-1 rounded-full bg-slate-700/85"
+              className="absolute bottom-1 z-10 w-4 h-1 rounded-full bg-slate-800"
             />
           </>
         )}
