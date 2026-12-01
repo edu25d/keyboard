@@ -110,47 +110,63 @@ export function StatsBar({
         {isDropdownOpen && (
           <div
             role="menu"
-            className="absolute left-0 top-full mt-1.5 w-[420px] max-w-[calc(100vw-2rem)] p-3 rounded-2xl bg-white border border-slate-200 shadow-xl z-50 space-y-2.5"
+            className="absolute left-0 top-full mt-1.5 w-[420px] max-w-[calc(100vw-2rem)] rounded-xl bg-white border border-slate-200 shadow-xl z-50 overflow-hidden"
           >
-            {/* 상단 4대 영역 탭 */}
-            <div
-              role="tablist"
-              aria-label="단계 영역"
-              className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-slate-100/90"
-            >
-              {STAGE_GROUP_META.map((groupMeta) => {
-                const isSelected = groupMeta.id === selectedTabGroup;
-                return (
-                  <button
-                    key={groupMeta.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={isSelected}
-                    onClick={() => setSelectedTabGroup(groupMeta.id)}
-                    className={[
-                      'py-1.5 rounded-lg text-xs font-extrabold transition-all cursor-pointer',
-                      isSelected
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-500 hover:text-slate-700',
-                    ].join(' ')}
-                  >
-                    {groupMeta.label}
-                  </button>
-                );
-              })}
+            {/* 상단 4대 영역 탭 + 범위 */}
+            <div className="flex items-center justify-between px-4 py-2.5 bg-slate-50/80 border-b border-slate-200/80">
+              <div
+                role="tablist"
+                aria-label="단계 영역"
+                className="flex items-center gap-1"
+              >
+                {STAGE_GROUP_META.map((groupMeta) => {
+                  const isSelected = groupMeta.id === selectedTabGroup;
+                  return (
+                    <button
+                      key={groupMeta.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isSelected}
+                      onClick={() => setSelectedTabGroup(groupMeta.id)}
+                      className={[
+                        'px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer',
+                        isSelected
+                          ? 'bg-slate-900 text-white'
+                          : 'text-slate-500 hover:text-slate-800',
+                      ].join(' ')}
+                    >
+                      {groupMeta.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <span className="text-[11px] text-slate-400 font-medium">
+                {activeTabStages[0]?.id}~
+                {activeTabStages[activeTabStages.length - 1]?.id}단계
+              </span>
             </div>
 
-            {/* 선택된 영역의 4~6개 단계 카드 */}
-            <div className="space-y-1.5">
-              {activeTabStages.map((stage) => {
+            {/* 여정 타임라인 리스트 */}
+            <div className="px-4 py-3">
+              {activeTabStages.map((stage, idx) => {
                 const isCurrent = stage.id === currentStageId;
                 const isUnlocked = unlockedStageIds.has(stage.id);
                 const isCleared = clearedStageIds.has(stage.id);
                 const isMilestone = stage.kind === 'integration';
-                const cleanSubtitle = stage.title.replace(
-                  /^\d+단계\s*·\s*/,
-                  '',
-                );
+                const isLast = idx === activeTabStages.length - 1;
+
+                const withoutPrefix = stage.title.replace(/^\d+단계\s*·\s*/, '');
+                const parenMatch = withoutPrefix.match(/^(.+?)\s*\(([^)]+)\)$/);
+                const mainLabel = parenMatch ? parenMatch[1] : withoutPrefix;
+                const subLabel = parenMatch ? parenMatch[2] : '';
+
+                const nodeStyle = isCurrent
+                  ? 'bg-amber-400 text-slate-900 ring-4 ring-amber-100 font-extrabold'
+                  : isCleared
+                    ? 'bg-emerald-500 text-white font-bold'
+                    : isUnlocked
+                      ? 'bg-white border-2 border-slate-300 text-slate-700 font-bold'
+                      : 'bg-slate-100 text-slate-400 font-medium';
 
                 return (
                   <button
@@ -163,43 +179,59 @@ export function StatsBar({
                       setIsDropdownOpen(false);
                     }}
                     className={[
-                      'w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl text-left transition-all',
-                      isCurrent
-                        ? 'bg-amber-50 border-2 border-amber-400 text-slate-900 shadow-xs'
-                        : isUnlocked
-                          ? isMilestone
-                            ? 'bg-emerald-50/70 hover:bg-emerald-100/80 border border-emerald-200 text-slate-800 cursor-pointer'
-                            : 'bg-slate-50/80 hover:bg-amber-50/70 border border-slate-200/70 text-slate-700 cursor-pointer'
-                          : 'bg-slate-50/50 border border-transparent text-slate-400 cursor-not-allowed opacity-65',
+                      'w-full flex items-stretch gap-3 text-left group',
+                      isUnlocked
+                        ? 'cursor-pointer'
+                        : 'opacity-50 cursor-not-allowed',
                     ].join(' ')}
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span
+                    <div className="flex flex-col items-center">
+                      <div
                         className={[
-                          'px-2 py-0.5 rounded-lg text-[11px] font-extrabold shrink-0',
-                          isCurrent
-                            ? 'bg-amber-400 text-slate-900'
-                            : isUnlocked
-                              ? isMilestone
-                                ? 'bg-emerald-200/70 text-emerald-900'
-                                : 'bg-white text-slate-600 border border-slate-200'
-                              : 'bg-slate-200/70 text-slate-400',
+                          'w-6 h-6 rounded-full flex items-center justify-center text-[11px] shrink-0 transition-transform',
+                          isUnlocked && !isCurrent
+                            ? 'group-hover:scale-105'
+                            : '',
+                          nodeStyle,
                         ].join(' ')}
                       >
-                        {stage.shortLabel}단계
-                      </span>
-                      <span className="text-xs font-bold truncate">
-                        {cleanSubtitle}
-                      </span>
+                        {isCleared && !isCurrent ? '✓' : stage.shortLabel}
+                      </div>
+                      {!isLast && (
+                        <div className="w-px flex-1 bg-slate-200 my-1" />
+                      )}
                     </div>
 
-                    <span className="text-xs font-bold shrink-0">
-                      {!isUnlocked ? (
-                        <span className="text-[11px] text-slate-400">잠금</span>
-                      ) : isCleared ? (
-                        <span className="text-emerald-600">✓</span>
-                      ) : null}
-                    </span>
+                    <div
+                      className={[
+                        'flex-1 flex items-center justify-between gap-2 min-w-0',
+                        isLast ? 'pb-0.5' : 'pb-3',
+                      ].join(' ')}
+                    >
+                      <div className="min-w-0">
+                        <div
+                          className={[
+                            'text-xs truncate',
+                            isCurrent
+                              ? 'font-bold text-slate-900'
+                              : 'font-semibold text-slate-700 group-hover:text-slate-900',
+                          ].join(' ')}
+                        >
+                          {mainLabel}
+                        </div>
+                        {subLabel && (
+                          <div className="text-[11px] text-slate-400 truncate">
+                            {subLabel}
+                          </div>
+                        )}
+                      </div>
+
+                      {isMilestone && (
+                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 shrink-0">
+                          종합
+                        </span>
+                      )}
+                    </div>
                   </button>
                 );
               })}
