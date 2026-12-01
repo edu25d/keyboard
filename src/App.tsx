@@ -29,7 +29,6 @@ import {
 import { soundSynth } from './utils/soundSynth';
 
 const HOME_CHECKIN_FINGERS: readonly FingerId[] = ['left_index', 'right_index'];
-const HOME_CHECKIN_KEYS = ['KeyF', 'KeyJ'] as const;
 const WAVE_FINGER_ORDER: readonly FingerId[] = [
   'left_pinky',
   'left_ring',
@@ -392,11 +391,12 @@ export function App() {
               highlightKeyCodes={
                 isWavePlaying && activeWaveStep
                   ? activeWaveStep.keyCodes
-                  : state.isHomeCheckinActive
-                    ? HOME_CHECKIN_KEYS
-                    : state.isSetBreakActive
-                      ? ['Space']
-                      : undefined
+                  : state.isSetBreakActive
+                    ? ['Space']
+                    : undefined
+              }
+              highlightHomeBumps={
+                !isWavePlaying && state.isHomeCheckinActive
               }
               preparedKeyCodes={
                 state.isHomeCheckinActive ? stageWaveKeyCodes : preparedKeyCodes

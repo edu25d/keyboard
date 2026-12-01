@@ -47,6 +47,8 @@ export interface VirtualKeyboardProps {
   targetNeedsShift?: boolean;
   /** 대측 Shift 격리: 지정 시 해당 손(left/right)의 Shift 키만 강조 */
   targetShiftSide?: ShiftSide;
+  /** 홈 포지션 체크인 대기 중 F/J 물리 돌기('_')만 반짝임 강조 */
+  highlightHomeBumps?: boolean;
   /** 현재 스테이지에서 허용된 키 집합 (미지정 시 전체 활성) */
   allowedKeyCodes?: ReadonlySet<string>;
   isErrorState?: boolean;
@@ -75,6 +77,7 @@ export function VirtualKeyboard({
   preparedKeyCodes = [],
   targetNeedsShift = false,
   targetShiftSide,
+  highlightHomeBumps = false,
   allowedKeyCodes,
   isErrorState = false,
   showBackspaceCoachmark = false,
@@ -196,7 +199,12 @@ export function VirtualKeyboard({
         {config.isHomePosition && (
           <span
             aria-label="홈 포지션 돌기"
-            className="absolute bottom-1 w-4 h-1 rounded-full bg-slate-700/80"
+            className={[
+              'absolute bottom-1 rounded-full transition-all',
+              highlightHomeBumps
+                ? 'w-5 h-1.5 bg-amber-500 ring-4 ring-amber-300/75 shadow-[0_0_10px_rgba(245,158,11,0.9)] animate-pulse'
+                : 'w-4 h-1 bg-slate-700/80',
+            ].join(' ')}
           />
         )}
 
