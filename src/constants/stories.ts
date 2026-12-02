@@ -19,8 +19,10 @@ export interface StoryPanel {
 export interface StageStory {
   id: string;
   title: string;
-  /** [0]: 첫 장면(관심 유도), [1]: 1세트 완료, [2]: 2세트 완료, [3]: 3세트 완료 */
+  /** [0]: 첫 장면(관심 유도), [1]: 1세트 완료, [2]: 2세트 완료, [3]: 최종 완료 */
   panels: readonly [StoryPanel, StoryPanel, StoryPanel, StoryPanel];
+  /** 5세트 스테이지(단어 연습) 중간 브레이크 전용: 1단계×2, 2단계×2 (최종 완료는 panels[3] 3단계×1) */
+  fiveSetBreaks: readonly [StoryPanel, StoryPanel, StoryPanel, StoryPanel];
 }
 
 export const STORIES: readonly StageStory[] = [
@@ -45,6 +47,24 @@ export const STORIES: readonly StageStory[] = [
         caption: '드디어 싹! 오늘도 끝까지 해낸 너 정말 대단해.',
       },
     ],
+    fiveSetBreaks: [
+      {
+        image: acorn1,
+        caption: '도토리 씨앗을 심었어! 이제 한 글자씩 물을 줄 준비!',
+      },
+      {
+        image: acorn1,
+        caption: '땅속에서 씨앗이 꿈틀거리고 있어! 조금만 더 힘내자!',
+      },
+      {
+        image: acorn2,
+        caption: '와, 파란 싹이 고개를 내밀었어! 계속 잘하고 있어!',
+      },
+      {
+        image: acorn2,
+        caption: '줄기가 쑥쑥 자라고 있어! 마지막 세트만 남았어!',
+      },
+    ],
   },
   {
     id: 'map',
@@ -65,6 +85,24 @@ export const STORIES: readonly StageStory[] = [
       {
         image: map3,
         caption: '도착! 네 손가락이 지도를 제대로 읽었어.',
+      },
+    ],
+    fiveSetBreaks: [
+      {
+        image: map1,
+        caption: '지도에 작은 길이 보여! 이제 본격적으로 출발해 볼까?',
+      },
+      {
+        image: map1,
+        caption: '첫 번째 이정표를 지났어! 손가락이 길을 잘 찾고 있어!',
+      },
+      {
+        image: map2,
+        caption: '표시한 칸을 따라 숲길을 건너고 있어. 절반 넘게 왔어!',
+      },
+      {
+        image: map2,
+        caption: '저기 목적지가 보이기 시작해! 마지막 한 구간만 더!',
       },
     ],
   },
@@ -89,6 +127,24 @@ export const STORIES: readonly StageStory[] = [
         caption: '찰칵! 상자가 열렸어! 너의 연습이 열쇠였어.',
       },
     ],
+    fiveSetBreaks: [
+      {
+        image: treasure1,
+        caption: '자물쇠가 조금씩 움직여! 첫 번째 열쇠 조각을 찾았어.',
+      },
+      {
+        image: treasure1,
+        caption: '반짝이는 열쇠 조각이 하나 더! 점점 가까워지고 있어.',
+      },
+      {
+        image: treasure2,
+        caption: '열쇠 조각들이 맞춰지고 있어! 조금만 더 집중해 보자!',
+      },
+      {
+        image: treasure2,
+        caption: '자물쇠가 곧 열릴 것 같아! 마지막 세트만 남았어!',
+      },
+    ],
   },
   {
     id: 'letter',
@@ -111,6 +167,24 @@ export const STORIES: readonly StageStory[] = [
         caption: '편지 보내기 완료! 너의 마음이 전해졌어.',
       },
     ],
+    fiveSetBreaks: [
+      {
+        image: map1,
+        caption: '친구에게 편지를 써볼까? 첫 문장을 멋지게 시작했어!',
+      },
+      {
+        image: map1,
+        caption: '따뜻한 인사말이 채워지고 있어! 한 글자씩 또박또박!',
+      },
+      {
+        image: map2,
+        caption: '정성스럽게 내용을 적고 있어. 친구가 정말 좋아하겠다!',
+      },
+      {
+        image: map2,
+        caption: '이제 마지막 마무리 인사만 쓰면 돼! 끝까지 파이팅!',
+      },
+    ],
   },
   {
     id: 'airplane',
@@ -131,6 +205,24 @@ export const STORIES: readonly StageStory[] = [
       {
         image: airplane3,
         caption: '하늘로 날아올랐어! 드디어 성공!',
+      },
+    ],
+    fiveSetBreaks: [
+      {
+        image: airplane1,
+        caption: '비행기 준비 완료! 힘차게 첫 바람을 타기 시작했어!',
+      },
+      {
+        image: airplane1,
+        caption: '바람을 타고 날개가 흔들리지 않게 균형을 잡는 중이야!',
+      },
+      {
+        image: airplane2,
+        caption: '가속 중! 더 또박또박 치면 구름 위까지 날아갈 수 있어!',
+      },
+      {
+        image: airplane2,
+        caption: '최고 속도에 가까워졌어! 마지막 세트까지 힘내자!',
       },
     ],
   },
@@ -162,4 +254,20 @@ const STAGE_STORY_MAP: Record<string, string> = {
 export function getStoryForStage(stageId: string): StageStory {
   const storyId = STAGE_STORY_MAP[stageId] ?? 'acorn';
   return STORIES.find((s) => s.id === storyId) ?? STORIES[0];
+}
+
+export function getStoryBreakPanel(
+  story: StageStory,
+  completedSet: number,
+  totalSets: number,
+): StoryPanel {
+  if (totalSets === 5) {
+    const idx = Math.min(
+      Math.max(completedSet - 1, 0),
+      story.fiveSetBreaks.length - 1,
+    );
+    return story.fiveSetBreaks[idx];
+  }
+  const panelIndex = Math.min(completedSet, story.panels.length - 1);
+  return story.panels[panelIndex] ?? story.panels[1];
 }

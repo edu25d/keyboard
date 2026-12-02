@@ -19,7 +19,7 @@ import {
   getStageById,
 } from './constants/curriculum';
 import { type FingerId, KEYBOARD_SSOT } from './constants/keyboardLayout';
-import { getStoryForStage } from './constants/stories';
+import { getStoryBreakPanel, getStoryForStage } from './constants/stories';
 import {
   buildStageWaveSteps,
   CONVERGE_REST_MS,
@@ -46,6 +46,8 @@ const THUMB_FINGERS: readonly FingerId[] = ['left_thumb', 'right_thumb'];
 
 export function App() {
   const stageRef = useRef<HTMLDivElement>(null);
+  const stageBodyRef = useRef<HTMLDivElement>(null);
+  const [coreScale, setCoreScale] = useState(1);
   const [isMuted, setIsMuted] = useState(() => soundSynth.isMuted());
   const [progress, setProgress] = useState<UserProgressV1>(() => loadProgress());
   const [currentStageId, setCurrentStageId] = useState('1');
@@ -64,6 +66,21 @@ export function App() {
   useEffect(() => {
     saveProgress(progress);
   }, [progress]);
+
+  useEffect(() => {
+    const el = stageBodyRef.current;
+    if (!el) return;
+    const updateScale = () => {
+      const { width, height } = el.getBoundingClientRect();
+      if (width > 0 && height > 0) {
+        setCoreScale(Math.min(width / 1120, height / 660, 1));
+      }
+    };
+    updateScale();
+    const observer = new ResizeObserver(updateScale);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const currentStage = useMemo(
     () => getStageById(currentStageId),
@@ -404,9 +421,10 @@ export function App() {
           if (!isProfileOpen) focusStage();
         }}
         style={{
-          width: 'min(100%, calc((100dvh - 16px) * 1376 / 768), 1376px)',
+          width: 'min(100%, 1376px)',
+          height: 'min(100%, 768px)',
         }}
-        className="relative aspect-[1376/768] flex flex-col rounded-3xl bg-gradient-to-b from-sky-50/60 via-white to-amber-50/50 border border-slate-200 shadow-xl overflow-hidden outline-none focus-visible:ring-4 focus-visible:ring-amber-300/60"
+        className="relative flex flex-col rounded-3xl bg-gradient-to-b from-sky-50/60 via-white to-amber-50/50 border border-slate-200 shadow-xl overflow-hidden outline-none focus-visible:ring-4 focus-visible:ring-amber-300/60"
         aria-label="꼬마 타자 연습 스테이지"
       >
         {/* 상단 1줄 통합 헤더 (단계 드롭다운 + 4x3 도트 프로그레스 + 지표) */}
@@ -435,9 +453,21 @@ export function App() {
           />
         </div>
 
-        {/* 메인 스테이지 영역: 좌우 손 가이드(z-10) 위 중앙 배너/큐/키보드(z-20) */}
-        <div className="relative flex-1 flex flex-col items-center justify-evenly py-1.5 px-6">
-          {/* Caps Lock 경고 배너 (고정 높이 슬롯 + absolute 오버레이로 레이아웃 시프트 방지) */}
+        {/* 메인 스테이지 영역: 외곽 여백을 활용한 1120×660 핵심 영역 등비율 스케일링 */}
+        <div
+          ref={stageBodyRef}
+          className="relative flex-1 flex items-center justify-center overflow-hidden"
+        >
+          <div
+            style={{
+              width: 1120,
+              height: 660,
+              transform: `scale(${coreScale})`,
+              transformOrigin: 'center center',
+            }}
+            className="relative shrink-0 flex flex-col items-center justify-evenly py-1.5"
+          >
+            {/* Caps Lock 경고 배너 (고정 높이 슬롯 + absolute 오버레이로 레이아웃 시프트 방지) */}
           <div className="relative z-30 w-full h-9 shrink-0 flex items-center justify-center pointer-events-none">
             <div className="absolute top-0 inset-x-0 flex flex-col items-center gap-1">
               <CapsLockBanner visible={state.isCapsLocked} />
@@ -470,14 +500,12 @@ export function App() {
                     ? (() => {
                         const completedSet =
                           state.queue[state.currentSyllableIndex]?.setIndex ?? 1;
-                        const panelIndex = Math.min(
-                          completedSet,
-                          currentStory.panels.length - 1,
-                        );
                         return {
-                          panel:
-                            currentStory.panels[panelIndex] ??
-                            currentStory.panels[1],
+                          panel: getStoryBreakPanel(
+                            currentStory,
+                            completedSet,
+                            currentStage.sets.totalSets ?? 3,
+                          ),
                           completedSetNumber: completedSet,
                           nextSetNumber: completedSet + 1,
                           onContinue: () => {
@@ -554,45 +582,54 @@ export function App() {
               isErrorState={state.isErrorState}
               showBackspaceCoachmark={showBackspaceCoachmark}
             />
-          </div>
-        </div>
+            </div>
 
-        {/* 좌우 손가락 가이드 (키보드 뒤 레이어 z-10) */}
-        <div className="absolute inset-0 z-10 pointer-events-none">
-          <HandsGuide
-            activeFinger={
-              state.isHomeCheckinActive || state.isSetBreakActive
-                ? undefined
-                : state.activeFinger
-            }
-            highlightFingers={
-              isCheckinPhase
-                ? HOME_CHECKIN_FINGERS
-                : activeWaveStep
-                  ? activeWaveStep.fingers
-                  : isAwaitSpacePhase && currentStage.id === '18'
-                    ? THUMB_FINGERS
-                    : !state.isHomeCheckinActive &&
-                        !state.isSetBreakActive &&
-                        state.targetNeedsShift &&
-                        state.targetShiftSide
-                      ? [
-                          state.activeFinger,
-                          state.targetShiftSide === 'left'
-                            ? 'left_pinky'
-                            : 'right_pinky',
-                        ]
-                      : undefined
-            }
-            preparedFingers={
-              state.isHomeCheckinActive
-                ? isAwaitSpacePhase
-                  ? []
-                  : stageFingers
-                : preparedFingers
-            }
-            isErrorShake={state.isErrorShake}
-          />
+            {/* 좌우 손가락 가이드 (키보드 뒤 레이어 z-10, 좌우 빈 여백 128px/상단 64px 보정) */}
+            <div
+              style={{
+                width: 1376,
+                height: 768,
+                left: -128,
+                top: -64,
+              }}
+              className="absolute z-10 pointer-events-none"
+            >
+              <HandsGuide
+                activeFinger={
+                  state.isHomeCheckinActive || state.isSetBreakActive
+                    ? undefined
+                    : state.activeFinger
+                }
+                highlightFingers={
+                  isCheckinPhase
+                    ? HOME_CHECKIN_FINGERS
+                    : activeWaveStep
+                      ? activeWaveStep.fingers
+                      : isAwaitSpacePhase && currentStage.id === '18'
+                        ? THUMB_FINGERS
+                        : !state.isHomeCheckinActive &&
+                            !state.isSetBreakActive &&
+                            state.targetNeedsShift &&
+                            state.targetShiftSide
+                          ? [
+                              state.activeFinger,
+                              state.targetShiftSide === 'left'
+                                ? 'left_pinky'
+                                : 'right_pinky',
+                            ]
+                          : undefined
+                }
+                preparedFingers={
+                  state.isHomeCheckinActive
+                    ? isAwaitSpacePhase
+                      ? []
+                      : stageFingers
+                    : preparedFingers
+                }
+                isErrorShake={state.isErrorShake}
+              />
+            </div>
+          </div>
         </div>
 
         {/* 95% 숙련 게이트 모달 */}
