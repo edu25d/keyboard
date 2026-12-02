@@ -1,11 +1,14 @@
 import { type StoryPanel } from '../../constants/stories';
 
-export type StartGuidePhase = 'checkin' | 'wave' | 'converge';
+export type StartGuidePhase = 'checkin' | 'wave' | 'awaitSpace' | 'converge';
 
 export interface HomeCheckinOverlayProps {
   visible: boolean;
   storyPanel?: StoryPanel;
   phase?: StartGuidePhase;
+  stageId?: string;
+  cardMessage?: string;
+  hasWaveSteps?: boolean;
 }
 
 function InlineHomeKeyCap({ jamo }: { jamo: string }) {
@@ -28,6 +31,9 @@ export function HomeCheckinOverlay({
   visible,
   storyPanel,
   phase = 'checkin',
+  stageId,
+  cardMessage,
+  hasWaveSteps = true,
 }: HomeCheckinOverlayProps) {
   if (!visible) return null;
 
@@ -65,12 +71,51 @@ export function HomeCheckinOverlay({
                 <span className="px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800 font-bold">
                   스페이스 바
                 </span>
-                를 누르면 손가락 안내가 시작돼요!
+                를 누르면{' '}
+                {hasWaveSteps
+                  ? '손가락 안내가 시작돼요!'
+                  : '바로 연습이 시작돼요!'}
               </p>
             </>
+          ) : phase === 'awaitSpace' ? (
+            stageId === '18' ? (
+              <>
+                <h2 className="text-base sm:text-lg font-extrabold text-slate-800 leading-snug flex flex-wrap items-center gap-1.5">
+                  <span>문제에</span>
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-xl bg-amber-50 border border-amber-300 text-base font-extrabold text-slate-800">
+                    파란
+                    <span className="mx-1 px-1.5 rounded bg-sky-50 text-sky-400 font-extrabold">
+                      ␣
+                    </span>
+                    하늘
+                  </span>
+                  <span>처럼 빈칸이 나오면 스페이스 바를 눌러요!</span>
+                </h2>
+                <p className="text-xs text-slate-600">
+                  양손 <span className="font-bold text-amber-800">엄지</span>로{' '}
+                  <span className="px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800 font-bold">
+                    스페이스 바
+                  </span>
+                  를 눌러 띄어쓰기 연습을 시작해요!
+                </p>
+              </>
+            ) : (
+              <>
+                <h2 className="text-base sm:text-lg font-extrabold text-slate-800 leading-snug">
+                  시프트와 문장부호(? ! &quot; &apos; :) 위치를 확인했어요!
+                </h2>
+                <p className="text-xs text-slate-600">
+                  준비가 되었으면{' '}
+                  <span className="px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800 font-bold">
+                    스페이스 바
+                  </span>
+                  를 눌러 연습을 시작해요!
+                </p>
+              </>
+            )
           ) : (
             <h2 className="text-base sm:text-lg font-extrabold text-slate-800 leading-snug">
-              좋아요! 이번에 연습할 손가락을 살펴보세요~
+              {cardMessage ?? '좋아요! 이번에 연습할 손가락을 살펴보세요~'}
             </h2>
           )}
         </div>

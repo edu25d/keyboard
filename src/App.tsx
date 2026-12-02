@@ -20,6 +20,13 @@ import {
 } from './constants/curriculum';
 import { type FingerId, KEYBOARD_SSOT } from './constants/keyboardLayout';
 import { getStoryForStage } from './constants/stories';
+import {
+  buildStageWaveSteps,
+  CONVERGE_REST_MS,
+  WAVE_ACTIVE_MS,
+  WAVE_GAP_MS,
+  type WaveStep,
+} from './constants/waveGuide';
 import { type EngineSessionState } from './engine/TypingEngine';
 import { useTypingEngine } from './hooks/useTypingEngine';
 import {
@@ -35,67 +42,7 @@ import {
 import { soundSynth } from './utils/soundSynth';
 
 const HOME_CHECKIN_FINGERS: readonly FingerId[] = ['left_index', 'right_index'];
-const WAVE_FINGER_ORDER: readonly FingerId[] = [
-  'left_index',
-  'left_middle',
-  'left_ring',
-  'left_pinky',
-  'right_index',
-  'right_middle',
-  'right_ring',
-  'right_pinky',
-];
-
-const WAVE_ACTIVE_MS = 850;
-const WAVE_GAP_MS = 240;
-const CONVERGE_REST_MS = 500;
-
-const WAVE_FINGER_LABEL_META: Partial<
-  Record<FingerId, { text: string; color: string }>
-> = {
-  left_index: { text: '왼손 검지', color: '#E85D3F' },
-  left_middle: { text: '왼손 중지', color: '#C98A00' },
-  left_ring: { text: '왼손 약지', color: '#2E9E63' },
-  left_pinky: { text: '왼손 새끼', color: '#2B82E0' },
-  right_index: { text: '오른손 검지', color: '#E85D3F' },
-  right_middle: { text: '오른손 중지', color: '#C98A00' },
-  right_ring: { text: '오른손 약지', color: '#2E9E63' },
-  right_pinky: { text: '오른손 새끼', color: '#2B82E0' },
-};
-
-interface WaveStep {
-  finger: FingerId;
-  keyCodes: string[];
-}
-
-function buildStageWaveSteps(allowedCodes: ReadonlySet<string>): WaveStep[] {
-  const byFinger = new Map<FingerId, string[]>();
-  for (const code of allowedCodes) {
-    if (
-      code === 'Backspace' ||
-      code === 'Enter' ||
-      code === 'Space' ||
-      code === 'ShiftLeft' ||
-      code === 'ShiftRight'
-    ) {
-      continue;
-    }
-    const cfg = KEYBOARD_SSOT[code];
-    if (!cfg) continue;
-    const list = byFinger.get(cfg.finger) ?? [];
-    list.push(code);
-    byFinger.set(cfg.finger, list);
-  }
-
-  const steps: WaveStep[] = [];
-  for (const finger of WAVE_FINGER_ORDER) {
-    const keyCodes = byFinger.get(finger);
-    if (keyCodes && keyCodes.length > 0) {
-      steps.push({ finger, keyCodes });
-    }
-  }
-  return steps;
-}
+const THUMB_FINGERS: readonly FingerId[] = ['left_thumb', 'right_thumb'];
 
 export function App() {
   const stageRef = useRef<HTMLDivElement>(null);
@@ -183,12 +130,30 @@ export function App() {
   });
 
   const waveSteps = useMemo(
-    () => buildStageWaveSteps(stageAllowedKeyCodes),
-    [stageAllowedKeyCodes],
+    () =>
+      buildStageWaveSteps(
+        currentStage.id,
+        currentStage.kind,
+        stageAllowedKeyCodes,
+      ),
+    [currentStage.id, currentStage.kind, stageAllowedKeyCodes],
   );
+  const requiresSpaceConfirmAfterGuide =
+    currentStage.id === '18' || currentStage.id === '19';
   const [startPhase, setStartPhase] = useState<StartGuidePhase>('checkin');
   const [waveStepIndex, setWaveStepIndex] = useState(-1);
   const [isWaveGap, setIsWaveGap] = useState(false);
+
+  const playWaveStepSound = useCallback((step: WaveStep | undefined) => {
+    if (!step) return;
+    if (step.soundType === 'shiftHold') {
+      soundSynth.playShiftHold();
+    } else if (step.soundType === 'shiftCombo') {
+      soundSynth.playShiftCombo();
+    } else {
+      soundSynth.playFingerNote(step.fingers[0]);
+    }
+  }, []);
 
   // 스테이지 진입 또는 재시작 시 항상 1단계(ㄹ·ㅓ 자세 잡기)로 초기화
   useEffect(() => {
@@ -199,9 +164,13 @@ export function App() {
     }
   }, [state.isHomeCheckinActive, currentStageId]);
 
-  // 2단계(웨이브: 850ms 강조 + 240ms 휴지) -> 500ms 전환 휴지기 -> 3단계 본 연습 진입
+  // 2단계(웨이브) -> 18·19단계는 Space 대기, 그 외는 500ms 전환 휴지기 후 본 연습 진입
   useEffect(() => {
-    if (!state.isHomeCheckinActive || startPhase === 'checkin') {
+    if (
+      !state.isHomeCheckinActive ||
+      startPhase === 'checkin' ||
+      startPhase === 'awaitSpace'
+    ) {
       return;
     }
 
@@ -215,20 +184,37 @@ export function App() {
       if (waveStepIndex < 0) {
         setWaveStepIndex(0);
         setIsWaveGap(false);
-        soundSynth.playFingerNote(waveSteps[0].finger);
+        playWaveStepSound(waveSteps[0]);
         return;
       }
 
+      const step = waveSteps[waveStepIndex];
+      const nextStep = waveSteps[waveStepIndex + 1];
       if (!isWaveGap) {
+        const activeDur = step?.durationMs ?? WAVE_ACTIVE_MS;
         const timer = window.setTimeout(() => {
           if (waveStepIndex + 1 >= waveSteps.length) {
-            setStartPhase('converge');
-            setWaveStepIndex(-1);
+            if (requiresSpaceConfirmAfterGuide) {
+              setStartPhase('awaitSpace');
+              setWaveStepIndex(-1);
+              setIsWaveGap(false);
+              if (currentStage.id === '18') {
+                soundSynth.playFingerNote('right_thumb');
+              }
+            } else {
+              setStartPhase('converge');
+              setWaveStepIndex(-1);
+              setIsWaveGap(false);
+            }
+          } else if (nextStep?.soundType === 'shiftCombo') {
+            const nextIdx = waveStepIndex + 1;
+            setWaveStepIndex(nextIdx);
             setIsWaveGap(false);
+            playWaveStepSound(waveSteps[nextIdx]);
           } else {
             setIsWaveGap(true);
           }
-        }, WAVE_ACTIVE_MS);
+        }, activeDur);
         return () => window.clearTimeout(timer);
       }
 
@@ -236,9 +222,7 @@ export function App() {
         const nextIdx = waveStepIndex + 1;
         setWaveStepIndex(nextIdx);
         setIsWaveGap(false);
-        if (waveSteps[nextIdx]) {
-          soundSynth.playFingerNote(waveSteps[nextIdx].finger);
-        }
+        playWaveStepSound(waveSteps[nextIdx]);
       }, WAVE_GAP_MS);
       return () => window.clearTimeout(gapTimer);
     }
@@ -256,25 +240,27 @@ export function App() {
     waveStepIndex,
     isWaveGap,
     waveSteps,
+    requiresSpaceConfirmAfterGuide,
+    currentStage.id,
+    playWaveStepSound,
     skipHomeCheckin,
   ]);
 
   const isCheckinPhase = state.isHomeCheckinActive && startPhase === 'checkin';
+  const isAwaitSpacePhase =
+    state.isHomeCheckinActive && startPhase === 'awaitSpace';
   const isWaveActive =
     state.isHomeCheckinActive &&
     startPhase === 'wave' &&
     !isWaveGap &&
     waveStepIndex >= 0;
   const activeWaveStep = isWaveActive ? waveSteps[waveStepIndex] : undefined;
-  const activeWaveLabelMeta = activeWaveStep
-    ? WAVE_FINGER_LABEL_META[activeWaveStep.finger]
-    : undefined;
   const stageFingers = useMemo(
-    () => waveSteps.map((s) => s.finger),
+    () => Array.from(new Set(waveSteps.flatMap((s) => s.fingers))),
     [waveSteps],
   );
   const stageWaveKeyCodes = useMemo(
-    () => waveSteps.flatMap((s) => s.keyCodes),
+    () => Array.from(new Set(waveSteps.flatMap((s) => s.keyCodes))),
     [waveSteps],
   );
 
@@ -400,7 +386,15 @@ export function App() {
             if (e.repeat) return;
             if (startPhase === 'checkin') {
               soundSynth.playCheckinConfirm();
-              setStartPhase('wave');
+              if (waveSteps.length === 0) {
+                skipHomeCheckin();
+                soundSynth.playPracticeStart();
+              } else {
+                setStartPhase('wave');
+              }
+            } else if (startPhase === 'awaitSpace') {
+              skipHomeCheckin();
+              soundSynth.playPracticeStart();
             }
             return;
           }
@@ -457,6 +451,9 @@ export function App() {
                 visible={state.isHomeCheckinActive}
                 storyPanel={currentStory.panels[0]}
                 phase={startPhase}
+                stageId={currentStage.id}
+                cardMessage={activeWaveStep?.cardMessage}
+                hasWaveSteps={waveSteps.length > 0}
               />
             ) : (
               <SyllableQueue
@@ -504,7 +501,7 @@ export function App() {
                   : state.targetKeyCode
               }
               highlightKeyCodes={
-                isCheckinPhase
+                isCheckinPhase || isAwaitSpacePhase
                   ? ['Space']
                   : activeWaveStep
                     ? activeWaveStep.keyCodes
@@ -513,17 +510,35 @@ export function App() {
                       : undefined
               }
               highlightHomeBumps={isCheckinPhase}
-              waveFingerLabel={
-                activeWaveStep && activeWaveLabelMeta
-                  ? {
-                      text: activeWaveLabelMeta.text,
-                      color: activeWaveLabelMeta.color,
-                      keyCodes: activeWaveStep.keyCodes,
-                    }
-                  : undefined
+              shiftPromotedKeyCodes={activeWaveStep?.shiftPromotedKeyCodes}
+              waveFingerLabels={
+                activeWaveStep
+                  ? [
+                      ...(activeWaveStep.extraLabels ?? []),
+                      {
+                        text: activeWaveStep.labelText,
+                        color: activeWaveStep.labelColor,
+                        keyCodes:
+                          activeWaveStep.labelKeyCodes ??
+                          activeWaveStep.keyCodes,
+                      },
+                    ]
+                  : isAwaitSpacePhase && currentStage.id === '18'
+                    ? [
+                        {
+                          text: '엄지 ( ␣ 띄어쓰기 )',
+                          color: '#C27442',
+                          keyCodes: ['Space'],
+                        },
+                      ]
+                    : undefined
               }
               preparedKeyCodes={
-                state.isHomeCheckinActive ? stageWaveKeyCodes : preparedKeyCodes
+                state.isHomeCheckinActive
+                  ? isAwaitSpacePhase
+                    ? []
+                    : stageWaveKeyCodes
+                  : preparedKeyCodes
               }
               targetNeedsShift={
                 state.isHomeCheckinActive || state.isSetBreakActive
@@ -546,29 +561,35 @@ export function App() {
         <div className="absolute inset-0 z-10 pointer-events-none">
           <HandsGuide
             activeFinger={
-              activeWaveStep
-                ? activeWaveStep.finger
-                : state.isHomeCheckinActive || state.isSetBreakActive
-                  ? undefined
-                  : state.activeFinger
+              state.isHomeCheckinActive || state.isSetBreakActive
+                ? undefined
+                : state.activeFinger
             }
             highlightFingers={
               isCheckinPhase
                 ? HOME_CHECKIN_FINGERS
-                : !state.isHomeCheckinActive &&
-                    !state.isSetBreakActive &&
-                    state.targetNeedsShift &&
-                    state.targetShiftSide
-                  ? [
-                      state.activeFinger,
-                      state.targetShiftSide === 'left'
-                        ? 'left_pinky'
-                        : 'right_pinky',
-                    ]
-                  : undefined
+                : activeWaveStep
+                  ? activeWaveStep.fingers
+                  : isAwaitSpacePhase && currentStage.id === '18'
+                    ? THUMB_FINGERS
+                    : !state.isHomeCheckinActive &&
+                        !state.isSetBreakActive &&
+                        state.targetNeedsShift &&
+                        state.targetShiftSide
+                      ? [
+                          state.activeFinger,
+                          state.targetShiftSide === 'left'
+                            ? 'left_pinky'
+                            : 'right_pinky',
+                        ]
+                      : undefined
             }
             preparedFingers={
-              state.isHomeCheckinActive ? stageFingers : preparedFingers
+              state.isHomeCheckinActive
+                ? isAwaitSpacePhase
+                  ? []
+                  : stageFingers
+                : preparedFingers
             }
             isErrorShake={state.isErrorShake}
           />
