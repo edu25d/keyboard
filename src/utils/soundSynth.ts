@@ -209,6 +209,44 @@ class WebAudioSoundSynth implements SoundPlayer {
     });
   }
 
+  /** 스테이지 실패음: 카툰 트롬본 4음 반음계 하강 (D4 -> C#4 -> C4 -> B3 벤드) */
+  public playFailTrombone(): void {
+    if (this.muted) return;
+    const ctx = this.getContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(850, now);
+    filter.connect(ctx.destination);
+
+    const notes: Array<{ f: number; t: number; d: number; bend?: number }> = [
+      { f: 293.66, t: 0.0, d: 0.22 },
+      { f: 277.18, t: 0.24, d: 0.22 },
+      { f: 261.63, t: 0.48, d: 0.22 },
+      { f: 246.94, t: 0.72, d: 0.48, bend: 222.0 },
+    ];
+
+    for (const n of notes) {
+      const st = now + n.t;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(n.f, st);
+      if (n.bend !== undefined) {
+        osc.frequency.exponentialRampToValueAtTime(n.bend, st + n.d);
+      }
+      g.gain.setValueAtTime(0.0001, st);
+      g.gain.linearRampToValueAtTime(0.11, st + 0.025);
+      g.gain.exponentialRampToValueAtTime(0.001, st + n.d);
+      osc.connect(g);
+      g.connect(filter);
+      osc.start(st);
+      osc.stop(st + n.d + 0.02);
+    }
+  }
+
   private scheduleTone(
     ctx: AudioContext,
     freq: number,

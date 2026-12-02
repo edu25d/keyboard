@@ -120,12 +120,19 @@ export function MasteryGateModal({
       timersRef.current.push(id);
     };
 
-    // 1. 별점 순차 팝인 (280ms, 620ms, 960ms) + 상승 차임 효과음
-    for (let i = 1; i <= evaluation.stars; i++) {
+    // 1. 통과 시 별점 순차 팝인 + 상승 차임 / 실패 시 카툰 트롬본 효과음
+    if (evaluation.passed) {
+      for (let i = 1; i <= evaluation.stars; i++) {
+        schedule(() => {
+          setRevealedStars(i);
+          soundSynth.playStar(i);
+        }, 280 + (i - 1) * 340);
+      }
+    } else {
       schedule(() => {
-        setRevealedStars(i);
-        soundSynth.playStar(i);
-      }, 280 + (i - 1) * 340);
+        setRevealedStars(evaluation.stars);
+        soundSynth.playFailTrombone();
+      }, 280);
     }
 
     // 2. 정확도 / 최고 연속 카운트업 (700ms ~ 1400ms)
@@ -182,6 +189,7 @@ export function MasteryGateModal({
     visible,
     accuracy,
     streakMax,
+    evaluation.passed,
     evaluation.stars,
     reward.accBonus,
     reward.comboBonus,
@@ -346,7 +354,7 @@ export function MasteryGateModal({
       />
 
       <div className="w-full max-w-md mx-4 p-6 rounded-3xl bg-white border-3 border-amber-300 shadow-2xl text-center space-y-4 animate-stamp-bounce">
-        {storyPanel && (
+        {evaluation.passed && storyPanel && (
           <div className="flex flex-col items-center gap-2">
             <img
               src={storyPanel.image}
@@ -421,14 +429,14 @@ export function MasteryGateModal({
           </div>
         </div>
 
-        {/* 도토리 획득 트레이 */}
-        <div
-          className={[
-            'transition-all duration-300',
-            showTray ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-1',
-          ].join(' ')}
-        >
-          {reward.total > 0 ? (
+        {/* 도토리 획득 트레이 (통과 시에만 표시) */}
+        {reward.total > 0 && (
+          <div
+            className={[
+              'transition-all duration-300',
+              showTray ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-1',
+            ].join(' ')}
+          >
             <div className="px-3.5 py-2 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-2">
               <span className="text-xs font-bold text-amber-800">
                 {breakdownParts.join(' · ')}
@@ -447,12 +455,8 @@ export function MasteryGateModal({
                 ))}
               </div>
             </div>
-          ) : (
-            <div className="px-3.5 py-2 rounded-2xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-500">
-              80%를 넘기면 도토리를 모을 수 있어요!
-            </div>
-          )}
-        </div>
+          </div>
+        )}
 
         <div className="flex items-start justify-center gap-4 pt-1">
           {/* 다시 도전하기 / 다시 연습하기 */}

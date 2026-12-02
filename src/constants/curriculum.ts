@@ -480,6 +480,6 @@ export function evaluateMasteryGate(
     passed: false,
     stars: 1,
     headline: '아쉬워요! 한 번 더 해볼까요?',
-    message: `정확도 ${accuracy}%예요. 80%를 넘기면 다음 단계로 갈 수 있어요!`,
+    message: '정확도 80%를 넘기면 다음 단계와 도토리가 열려요!',
   };
 }
