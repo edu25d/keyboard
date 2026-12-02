@@ -219,32 +219,30 @@ export function StatsBar({
               </span>
             </div>
 
-            {/* 여정 타임라인 리스트 */}
-            <div className="px-4 py-3">
-              {activeTabStages.map((stage, idx) => {
+            {/* 단계 목록 (초록=완료 · 노랑=최신 도전 · 하늘=현재 선택) */}
+            <div className="p-2.5 space-y-1">
+              {activeTabStages.map((stage) => {
                 const isCurrent = stage.id === currentStageId;
                 const isUnlocked = unlockedStageIds.has(stage.id);
                 const isCleared = clearedStageIds.has(stage.id);
+                const isFrontier = isUnlocked && !isCleared;
                 const stageStars = getStageStars(
                   stage.id,
                   clearedStageIds,
                   bestAccuracyByStage,
                 );
                 const isMilestone = stage.kind === 'integration';
-                const isLast = idx === activeTabStages.length - 1;
 
                 const withoutPrefix = stage.title.replace(/^\d+단계\s*·\s*/, '');
                 const parenMatch = withoutPrefix.match(/^(.+?)\s*\(([^)]+)\)$/);
                 const mainLabel = parenMatch ? parenMatch[1] : withoutPrefix;
                 const subLabel = parenMatch ? parenMatch[2] : '';
 
-                const nodeStyle = isCurrent
-                  ? 'bg-amber-400 text-slate-900 ring-4 ring-amber-100 font-extrabold'
-                  : isCleared
-                    ? 'bg-emerald-500 text-white font-bold'
-                    : isUnlocked
-                      ? 'bg-white border-2 border-slate-300 text-slate-700 font-bold'
-                      : 'bg-slate-100 text-slate-400 font-medium';
+                const nodeStyle = isCleared
+                  ? 'bg-emerald-500 text-white font-bold'
+                  : isFrontier
+                    ? 'bg-amber-400 text-slate-900 ring-4 ring-amber-100 font-extrabold'
+                    : 'bg-slate-100 text-slate-400 font-medium';
 
                 return (
                   <button
@@ -257,13 +255,16 @@ export function StatsBar({
                       setIsDropdownOpen(false);
                     }}
                     className={[
-                      'w-full flex items-stretch gap-3 text-left group',
+                      'w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border text-left transition-colors group',
+                      isCurrent
+                        ? 'bg-sky-50 border-sky-200'
+                        : 'border-transparent hover:bg-slate-50',
                       isUnlocked
                         ? 'cursor-pointer'
-                        : 'opacity-50 cursor-not-allowed',
+                        : 'opacity-45 cursor-not-allowed',
                     ].join(' ')}
                   >
-                    <div className="flex flex-col items-center">
+                    <div className="flex items-center gap-3 min-w-0">
                       <div
                         className={[
                           'w-6 h-6 rounded-full flex items-center justify-center text-[11px] shrink-0 transition-transform',
@@ -273,25 +274,15 @@ export function StatsBar({
                           nodeStyle,
                         ].join(' ')}
                       >
-                        {isCleared && !isCurrent ? '✓' : stage.shortLabel}
+                        {isCleared ? '✓' : stage.shortLabel}
                       </div>
-                      {!isLast && (
-                        <div className="w-px flex-1 bg-slate-200 my-1" />
-                      )}
-                    </div>
 
-                    <div
-                      className={[
-                        'flex-1 flex items-center justify-between gap-2 min-w-0',
-                        isLast ? 'pb-0.5' : 'pb-3',
-                      ].join(' ')}
-                    >
                       <div className="min-w-0">
                         <div
                           className={[
                             'text-xs truncate',
                             isCurrent
-                              ? 'font-bold text-slate-900'
+                              ? 'font-extrabold text-slate-900'
                               : 'font-semibold text-slate-700 group-hover:text-slate-900',
                           ].join(' ')}
                         >
@@ -303,37 +294,37 @@ export function StatsBar({
                           </div>
                         )}
                       </div>
+                    </div>
 
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        {isMilestone && (
-                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">
-                            종합
-                          </span>
-                        )}
-                        {(stageStars > 0 || isUnlocked) && (
-                          <div
-                            className="inline-flex items-center gap-0.5"
-                            aria-label={`별 ${stageStars}개`}
-                          >
-                            {[1, 2, 3].map((starIdx) => (
-                              <svg
-                                key={starIdx}
-                                className={[
-                                  'w-3.5 h-3.5',
-                                  starIdx <= stageStars
-                                    ? 'text-amber-400'
-                                    : 'text-slate-200',
-                                ].join(' ')}
-                                viewBox="0 0 20 20"
-                                fill="currentColor"
-                                aria-hidden="true"
-                              >
-                                <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                              </svg>
-                            ))}
-                          </div>
-                        )}
-                      </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {isMilestone && (
+                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">
+                          종합
+                        </span>
+                      )}
+                      {(stageStars > 0 || isUnlocked) && (
+                        <div
+                          className="inline-flex items-center gap-0.5"
+                          aria-label={`별 ${stageStars}개`}
+                        >
+                          {[1, 2, 3].map((starIdx) => (
+                            <svg
+                              key={starIdx}
+                              className={[
+                                'w-3.5 h-3.5',
+                                starIdx <= stageStars
+                                  ? 'text-amber-400'
+                                  : 'text-slate-200',
+                              ].join(' ')}
+                              viewBox="0 0 20 20"
+                              fill="currentColor"
+                              aria-hidden="true"
+                            >
+                              <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                            </svg>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </button>
                 );
