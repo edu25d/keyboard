@@ -464,12 +464,14 @@ export function MasteryGateModal({
             type="button"
             disabled={!isRevealComplete || isHarvesting}
             onClick={() => startHarvestAndRun(onRetry)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 disabled:opacity-45 disabled:cursor-not-allowed text-slate-700 text-sm font-bold transition-all cursor-pointer shadow-xs"
+            className="inline-flex flex-col items-center justify-center gap-0.5 min-w-[124px] px-5 py-2 rounded-2xl bg-slate-100 hover:bg-slate-200 disabled:opacity-45 disabled:cursor-not-allowed text-slate-700 transition-all cursor-pointer shadow-xs"
           >
-            <span>{evaluation.passed ? '다시 연습하기' : '다시 도전하기'}</span>
-            <kbd className="px-1.5 py-0.5 rounded-md bg-white/80 border border-slate-300/80 text-slate-600 text-[11px] font-bold leading-none">
+            <span className="text-sm font-bold leading-tight">
+              {evaluation.passed ? '다시 연습하기' : '다시 도전하기'}
+            </span>
+            <span className="text-[11px] font-semibold text-slate-500 leading-none">
               엔터
-            </kbd>
+            </span>
           </button>
 
           {/* 다음 단계 진행 (마지막 단계가 아닐 때만 노출) */}
@@ -478,12 +480,14 @@ export function MasteryGateModal({
               type="button"
               disabled={!isRevealComplete || isHarvesting}
               onClick={() => startHarvestAndRun(onNextStage)}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 disabled:opacity-45 disabled:cursor-not-allowed text-white text-sm font-bold shadow-md transition-all cursor-pointer"
+              className="inline-flex flex-col items-center justify-center gap-0.5 min-w-[140px] px-5 py-2 rounded-2xl bg-emerald-500 hover:bg-emerald-600 disabled:opacity-45 disabled:cursor-not-allowed text-white shadow-md transition-all cursor-pointer"
             >
-              <span>다음 단계 ({nextStage.shortLabel}) →</span>
-              <kbd className="px-1.5 py-0.5 rounded-md bg-white/20 border border-white/35 text-white text-[11px] font-bold leading-none">
+              <span className="text-sm font-bold leading-tight">
+                다음 단계 ({nextStage.shortLabel}) →
+              </span>
+              <span className="text-[11px] font-semibold text-emerald-100 leading-none">
                 스페이스
-              </kbd>
+              </span>
             </button>
           )}
         </div>
