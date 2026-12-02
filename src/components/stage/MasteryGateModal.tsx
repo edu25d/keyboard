@@ -1,9 +1,41 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   evaluateMasteryGate,
   type StageDefinition,
 } from '../../constants/curriculum';
 import { type StoryPanel } from '../../constants/stories';
+
+export interface AcornRewardBreakdown {
+  total: number;
+  passAcorn: number;
+  accBonus: number;
+  comboBonus: number;
+}
+
+/**
+ * 스테이지 완료 시 도토리 보상 계산 (2안 기준):
+ * - 통과(80%↑): 기본 +1
+ * - 정확도 90%↑: +1
+ * - 최고 연속 15타↑: +1
+ */
+export function calculateAcornReward(
+  accuracy: number,
+  streakMax: number,
+  passed: boolean,
+): AcornRewardBreakdown {
+  if (!passed) {
+    return { total: 0, passAcorn: 0, accBonus: 0, comboBonus: 0 };
+  }
+  const passAcorn = 1;
+  const accBonus = accuracy >= 90 ? 1 : 0;
+  const comboBonus = streakMax >= 15 ? 1 : 0;
+  return {
+    total: passAcorn + accBonus + comboBonus,
+    passAcorn,
+    accBonus,
+    comboBonus,
+  };
+}
 
 export interface MasteryGateModalProps {
   visible: boolean;
@@ -11,6 +43,7 @@ export interface MasteryGateModalProps {
   streakMax: number;
   nextStage?: StageDefinition;
   storyPanel?: StoryPanel;
+  onAcornLanded?: () => void;
   onRetry: () => void;
   onNextStage: () => void;
 }
@@ -21,40 +54,215 @@ export function MasteryGateModal({
   streakMax,
   nextStage,
   storyPanel,
+  onAcornLanded,
   onRetry,
   onNextStage,
 }: MasteryGateModalProps) {
   const hasNextStage = Boolean(nextStage);
   const evaluation = evaluateMasteryGate(accuracy, hasNextStage);
+  const reward = calculateAcornReward(accuracy, streakMax, evaluation.passed);
   const canAdvance = visible && evaluation.passed && hasNextStage;
+
+  const [displayAccuracy, setDisplayAccuracy] = useState(0);
+  const [displayStreak, setDisplayStreak] = useState(0);
+  const [isHarvesting, setIsHarvesting] = useState(false);
+
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const flyLayerRef = useRef<HTMLDivElement>(null);
+  const acornRefs = useRef<Array<HTMLSpanElement | null>>([]);
+  const timersRef = useRef<number[]>([]);
+
+  const clearScheduled = useCallback(() => {
+    for (const id of timersRef.current) {
+      window.clearTimeout(id);
+    }
+    timersRef.current = [];
+  }, []);
+
+  // 모달 열릴 때 정확도 / 최고 연속 카운트업 애니메이션
+  useEffect(() => {
+    if (!visible) {
+      clearScheduled();
+      setIsHarvesting(false);
+      setDisplayAccuracy(0);
+      setDisplayStreak(0);
+      return;
+    }
+
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (prefersReducedMotion) {
+      setDisplayAccuracy(accuracy);
+      setDisplayStreak(streakMax);
+      return;
+    }
+
+    const duration = 450;
+    const startTime = performance.now();
+    let rafId = 0;
+
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - startTime) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      setDisplayAccuracy(Math.round(accuracy * eased));
+      setDisplayStreak(Math.round(streakMax * eased));
+      if (t < 1) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      clearScheduled();
+    };
+  }, [visible, accuracy, streakMax, clearScheduled]);
+
+  const startHarvestAndRun = useCallback(
+    (afterHarvest: () => void) => {
+      if (isHarvesting) return;
+
+      const pouchEl = document.getElementById('header-acorn-pouch');
+      const overlayEl = overlayRef.current;
+      const flyLayerEl = flyLayerRef.current;
+      const prefersReducedMotion =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      if (
+        reward.total === 0 ||
+        prefersReducedMotion ||
+        !pouchEl ||
+        !overlayEl ||
+        !flyLayerEl
+      ) {
+        afterHarvest();
+        return;
+      }
+
+      const sourceEls = acornRefs.current
+        .slice(0, reward.total)
+        .filter((el): el is HTMLSpanElement => el !== null);
+
+      if (sourceEls.length === 0) {
+        afterHarvest();
+        return;
+      }
+
+      setIsHarvesting(true);
+      const containerRect = overlayEl.getBoundingClientRect();
+      const targetRect = pouchEl.getBoundingClientRect();
+      const endX = targetRect.left + targetRect.width / 2 - containerRect.left;
+      const endY = targetRect.top + targetRect.height / 2 - containerRect.top;
+
+      let landedCount = 0;
+
+      sourceEls.forEach((srcEl, idx) => {
+        const launchTimer = window.setTimeout(() => {
+          const srcRect = srcEl.getBoundingClientRect();
+          const startX = srcRect.left + srcRect.width / 2 - containerRect.left;
+          const startY = srcRect.top + srcRect.height / 2 - containerRect.top;
+          const ctrlX = (startX + endX) / 2 + (startX < endX ? -40 : 40);
+          const ctrlY = Math.min(startY, endY) - 65;
+
+          srcEl.style.opacity = '0.25';
+
+          const flyer = document.createElement('span');
+          flyer.textContent = '🌰';
+          flyer.className =
+            'absolute text-xl pointer-events-none drop-shadow-md select-none';
+          flyer.style.left = `${startX}px`;
+          flyer.style.top = `${startY}px`;
+          flyer.style.transform = 'translate(-50%, -50%)';
+          flyLayerEl.appendChild(flyer);
+
+          const flyDuration = 480;
+          const startTime = performance.now();
+
+          const step = (now: number) => {
+            const t = Math.min(1, (now - startTime) / flyDuration);
+            const ease =
+              t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+            const u = 1 - ease;
+            const x = u * u * startX + 2 * u * ease * ctrlX + ease * ease * endX;
+            const y = u * u * startY + 2 * u * ease * ctrlY + ease * ease * endY;
+            const scale = 1 + Math.sin(ease * Math.PI) * 0.35 - ease * 0.2;
+
+            flyer.style.left = `${x}px`;
+            flyer.style.top = `${y}px`;
+            flyer.style.transform = `translate(-50%, -50%) scale(${scale})`;
+
+            if (t < 1) {
+              window.requestAnimationFrame(step);
+            } else {
+              flyer.remove();
+              onAcornLanded?.();
+              landedCount += 1;
+              if (landedCount === sourceEls.length) {
+                const doneTimer = window.setTimeout(() => {
+                  afterHarvest();
+                }, 180);
+                timersRef.current.push(doneTimer);
+              }
+            }
+          };
+
+          window.requestAnimationFrame(step);
+        }, idx * 110);
+
+        timersRef.current.push(launchTimer);
+      });
+    },
+    [isHarvesting, reward.total, onAcornLanded],
+  );
 
   useEffect(() => {
     if (!visible) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.repeat) return;
+      if (e.repeat || isHarvesting) return;
 
       if (e.code === 'Enter') {
         e.preventDefault();
-        onRetry();
+        startHarvestAndRun(onRetry);
       } else if (e.code === 'Space' && canAdvance) {
         e.preventDefault();
-        onNextStage();
+        startHarvestAndRun(onNextStage);
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [visible, canAdvance, onRetry, onNextStage]);
+  }, [visible, canAdvance, isHarvesting, startHarvestAndRun, onRetry, onNextStage]);
 
   if (!visible) return null;
 
+  const summaryMessage =
+    reward.total > 0
+      ? `정확도 ${accuracy}%로 별 ${evaluation.stars}개와 도토리 ${reward.total}개를 모았어요!`
+      : evaluation.message;
+
+  const breakdownParts = [
+    reward.passAcorn > 0 ? '기본 +1' : null,
+    reward.accBonus > 0 ? '정확도 +1' : null,
+    reward.comboBonus > 0 ? '연속 +1' : null,
+  ].filter(Boolean);
+
   return (
     <div
+      ref={overlayRef}
       role="dialog"
       aria-label="세션 완료 결과"
       className="absolute inset-0 z-40 flex items-center justify-center bg-slate-900/35 backdrop-blur-xs pointer-events-auto"
     >
+      {/* 도토리 비행 레이어 (모달·배경 위) */}
+      <div
+        ref={flyLayerRef}
+        className="absolute inset-0 z-50 pointer-events-none overflow-hidden"
+      />
+
       <div className="w-full max-w-md mx-4 p-6 rounded-3xl bg-white border-3 border-amber-300 shadow-2xl text-center space-y-4 animate-stamp-bounce">
         {storyPanel && (
           <div className="flex flex-col items-center gap-2">
@@ -69,14 +277,17 @@ export function MasteryGateModal({
           </div>
         )}
 
-        {/* 별점 표시 */}
+        {/* 별점 순차 팝인 */}
         <div className="flex items-center justify-center gap-2 text-3xl">
           {[1, 2, 3].map((idx) => (
             <span
               key={idx}
-              className={idx <= evaluation.stars ? 'opacity-100' : 'opacity-25'}
+              style={{ animationDelay: `${(idx - 1) * 130}ms` }}
+              className="inline-block animate-star-pop"
             >
-              ⭐
+              <span className={idx <= evaluation.stars ? 'opacity-100' : 'opacity-25 grayscale'}>
+                ⭐
+              </span>
             </span>
           ))}
         </div>
@@ -85,31 +296,75 @@ export function MasteryGateModal({
           <h2 className="text-xl font-extrabold text-slate-800">
             {evaluation.headline}
           </h2>
-          <p className="text-sm text-slate-600">{evaluation.message}</p>
+          <p className="text-sm text-slate-600">{summaryMessage}</p>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 py-2">
-          <div className="p-3 rounded-2xl bg-sky-50 border border-sky-200">
+        {/* 정확도 & 최고 연속 카드 + 원인-결과 도장 */}
+        <div className="grid grid-cols-2 gap-3 pt-1">
+          <div className="relative p-3 rounded-2xl bg-sky-50 border border-sky-200">
             <div className="text-xs font-bold text-sky-600">정확도</div>
             <div className="text-2xl font-extrabold text-sky-800 tabular-nums">
-              {accuracy}%
+              {displayAccuracy}%
             </div>
+            {reward.accBonus > 0 && (
+              <span
+                style={{ animationDelay: '360ms' }}
+                className="opacity-0 animate-badge-stamp absolute -top-2 -right-2 px-2 py-0.5 rounded-full bg-amber-400 text-slate-900 text-[11px] font-extrabold shadow-sm"
+              >
+                +🌰1
+              </span>
+            )}
           </div>
-          <div className="p-3 rounded-2xl bg-orange-50 border border-orange-200">
+          <div className="relative p-3 rounded-2xl bg-orange-50 border border-orange-200">
             <div className="text-xs font-bold text-orange-600">최고 연속</div>
             <div className="text-2xl font-extrabold text-orange-800 tabular-nums">
-              {streakMax}타
+              {displayStreak}타
             </div>
+            {reward.comboBonus > 0 && (
+              <span
+                style={{ animationDelay: '480ms' }}
+                className="opacity-0 animate-badge-stamp absolute -top-2 -right-2 px-2 py-0.5 rounded-full bg-amber-400 text-slate-900 text-[11px] font-extrabold shadow-sm"
+              >
+                +🌰1
+              </span>
+            )}
           </div>
         </div>
+
+        {/* 도토리 획득 트레이 */}
+        {reward.total > 0 ? (
+          <div className="px-3.5 py-2 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-2">
+            <span className="text-xs font-bold text-amber-800">
+              {breakdownParts.join(' · ')}
+            </span>
+            <div className="flex items-center gap-1">
+              {Array.from({ length: reward.total }).map((_, i) => (
+                <span
+                  key={i}
+                  ref={(el) => {
+                    acornRefs.current[i] = el;
+                  }}
+                  className="inline-block text-lg transition-opacity duration-150"
+                >
+                  🌰
+                </span>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="px-3.5 py-2 rounded-2xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-500">
+            80%를 넘기면 도토리를 모을 수 있어요!
+          </div>
+        )}
 
         <div className="flex items-start justify-center gap-4 pt-1">
           {/* 다시 도전하기 / 다시 연습하기 */}
           <div className="flex flex-col items-center gap-1.5">
             <button
               type="button"
-              onClick={onRetry}
-              className="px-5 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold transition-colors cursor-pointer shadow-xs"
+              disabled={isHarvesting}
+              onClick={() => startHarvestAndRun(onRetry)}
+              className="px-5 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 disabled:opacity-60 text-slate-700 text-sm font-bold transition-colors cursor-pointer shadow-xs"
             >
               {evaluation.passed ? '다시 연습하기' : '다시 도전하기'}
             </button>
@@ -126,8 +381,9 @@ export function MasteryGateModal({
             <div className="flex flex-col items-center gap-1.5">
               <button
                 type="button"
-                onClick={onNextStage}
-                className="px-5 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-bold shadow-md transition-colors cursor-pointer"
+                disabled={isHarvesting}
+                onClick={() => startHarvestAndRun(onNextStage)}
+                className="px-5 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 disabled:opacity-60 text-white text-sm font-bold shadow-md transition-colors cursor-pointer"
               >
                 다음 단계 ({nextStage.shortLabel}) →
               </button>

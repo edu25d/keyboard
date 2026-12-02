@@ -42,6 +42,24 @@
   50% { opacity: 0.92; }
 }
 
+@keyframes star-pop {
+  0% { transform: scale(0) rotate(-15deg); opacity: 0; }
+  65% { transform: scale(1.28) rotate(6deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+
+@keyframes badge-stamp {
+  0% { transform: scale(1.8) rotate(-10deg); opacity: 0; }
+  70% { transform: scale(0.92) rotate(2deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+
+@keyframes pouch-bounce {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.24); }
+  100% { transform: scale(1); }
+}
+
 .animate-finger-shake {
   animation: finger-shake 0.3s ease-in-out;
 }
@@ -62,12 +80,27 @@
   animation: halo-pulse 1.5s ease-in-out infinite;
 }
 
+.animate-star-pop {
+  animation: star-pop 0.38s cubic-bezier(0.2, 0.9, 0.3, 1.1) forwards;
+}
+
+.animate-badge-stamp {
+  animation: badge-stamp 0.34s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
+}
+
+.animate-pouch-bounce {
+  animation: pouch-bounce 0.26s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-finger-shake,
   .animate-stamp-bounce,
   .animate-target-ring,
   .animate-wedge-bounce,
-  .animate-halo-pulse {
+  .animate-halo-pulse,
+  .animate-star-pop,
+  .animate-badge-stamp,
+  .animate-pouch-bounce {
     animation: none !important;
   }
 }

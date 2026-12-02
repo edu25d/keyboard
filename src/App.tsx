@@ -4,7 +4,10 @@ import { VirtualKeyboard } from './components/keyboard/VirtualKeyboard';
 import { SyllableQueue } from './components/queue/SyllableQueue';
 import { CapsLockBanner } from './components/stage/CapsLockBanner';
 import { HomeCheckinOverlay } from './components/stage/HomeCheckinOverlay';
-import { MasteryGateModal } from './components/stage/MasteryGateModal';
+import {
+  calculateAcornReward,
+  MasteryGateModal,
+} from './components/stage/MasteryGateModal';
 import { ProfileModal } from './components/stage/ProfileModal';
 import { StatsBar } from './components/stage/StatsBar';
 import {
@@ -112,10 +115,19 @@ export function App() {
     [currentStage.id],
   );
 
+  const [pendingHarvestAcorns, setPendingHarvestAcorns] = useState(0);
+  const [pouchBounceKey, setPouchBounceKey] = useState(0);
+
   const handleSessionComplete = useCallback(
     (finalState: EngineSessionState) => {
       const evaluation = evaluateMasteryGate(finalState.accuracy);
+      const reward = calculateAcornReward(
+        finalState.accuracy,
+        finalState.streakMax,
+        evaluation.passed,
+      );
       const upcoming = getNextStage(finalState.stageId);
+      setPendingHarvestAcorns(reward.total);
       setProgress((prev) =>
         recordStageResult(
           prev,
@@ -123,11 +135,17 @@ export function App() {
           finalState.accuracy,
           evaluation.passed,
           upcoming?.id,
+          reward.total,
         ),
       );
     },
     [],
   );
+
+  const handleAcornLanded = useCallback(() => {
+    setPendingHarvestAcorns((prev) => Math.max(0, prev - 1));
+    setPouchBounceKey((prev) => prev + 1);
+  }, []);
 
   const {
     state,
@@ -247,18 +265,21 @@ export function App() {
   };
 
   const handleRestart = () => {
+    setPendingHarvestAcorns(0);
     restartSession();
     focusStage();
   };
 
   const handleSelectStage = (stageId: string) => {
     if (!unlockedStageIds.has(stageId)) return;
+    setPendingHarvestAcorns(0);
     setCurrentStageId(stageId);
     focusStage();
   };
 
   const handleGoNextStage = () => {
     if (!nextStage) return;
+    setPendingHarvestAcorns(0);
     setCurrentStageId(nextStage.id);
     focusStage();
   };
@@ -317,13 +338,17 @@ export function App() {
             stageTitle={currentStage.title}
             unlockedStageIds={unlockedStageIds}
             clearedStageIds={clearedStageIds}
+            bestAccuracyByStage={activeProfile.bestAccuracyByStage}
+            acornCount={Math.max(
+              0,
+              (activeProfile.acorns ?? 0) - pendingHarvestAcorns,
+            )}
+            pouchBounceKey={pouchBounceKey}
             studentName={activeProfile.name}
             queue={state.queue}
             currentIndex={state.currentSyllableIndex}
             totalCount={state.queue.length}
             isSessionCompleted={state.isSessionCompleted}
-            accuracy={state.accuracy}
-            streak={state.streak}
             isMuted={isMuted}
             onSelectStage={handleSelectStage}
             onOpenProfiles={() => setIsProfileOpen(true)}
@@ -464,6 +489,7 @@ export function App() {
           streakMax={state.streakMax}
           nextStage={nextStage}
           storyPanel={currentStory.panels[3]}
+          onAcornLanded={handleAcornLanded}
           onRetry={handleRestart}
           onNextStage={handleGoNextStage}
         />

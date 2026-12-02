@@ -10,6 +10,7 @@ export interface StudentProfile {
   unlockedStageIds: string[];
   clearedStageIds: string[];
   bestAccuracyByStage: Record<string, number>;
+  acorns?: number;
   hasSeenBackspaceTip?: boolean;
   updatedAt: string;
 }
@@ -116,6 +117,7 @@ function createProfile(id: string, name: string, now: string): StudentProfile {
     unlockedStageIds: ['1'],
     clearedStageIds: [],
     bestAccuracyByStage: {},
+    acorns: 0,
     updatedAt: now,
   };
 }
@@ -216,6 +218,7 @@ export function recordStageResult(
   accuracy: number,
   passed: boolean,
   nextStageId?: string,
+  acornsEarned: number = 0,
 ): UserProgressV1 {
   const now = new Date().toISOString();
   const profiles = progress.profiles.map((profile) => {
@@ -238,6 +241,7 @@ export function recordStageResult(
         ...profile.bestAccuracyByStage,
         [stageId]: Math.max(prevBest, accuracy),
       },
+      acorns: (profile.acorns ?? 0) + Math.max(0, acornsEarned),
       updatedAt: now,
     };
   });

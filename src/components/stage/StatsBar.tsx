@@ -1,10 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   CURRICULUM_STAGES,
+  evaluateMasteryGate,
   STAGE_GROUP_META,
   type StageGroup,
 } from '../../constants/curriculum';
 import { type SyllableTarget } from '../../engine/TypingEngine';
+
+function getStageStars(
+  stageId: string,
+  clearedStageIds: ReadonlySet<string>,
+  bestAccuracyByStage: Readonly<Record<string, number>>,
+): 0 | 1 | 2 | 3 {
+  if (!clearedStageIds.has(stageId)) return 0;
+  const bestAcc = bestAccuracyByStage[stageId];
+  if (bestAcc === undefined) return 2;
+  return evaluateMasteryGate(bestAcc).stars;
+}
 
 const GROUP_BADGE_STYLE: Record<StageGroup, string> = {
   basic: 'bg-sky-100 text-sky-700',
@@ -18,13 +30,14 @@ export interface StatsBarProps {
   stageTitle: string;
   unlockedStageIds: ReadonlySet<string>;
   clearedStageIds: ReadonlySet<string>;
+  bestAccuracyByStage?: Readonly<Record<string, number>>;
+  acornCount?: number;
+  pouchBounceKey?: number;
   studentName: string;
   queue: readonly SyllableTarget[];
   currentIndex: number;
   totalCount: number;
   isSessionCompleted: boolean;
-  accuracy: number;
-  streak: number;
   isMuted: boolean;
   onSelectStage: (stageId: string) => void;
   onOpenProfiles: () => void;
@@ -37,13 +50,14 @@ export function StatsBar({
   stageTitle,
   unlockedStageIds,
   clearedStageIds,
+  bestAccuracyByStage = {},
+  acornCount = 0,
+  pouchBounceKey = 0,
   studentName,
   queue,
   currentIndex,
   totalCount,
   isSessionCompleted,
-  accuracy,
-  streak,
   isMuted,
   onSelectStage,
   onOpenProfiles,
@@ -75,6 +89,12 @@ export function StatsBar({
     STAGE_GROUP_META.find((g) => g.id === currentStageGroup)?.label ?? '기초';
   const activeTabStages = CURRICULUM_STAGES.filter(
     (stage) => stage.group === selectedTabGroup,
+  );
+  const activeGroupStarsTotal = activeTabStages.length * 3;
+  const activeGroupStarsEarned = activeTabStages.reduce(
+    (sum, stage) =>
+      sum + getStageStars(stage.id, clearedStageIds, bestAccuracyByStage),
+    0,
   );
 
   // 세트(setIndex)별 → 항목(itemIndex) 단위로 진행 도트 그룹 생성
@@ -144,15 +164,26 @@ export function StatsBar({
             role="menu"
             className="absolute left-0 top-full mt-1.5 w-[420px] max-w-[calc(100vw-2rem)] rounded-xl bg-white border border-slate-200 shadow-xl z-50 overflow-hidden"
           >
-            {/* 상단 4대 영역 탭 + 범위 */}
-            <div className="flex items-center justify-between px-4 py-2.5 bg-slate-50/80 border-b border-slate-200/80">
+            {/* 상단 4대 영역 탭 (소프트 세그먼트 + 내장 숙련도 게이지) + 모은 별 개수 */}
+            <div className="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-slate-100">
               <div
                 role="tablist"
                 aria-label="단계 영역"
-                className="flex items-center gap-1"
+                className="inline-flex items-center p-1 rounded-xl bg-slate-100 gap-0.5"
               >
                 {STAGE_GROUP_META.map((groupMeta) => {
                   const isSelected = groupMeta.id === selectedTabGroup;
+                  const groupStages = CURRICULUM_STAGES.filter(
+                    (s) => s.group === groupMeta.id,
+                  );
+                  const clearedCount = groupStages.filter((s) =>
+                    clearedStageIds.has(s.id),
+                  ).length;
+                  const progressPct =
+                    groupStages.length > 0
+                      ? Math.round((clearedCount / groupStages.length) * 100)
+                      : 0;
+
                   return (
                     <button
                       key={groupMeta.id}
@@ -161,20 +192,30 @@ export function StatsBar({
                       aria-selected={isSelected}
                       onClick={() => setSelectedTabGroup(groupMeta.id)}
                       className={[
-                        'px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer',
+                        'relative px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer',
                         isSelected
-                          ? 'bg-slate-900 text-white'
-                          : 'text-slate-500 hover:text-slate-800',
+                          ? 'bg-white text-slate-900 shadow-sm'
+                          : 'text-slate-500 hover:text-slate-700',
                       ].join(' ')}
                     >
-                      {groupMeta.label}
+                      <span>{groupMeta.label}</span>
+                      <span className="absolute left-2 right-2 bottom-0.5 h-[2px] rounded-full bg-slate-200 overflow-hidden">
+                        <span
+                          className={[
+                            'block h-full transition-all duration-300',
+                            progressPct === 100
+                              ? 'bg-emerald-500'
+                              : 'bg-amber-400',
+                          ].join(' ')}
+                          style={{ width: `${progressPct}%` }}
+                        />
+                      </span>
                     </button>
                   );
                 })}
               </div>
-              <span className="text-[11px] text-slate-400 font-medium">
-                {activeTabStages[0]?.id}~
-                {activeTabStages[activeTabStages.length - 1]?.id}단계
+              <span className="text-xs font-semibold text-amber-600 tabular-nums shrink-0">
+                ★ {activeGroupStarsEarned}/{activeGroupStarsTotal}
               </span>
             </div>
 
@@ -184,6 +225,11 @@ export function StatsBar({
                 const isCurrent = stage.id === currentStageId;
                 const isUnlocked = unlockedStageIds.has(stage.id);
                 const isCleared = clearedStageIds.has(stage.id);
+                const stageStars = getStageStars(
+                  stage.id,
+                  clearedStageIds,
+                  bestAccuracyByStage,
+                );
                 const isMilestone = stage.kind === 'integration';
                 const isLast = idx === activeTabStages.length - 1;
 
@@ -258,11 +304,36 @@ export function StatsBar({
                         )}
                       </div>
 
-                      {isMilestone && (
-                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 shrink-0">
-                          종합
-                        </span>
-                      )}
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {isMilestone && (
+                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">
+                            종합
+                          </span>
+                        )}
+                        {(stageStars > 0 || isUnlocked) && (
+                          <div
+                            className="inline-flex items-center gap-0.5"
+                            aria-label={`별 ${stageStars}개`}
+                          >
+                            {[1, 2, 3].map((starIdx) => (
+                              <svg
+                                key={starIdx}
+                                className={[
+                                  'w-3.5 h-3.5',
+                                  starIdx <= stageStars
+                                    ? 'text-amber-400'
+                                    : 'text-slate-200',
+                                ].join(' ')}
+                                viewBox="0 0 20 20"
+                                fill="currentColor"
+                                aria-hidden="true"
+                              >
+                                <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                              </svg>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </button>
                 );
@@ -311,7 +382,7 @@ export function StatsBar({
         ))}
       </div>
 
-      {/* 우측: 학생 프로필, 정확도, 연속 정답, 사운드/재시작 */}
+      {/* 우측: 학생 프로필, 도토리 주머니, 사운드/재시작 (방향 A) */}
       <div className="flex items-center gap-2 text-xs sm:text-sm font-bold shrink-0">
         <button
           type="button"
@@ -320,12 +391,18 @@ export function StatsBar({
         >
           👤 {studentName}
         </button>
-        <span className="px-2.5 py-1 rounded-lg bg-sky-50 text-sky-700 tabular-nums">
-          정확도 {accuracy}%
-        </span>
-        <span className="px-2.5 py-1 rounded-lg bg-orange-50 text-orange-700 tabular-nums">
-          연속 {streak}타
-        </span>
+        <div
+          id="header-acorn-pouch"
+          key={pouchBounceKey}
+          aria-label={`모은 도토리 ${acornCount}개`}
+          className={[
+            'px-3 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-900 flex items-center gap-1 shadow-2xs tabular-nums',
+            pouchBounceKey > 0 ? 'animate-pouch-bounce' : '',
+          ].join(' ')}
+        >
+          <span aria-hidden="true">🌰</span>
+          <span>{acornCount}</span>
+        </div>
         <button
           type="button"
           onClick={onToggleMute}
