@@ -22,7 +22,8 @@
 ```text
 src/
 ├── App.tsx                               # 메인 스테이지 컨테이너, 홈 체크인/웨이브 타이머, 모달 제어
-├── main.tsx                              # 엔트리 (?proto=wave, ?proto=tablet 라우팅 포함)
+├── App.integration.test.tsx              # jsdom + RTL 기반 UI 통합 테스트 (드롭다운 격리, 웨이브/시프트, 5세트 스토리)
+├── main.tsx                              # 엔트리 (<App />)
 ├── constants/
 │   ├── curriculum.ts                     # 20단계 커리큘럼, 그룹, 세트 설정, evaluateMasteryGate(80/90%)
 │   ├── keyboardLayout.ts                 # KEYBOARD_SSOT, 5색 THEME_PALETTE, getKeyLookupByJamo

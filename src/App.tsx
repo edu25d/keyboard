@@ -52,6 +52,7 @@ export function App() {
   const [progress, setProgress] = useState<UserProgressV1>(() => loadProgress());
   const [currentStageId, setCurrentStageId] = useState('1');
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [isStageMenuOpen, setIsStageMenuOpen] = useState(false);
 
   const activeProfile = useMemo(() => getActiveProfile(progress), [progress]);
   const unlockedStageIds = useMemo(
@@ -397,7 +398,7 @@ export function App() {
         ref={stageRef}
         tabIndex={0}
         onKeyDown={(e) => {
-          if (isProfileOpen) return;
+          if (isProfileOpen || isStageMenuOpen) return;
           if (state.isHomeCheckinActive && e.code === 'Space') {
             e.preventDefault();
             if (e.repeat) return;
@@ -418,7 +419,7 @@ export function App() {
           handleContainerKeyDown(e);
         }}
         onClick={() => {
-          if (!isProfileOpen) focusStage();
+          if (!isProfileOpen && !isStageMenuOpen) focusStage();
         }}
         style={{
           width: 'min(100%, 1376px)',
@@ -450,6 +451,7 @@ export function App() {
             onOpenProfiles={() => setIsProfileOpen(true)}
             onToggleMute={handleToggleMute}
             onRestart={handleRestart}
+            onDropdownOpenChange={setIsStageMenuOpen}
           />
         </div>
 

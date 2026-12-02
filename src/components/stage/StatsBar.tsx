@@ -43,6 +43,7 @@ export interface StatsBarProps {
   onOpenProfiles: () => void;
   onToggleMute: () => void;
   onRestart: () => void;
+  onDropdownOpenChange?: (open: boolean) => void;
 }
 
 export function StatsBar({
@@ -63,6 +64,7 @@ export function StatsBar({
   onOpenProfiles,
   onToggleMute,
   onRestart,
+  onDropdownOpenChange,
 }: StatsBarProps) {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const currentStageGroup =
@@ -70,6 +72,10 @@ export function StatsBar({
   const [selectedTabGroup, setSelectedTabGroup] =
     useState<StageGroup>(currentStageGroup);
   const dropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    onDropdownOpenChange?.(isDropdownOpen);
+  }, [isDropdownOpen, onDropdownOpenChange]);
 
   useEffect(() => {
     if (!isDropdownOpen) return;
@@ -81,8 +87,17 @@ export function StatsBar({
         setIsDropdownOpen(false);
       }
     };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsDropdownOpen(false);
+      }
+    };
     window.addEventListener('mousedown', handleClickOutside);
-    return () => window.removeEventListener('mousedown', handleClickOutside);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
   }, [isDropdownOpen]);
 
   const currentGroupLabel =
