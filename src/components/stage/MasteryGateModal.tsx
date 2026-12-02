@@ -458,53 +458,33 @@ export function MasteryGateModal({
           </div>
         )}
 
-        <div className="flex items-start justify-center gap-4 pt-1">
+        <div className="flex items-center justify-center gap-3 pt-2">
           {/* 다시 도전하기 / 다시 연습하기 */}
-          <div className="flex flex-col items-center gap-1.5">
-            <button
-              type="button"
-              disabled={!isRevealComplete || isHarvesting}
-              onClick={() => startHarvestAndRun(onRetry)}
-              className="px-5 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 disabled:opacity-45 disabled:cursor-not-allowed text-slate-700 text-sm font-bold transition-all cursor-pointer shadow-xs"
-            >
-              {evaluation.passed ? '다시 연습하기' : '다시 도전하기'}
-            </button>
-            <span
-              className={[
-                'text-[11px] text-slate-600 font-semibold flex items-center gap-1 transition-opacity',
-                isRevealComplete ? 'opacity-100' : 'opacity-40',
-              ].join(' ')}
-            >
-              <kbd className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-300 text-slate-800 text-[10px] font-bold shadow-2xs">
-                엔터
-              </kbd>
-              키
-            </span>
-          </div>
+          <button
+            type="button"
+            disabled={!isRevealComplete || isHarvesting}
+            onClick={() => startHarvestAndRun(onRetry)}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 disabled:opacity-45 disabled:cursor-not-allowed text-slate-700 text-sm font-bold transition-all cursor-pointer shadow-xs"
+          >
+            <span>{evaluation.passed ? '다시 연습하기' : '다시 도전하기'}</span>
+            <kbd className="px-1.5 py-0.5 rounded-md bg-white/80 border border-slate-300/80 text-slate-600 text-[11px] font-bold leading-none">
+              엔터
+            </kbd>
+          </button>
 
           {/* 다음 단계 진행 (마지막 단계가 아닐 때만 노출) */}
           {evaluation.passed && nextStage && (
-            <div className="flex flex-col items-center gap-1.5">
-              <button
-                type="button"
-                disabled={!isRevealComplete || isHarvesting}
-                onClick={() => startHarvestAndRun(onNextStage)}
-                className="px-5 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 disabled:opacity-45 disabled:cursor-not-allowed text-white text-sm font-bold shadow-md transition-all cursor-pointer"
-              >
-                다음 단계 ({nextStage.shortLabel}) →
-              </button>
-              <span
-                className={[
-                  'text-[11px] text-emerald-700 font-semibold flex items-center gap-1 transition-opacity',
-                  isRevealComplete ? 'opacity-100' : 'opacity-40',
-                ].join(' ')}
-              >
-                <kbd className="px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-300 text-emerald-800 text-[10px] font-bold shadow-2xs">
-                  스페이스 바
-                </kbd>
-                키
-              </span>
-            </div>
+            <button
+              type="button"
+              disabled={!isRevealComplete || isHarvesting}
+              onClick={() => startHarvestAndRun(onNextStage)}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 disabled:opacity-45 disabled:cursor-not-allowed text-white text-sm font-bold shadow-md transition-all cursor-pointer"
+            >
+              <span>다음 단계 ({nextStage.shortLabel}) →</span>
+              <kbd className="px-1.5 py-0.5 rounded-md bg-white/20 border border-white/35 text-white text-[11px] font-bold leading-none">
+                스페이스
+              </kbd>
+            </button>
           )}
         </div>
       </div>
