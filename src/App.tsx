@@ -457,8 +457,6 @@ export function App() {
                 visible={state.isHomeCheckinActive}
                 storyPanel={currentStory.panels[0]}
                 phase={startPhase}
-                waveFingers={stageFingers}
-                activeWaveFinger={activeWaveStep?.finger}
               />
             ) : (
               <SyllableQueue

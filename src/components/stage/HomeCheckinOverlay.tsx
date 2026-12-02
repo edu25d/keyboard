@@ -1,30 +1,11 @@
-import { type FingerId } from '../../constants/keyboardLayout';
 import { type StoryPanel } from '../../constants/stories';
 
 export type StartGuidePhase = 'checkin' | 'wave' | 'converge';
-
-const FINGER_DISPLAY: Record<
-  FingerId,
-  { label: string; color: string }
-> = {
-  left_index: { label: '왼손 검지', color: '#E85D3F' },
-  left_middle: { label: '왼손 중지', color: '#C98A00' },
-  left_ring: { label: '왼손 약지', color: '#2E9E63' },
-  left_pinky: { label: '왼손 새끼', color: '#2B82E0' },
-  left_thumb: { label: '왼손 엄지', color: '#C27442' },
-  right_index: { label: '오른손 검지', color: '#E85D3F' },
-  right_middle: { label: '오른손 중지', color: '#C98A00' },
-  right_ring: { label: '오른손 약지', color: '#2E9E63' },
-  right_pinky: { label: '오른손 새끼', color: '#2B82E0' },
-  right_thumb: { label: '오른손 엄지', color: '#C27442' },
-};
 
 export interface HomeCheckinOverlayProps {
   visible: boolean;
   storyPanel?: StoryPanel;
   phase?: StartGuidePhase;
-  waveFingers?: readonly FingerId[];
-  activeWaveFinger?: FingerId;
 }
 
 function InlineHomeKeyCap({ jamo }: { jamo: string }) {
@@ -47,8 +28,6 @@ export function HomeCheckinOverlay({
   visible,
   storyPanel,
   phase = 'checkin',
-  waveFingers = [],
-  activeWaveFinger,
 }: HomeCheckinOverlayProps) {
   if (!visible) return null;
 
@@ -90,38 +69,9 @@ export function HomeCheckinOverlay({
               </p>
             </>
           ) : (
-            <>
-              <h2 className="text-base sm:text-lg font-extrabold text-slate-800 leading-snug">
-                좋아요! 오늘 연습할 손가락을 살펴볼까요?
-              </h2>
-              {waveFingers.length > 0 && (
-                <p className="text-xs sm:text-sm leading-relaxed">
-                  {waveFingers.map((finger, idx) => {
-                    const meta = FINGER_DISPLAY[finger];
-                    const isCurrent = activeWaveFinger === finger;
-                    return (
-                      <span key={finger}>
-                        {idx > 0 && (
-                          <span className="mx-1.5 text-slate-300">·</span>
-                        )}
-                        <span
-                          className={[
-                            'transition-colors duration-150',
-                            isCurrent ? 'font-extrabold' : 'font-medium text-slate-400',
-                          ].join(' ')}
-                          style={isCurrent ? { color: meta.color } : undefined}
-                        >
-                          {meta.label}
-                        </span>
-                      </span>
-                    );
-                  })}
-                </p>
-              )}
-              <p className="text-xs font-bold text-sky-700">
-                손을 올려둔 채로 소리와 자판 위치를 따라가 보세요…
-              </p>
-            </>
+            <h2 className="text-base sm:text-lg font-extrabold text-slate-800 leading-snug">
+              좋아요! 이번에 연습할 손가락을 살펴보세요~
+            </h2>
           )}
         </div>
       </div>
