@@ -44,6 +44,8 @@ export interface MasteryGateModalProps {
   streakMax: number;
   nextStage?: StageDefinition;
   storyPanel?: StoryPanel;
+  needsNamePrompt?: boolean;
+  onSubmitStudentName?: (name: string) => void;
   onAcornLanded?: () => void;
   onRetry: () => void;
   onNextStage: () => void;
@@ -55,6 +57,8 @@ export function MasteryGateModal({
   streakMax,
   nextStage,
   storyPanel,
+  needsNamePrompt = false,
+  onSubmitStudentName,
   onAcornLanded,
   onRetry,
   onNextStage,
@@ -72,6 +76,7 @@ export function MasteryGateModal({
   const [showTray, setShowTray] = useState(false);
   const [isRevealComplete, setIsRevealComplete] = useState(false);
   const [isHarvesting, setIsHarvesting] = useState(false);
+  const [promptName, setPromptName] = useState('');
 
   const overlayRef = useRef<HTMLDivElement>(null);
   const flyLayerRef = useRef<HTMLDivElement>(null);
@@ -302,6 +307,12 @@ export function MasteryGateModal({
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.repeat) return;
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement
+      ) {
+        return;
+      }
 
       if (e.code === 'Enter' || e.code === 'Space') {
         e.preventDefault();
@@ -456,6 +467,40 @@ export function MasteryGateModal({
               </div>
             </div>
           </div>
+        )}
+
+        {/* 시트 연동 시 아직 '기본 학생'이면 이름 또는 별명 입력 유도 */}
+        {needsNamePrompt && onSubmitStudentName && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const trimmed = promptName.trim();
+              if (!trimmed) return;
+              onSubmitStudentName(trimmed);
+              setPromptName('');
+            }}
+            className="px-3.5 py-2.5 rounded-2xl bg-sky-50 border border-sky-200 space-y-2 text-left"
+          >
+            <p className="text-xs font-extrabold text-sky-900">
+              이름 또는 별명을 알려주세요.
+            </p>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={promptName}
+                onChange={(e) => setPromptName(e.target.value)}
+                placeholder="예: 5번 민준"
+                maxLength={20}
+                className="flex-1 min-w-0 px-3 py-1.5 rounded-xl border border-sky-300 bg-white text-xs font-bold text-slate-800 focus:outline-none focus:border-sky-500"
+              />
+              <button
+                type="submit"
+                className="px-3 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-bold cursor-pointer shrink-0"
+              >
+                저장
+              </button>
+            </div>
+          </form>
         )}
 
         <div className="flex items-center justify-center gap-3 pt-2">

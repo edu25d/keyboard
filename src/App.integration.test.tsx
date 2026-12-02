@@ -171,4 +171,54 @@ describe('App UI 통합 테스트', () => {
     expect(b4.image).toBe(story.panels[2].image);
     expect(new Set([b1.caption, b2.caption, b3.caption, b4.caption]).size).toBe(4);
   });
+
+  it('allows renaming, adding, and deleting profiles in ProfileModal without JSON buttons', () => {
+    render(<App />);
+
+    // 상단 프로필 버튼으로 프로필 모달 열기
+    fireEvent.click(screen.getByRole('button', { name: /테스트/ }));
+    expect(screen.getByRole('dialog', { name: '학생 선택 및 이름 관리' })).toBeTruthy();
+
+    // JSON 버튼이 제거되었는지 확인
+    expect(screen.queryByRole('button', { name: /JSON/ })).toBeNull();
+
+    // 마지막 1개일 때는 삭제 버튼 미노출
+    expect(screen.queryByRole('button', { name: /삭제/ })).toBeNull();
+
+    // 이름 수정
+    fireEvent.click(screen.getByRole('button', { name: '테스트 이름 수정' }));
+    const editInput = screen.getByDisplayValue('테스트');
+    fireEvent.change(editInput, { target: { value: '5번 민준' } });
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    expect(screen.getAllByText(/5번 민준/).length).toBeGreaterThan(0);
+
+    // 새 학생 추가 후 삭제
+    const addInput = screen.getByPlaceholderText(/새 이름 또는 별명/);
+    fireEvent.change(addInput, { target: { value: '지민' } });
+    fireEvent.click(screen.getByRole('button', { name: '추가' }));
+
+    fireEvent.click(screen.getByRole('button', { name: '지민 삭제' }));
+    fireEvent.click(screen.getByRole('button', { name: '삭제 확인' }));
+    expect(screen.queryByRole('button', { name: '지민 이름 수정' })).toBeNull();
+  });
+
+  it('connects teacher Google Sheet via ?sheet= param and shows read-only connection badge', () => {
+    window.history.replaceState(
+      null,
+      '',
+      '/?sheet=https%3A%2F%2Fscript.google.com%2Fmacros%2Fs%2Fdemo%2Fexec',
+    );
+
+    render(<App />);
+
+    // 주소창에서 sheet 파라미터가 정리되었는지 확인
+    expect(window.location.search).toBe('');
+
+    // 상단 헤더에 연결 배지가 표시되는지 확인
+    expect(screen.getByLabelText('선생님 시트 연결됨')).toBeTruthy();
+
+    // 프로필 모달에 읽기 전용 안내가 표시되는지 확인
+    fireEvent.click(screen.getByRole('button', { name: /테스트/ }));
+    expect(screen.getByText(/선생님 시트와 연결되어 있어요/)).toBeTruthy();
+  });
 });

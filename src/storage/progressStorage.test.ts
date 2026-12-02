@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   addStudentProfile,
   createDefaultProgress,
+  deleteStudentProfile,
   exportProgressBackup,
   getActiveProfile,
   importProgressBackup,
   loadProgress,
   markBackspaceTipSeen,
   recordStageResult,
+  renameStudentProfile,
   saveProgress,
   setActiveProfile,
   STORAGE_KEY,
@@ -120,5 +122,25 @@ describe('progressStorage', () => {
     const updated = markBackspaceTipSeen(progress);
     expect(getActiveProfile(updated).hasSeenBackspaceTip).toBe(true);
     expect(markBackspaceTipSeen(updated)).toBe(updated);
+  });
+
+  it('renames and deletes student profiles while keeping at least one profile', () => {
+    let progress = createDefaultProgress('2026-11-30T00:00:00Z');
+    // 마지막 1개 프로필은 삭제되지 않아야 함
+    expect(deleteStudentProfile(progress, 'student-1')).toBe(progress);
+
+    // 이름 수정 (공백 무시)
+    expect(renameStudentProfile(progress, 'student-1', '   ')).toBe(progress);
+    progress = renameStudentProfile(progress, 'student-1', '5번 민준');
+    expect(getActiveProfile(progress).name).toBe('5번 민준');
+
+    // 새 프로필 추가 후 활성 프로필 삭제 시 첫 번째 프로필로 자동 전환
+    progress = addStudentProfile(progress, '지민');
+    expect(progress.profiles).toHaveLength(2);
+    const addedId = progress.activeProfileId;
+
+    progress = deleteStudentProfile(progress, addedId);
+    expect(progress.profiles).toHaveLength(1);
+    expect(progress.activeProfileId).toBe('student-1');
   });
 });

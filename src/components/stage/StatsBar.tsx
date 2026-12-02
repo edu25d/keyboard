@@ -34,6 +34,7 @@ export interface StatsBarProps {
   acornCount?: number;
   pouchBounceKey?: number;
   studentName: string;
+  isSheetConnected?: boolean;
   queue: readonly SyllableTarget[];
   currentIndex: number;
   totalCount: number;
@@ -55,6 +56,7 @@ export function StatsBar({
   acornCount = 0,
   pouchBounceKey = 0,
   studentName,
+  isSheetConnected = false,
   queue,
   currentIndex,
   totalCount,
@@ -393,9 +395,16 @@ export function StatsBar({
         <button
           type="button"
           onClick={onOpenProfiles}
-          className="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition-colors cursor-pointer"
+          className="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition-colors cursor-pointer inline-flex items-center gap-1.5"
         >
-          👤 {studentName}
+          <span>👤 {studentName}</span>
+          {isSheetConnected && (
+            <span
+              className="w-2 h-2 rounded-full bg-emerald-500 shrink-0"
+              title="선생님 시트에 기록 연결됨"
+              aria-label="선생님 시트 연결됨"
+            />
+          )}
         </button>
         <div
           id="header-acorn-pouch"

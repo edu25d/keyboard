@@ -34,3 +34,21 @@
 ### M5. 테스트 확장 및 배포 (완료)
 - [x] `jsdom` + `@testing-library/react` 기반 UI 통합 테스트(`App.integration.test.tsx`) 추가 (총 8개 파일 45개 테스트 운영)
 - [x] GitHub `main` 푸시 기반 Vercel 자동 빌드·배포 연동 운영 중
+
+### M6. 공개 배포 고도화 & 선택적 교사 구글 시트 연동 (예정)
+> **전략 방향:** 기본 접속은 로그인 없는 무료 공개 타자 연습기(Zero-Friction)로 유지하고, 학급 기록 관리가 필요한 교사만 `?sheet=` 전용 링크(BYOS)를 통해 본인 Google Sheets로 결과를 수집한다.
+
+#### M6-1. 학생 프로필 UX 단순화 (`ProfileModal`)
+- [x] `progressStorage.ts`: `renameStudentProfile`, `deleteStudentProfile` (최소 1개 유지 가드) 구현 및 단위 테스트 추가
+- [x] `ProfileModal.tsx`: JSON 내보내기/가져오기 UI 제거, 프로필 인라인 이름 수정(✏️) 및 삭제(🗑️) 추가
+- [x] `App.tsx`: 이름 수정/삭제 핸들러 연동 및 `App.integration.test.tsx` 통합 테스트 보강
+
+#### M6-2. 선택적 교사 구글 시트 연동 (`?sheet=` BYOS)
+- [x] 앱 진입 시 `?sheet=` URL 파라미터 파싱 및 `localStorage` 저장 후 주소창 정리(`history.replaceState`)
+- [x] 시트 연결 상태 시각화: `StatsBar.tsx` 학생 버튼 연결 배지(`🟢`) 및 `ProfileModal.tsx` 읽기 전용 연결 안내 표시 (학생 오조작 방지를 위해 앱 내 교사 설정·해제 UI는 미노출)
+- [x] 이름 입력 유도: 시트 연결 상태에서 이름이 `'기본 학생'`일 경우 스테이지 완료 직후 `"이름 또는 별명을 알려주세요."` 입력 유도(예: `5번 민준`)
+- [x] 백그라운드 비동기 전송: 스테이지 완료 시 `studentId(profile.id)`, `studentName`, `stageId`, `accuracy`, `passed`, `acorns`를 교사 Apps Script 웹앱 URL로 전송 (실패해도 로컬 진도/보상은 정상 진행)
+- [x] 교사용 구글 시트 템플릿(`Code.gs` + 2탭 구조) 제작:
+  - `안내 및 링크 생성` 탭: 웹앱 URL 입력 시 `?sheet=` 학생 배포용 링크 자동 생성 수식
+  - `기록_원본` 탭: `'기본 학생'` 미입력 시 `studentId` 기준 `기본 학생 A, B, C` 자동 배정, 이후 이름 입력 시 동일 `studentId` 과거 행 일괄 치환
+  - `학생별_현황` 탭: `studentName` 기준 자동 집계(브라우저 초기화 후 재접속 시에도 동일 이름이면 기록 합산)

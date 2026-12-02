@@ -31,14 +31,20 @@ import { type EngineSessionState } from './engine/TypingEngine';
 import { useTypingEngine } from './hooks/useTypingEngine';
 import {
   addStudentProfile,
+  deleteStudentProfile,
   getActiveProfile,
   loadProgress,
   markBackspaceTipSeen,
   recordStageResult,
+  renameStudentProfile,
   saveProgress,
   setActiveProfile,
   type UserProgressV1,
 } from './storage/progressStorage';
+import {
+  initSheetConnectionFromLocation,
+  reportToSheet,
+} from './storage/sheetReporter';
 import { soundSynth } from './utils/soundSynth';
 
 const HOME_CHECKIN_FINGERS: readonly FingerId[] = ['left_index', 'right_index'];
@@ -50,6 +56,10 @@ export function App() {
   const [coreScale, setCoreScale] = useState(1);
   const [isMuted, setIsMuted] = useState(() => soundSynth.isMuted());
   const [progress, setProgress] = useState<UserProgressV1>(() => loadProgress());
+  const [sheetUrl] = useState<string | null>(() =>
+    initSheetConnectionFromLocation(),
+  );
+  const isSheetConnected = Boolean(sheetUrl);
   const [currentStageId, setCurrentStageId] = useState('1');
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isStageMenuOpen, setIsStageMenuOpen] = useState(false);
@@ -113,6 +123,19 @@ export function App() {
       );
       const upcoming = getNextStage(finalState.stageId);
       setPendingHarvestAcorns(reward.total);
+      if (sheetUrl) {
+        void reportToSheet(sheetUrl, {
+          action: 'record',
+          studentId: activeProfile.id,
+          studentName: activeProfile.name,
+          stageId: currentStage.id,
+          stageTitle: currentStage.title,
+          accuracy: finalState.accuracy,
+          passed: evaluation.passed,
+          acornsEarned: reward.total,
+          completedAt: new Date().toISOString(),
+        });
+      }
       setProgress((prev) =>
         recordStageResult(
           prev,
@@ -124,7 +147,7 @@ export function App() {
         ),
       );
     },
-    [],
+    [sheetUrl, activeProfile.id, activeProfile.name, currentStage.id, currentStage.title],
   );
 
   const handleAcornLanded = useCallback(() => {
@@ -385,10 +408,29 @@ export function App() {
     setCurrentStageId('1');
   };
 
-  const handleImportProgress = (restored: UserProgressV1) => {
-    setProgress(restored);
-    const profile = getActiveProfile(restored);
-    setCurrentStageId(profile.unlockedStageIds[0] ?? '1');
+  const handleRenameProfile = (profileId: string, newName: string) => {
+    const trimmed = newName.trim();
+    if (!trimmed) return;
+    setProgress((prev) => renameStudentProfile(prev, profileId, trimmed));
+    if (sheetUrl) {
+      void reportToSheet(sheetUrl, {
+        action: 'rename',
+        studentId: profileId,
+        studentName: trimmed,
+        completedAt: new Date().toISOString(),
+      });
+    }
+  };
+
+  const handleDeleteProfile = (profileId: string) => {
+    setProgress((prev) => {
+      const next = deleteStudentProfile(prev, profileId);
+      const profile = getActiveProfile(next);
+      if (!profile.unlockedStageIds.includes(currentStageId)) {
+        setCurrentStageId(profile.unlockedStageIds[0] ?? '1');
+      }
+      return next;
+    });
   };
 
   return (
@@ -442,6 +484,7 @@ export function App() {
             )}
             pouchBounceKey={pouchBounceKey}
             studentName={activeProfile.name}
+            isSheetConnected={isSheetConnected}
             queue={state.queue}
             currentIndex={state.currentSyllableIndex}
             totalCount={state.queue.length}
@@ -641,18 +684,24 @@ export function App() {
           streakMax={state.streakMax}
           nextStage={nextStage}
           storyPanel={currentStory.panels[3]}
+          needsNamePrompt={isSheetConnected && activeProfile.name === '기본 학생'}
+          onSubmitStudentName={(name) =>
+            handleRenameProfile(activeProfile.id, name)
+          }
           onAcornLanded={handleAcornLanded}
           onRetry={handleRestart}
           onNextStage={handleGoNextStage}
         />
 
-        {/* 학생 선택 및 JSON 백업 모달 */}
+        {/* 학생 선택 및 이름 관리 모달 */}
         <ProfileModal
           visible={isProfileOpen}
           progress={progress}
+          isSheetConnected={isSheetConnected}
           onSelectProfile={handleSelectProfile}
           onAddProfile={handleAddProfile}
-          onImportProgress={handleImportProgress}
+          onRenameProfile={handleRenameProfile}
+          onDeleteProfile={handleDeleteProfile}
           onClose={() => {
             setIsProfileOpen(false);
             focusStage();

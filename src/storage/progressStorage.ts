@@ -212,6 +212,48 @@ export function setActiveProfile(
   };
 }
 
+export function renameStudentProfile(
+  progress: UserProgressV1,
+  profileId: string,
+  newName: string,
+): UserProgressV1 {
+  const trimmed = newName.trim();
+  if (!trimmed) return progress;
+
+  const target = progress.profiles.find((p) => p.id === profileId);
+  if (!target || target.name === trimmed) return progress;
+
+  const now = new Date().toISOString();
+  return {
+    ...progress,
+    profiles: progress.profiles.map((p) =>
+      p.id === profileId ? { ...p, name: trimmed, updatedAt: now } : p,
+    ),
+    lastPlayedAt: now,
+  };
+}
+
+export function deleteStudentProfile(
+  progress: UserProgressV1,
+  profileId: string,
+): UserProgressV1 {
+  if (progress.profiles.length <= 1) return progress;
+  if (!progress.profiles.some((p) => p.id === profileId)) return progress;
+
+  const remaining = progress.profiles.filter((p) => p.id !== profileId);
+  const nextActiveId =
+    progress.activeProfileId === profileId
+      ? remaining[0].id
+      : progress.activeProfileId;
+
+  return {
+    ...progress,
+    profiles: remaining,
+    activeProfileId: nextActiveId,
+    lastPlayedAt: new Date().toISOString(),
+  };
+}
+
 export function recordStageResult(
   progress: UserProgressV1,
   stageId: string,
