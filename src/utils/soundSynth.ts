@@ -172,6 +172,27 @@ class WebAudioSoundSynth implements SoundPlayer {
     this.scheduleTone(ctx, 659.25, 'sine', now + 0.08, 0.22, 0.16);
   }
 
+  /** Shift 1박 준비음: 시프트를 꾹 누르는 느낌의 부드러운 저음 (G4) */
+  public playShiftHold(): void {
+    if (this.muted) return;
+    const ctx = this.getContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    this.scheduleTone(ctx, 392.0, 'triangle', now, 0.28, 0.13);
+  }
+
+  /** Shift 2박 조합음: 시프트를 잡은 채 글자키를 얹는 상승 2화음 (C5 -> G5) */
+  public playShiftCombo(): void {
+    if (this.muted) return;
+    const ctx = this.getContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    this.scheduleTone(ctx, 523.25, 'sine', now, 0.2, 0.15);
+    this.scheduleTone(ctx, 783.99, 'sine', now + 0.06, 0.28, 0.18);
+  }
+
   /** 손가락 웨이브 단음: 왼손(도·레·미·파) / 오른손(솔·라·시·도) 마림바 톤 */
   public playFingerNote(finger: string): void {
     if (this.muted) return;
@@ -179,6 +200,8 @@ class WebAudioSoundSynth implements SoundPlayer {
     if (!ctx) return;
 
     const freqMap: Record<string, number> = {
+      left_thumb: 1046.5,
+      right_thumb: 1046.5,
       left_index: 523.25,
       left_middle: 587.33,
       left_ring: 659.25,

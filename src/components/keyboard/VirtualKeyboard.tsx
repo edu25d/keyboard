@@ -39,6 +39,12 @@ const GROUP_BORDER_PALETTE: Record<
   },
 };
 
+export interface WaveFingerLabel {
+  text: string;
+  color: string;
+  keyCodes: readonly string[];
+}
+
 export interface VirtualKeyboardProps {
   targetKeyCode?: string;
   /** F/J 홈 체크인 등 복수 키를 동시에 강조할 때 사용 */
@@ -46,6 +52,8 @@ export interface VirtualKeyboardProps {
   /** 현재 글자에 쓰이는 키들 (살짝 밝게 준비 강조) */
   preparedKeyCodes?: readonly string[];
   targetNeedsShift?: boolean;
+  /** 웨이브/안내 중 Shift 조합 기호(!, ? 등)를 키캡 중앙에 크게 표시할 키 목록 */
+  shiftPromotedKeyCodes?: readonly string[];
   /** 대측 Shift 격리: 지정 시 해당 손(left/right)의 Shift 키만 강조 */
   targetShiftSide?: ShiftSide;
   /** 홈 포지션 체크인 대기 중 F/J 물리 돌기('_')만 반짝임 강조 */
@@ -55,12 +63,10 @@ export interface VirtualKeyboardProps {
   isErrorState?: boolean;
   /** 3단계 이후 첫 오타 시 지우개 키 위 말풍선 안내 표시 */
   showBackspaceCoachmark?: boolean;
-  /** 웨이브 중 활성화된 키 그룹 바로 위에 띄울 손가락 라벨 */
-  waveFingerLabel?: {
-    text: string;
-    color: string;
-    keyCodes: readonly string[];
-  };
+  /** 웨이브 중 활성화된 키 그룹 바로 위에 띄울 손가락 라벨 (단일) */
+  waveFingerLabel?: WaveFingerLabel;
+  /** 웨이브 중 복수의 키 그룹 위에 동시에 띄울 손가락 라벨 배열 */
+  waveFingerLabels?: readonly WaveFingerLabel[];
 }
 
 const ROW_OFFSETS: Record<'row1' | 'row2' | 'row3' | 'row4', string> = {
@@ -83,49 +89,69 @@ export function VirtualKeyboard({
   highlightKeyCodes,
   preparedKeyCodes = [],
   targetNeedsShift = false,
+  shiftPromotedKeyCodes = [],
   targetShiftSide,
   highlightHomeBumps = false,
   allowedKeyCodes,
   isErrorState = false,
   showBackspaceCoachmark = false,
   waveFingerLabel,
+  waveFingerLabels,
 }: VirtualKeyboardProps) {
   const keyboardRef = useRef<HTMLDivElement>(null);
-  const [labelPos, setLabelPos] = useState<{ left: number; top: number } | null>(
-    null,
-  );
+  const [labelPositions, setLabelPositions] = useState<
+    Array<{ text: string; color: string; left: number; top: number }>
+  >([]);
+
+  const activeLabels = waveFingerLabels?.length
+    ? waveFingerLabels
+    : waveFingerLabel
+      ? [waveFingerLabel]
+      : [];
 
   useLayoutEffect(() => {
     const kb = keyboardRef.current;
-    if (!kb || !waveFingerLabel || waveFingerLabel.keyCodes.length === 0) {
-      setLabelPos(null);
+    if (!kb || activeLabels.length === 0) {
+      setLabelPositions([]);
       return;
     }
 
-    let minX = Infinity;
-    let maxX = -Infinity;
-    let minY = Infinity;
-    let found = false;
+    const nextPositions: Array<{
+      text: string;
+      color: string;
+      left: number;
+      top: number;
+    }> = [];
 
-    for (const code of waveFingerLabel.keyCodes) {
-      const el = kb.querySelector<HTMLElement>(`[data-key-code="${code}"]`);
-      if (!el) continue;
-      found = true;
-      minX = Math.min(minX, el.offsetLeft);
-      maxX = Math.max(maxX, el.offsetLeft + el.offsetWidth);
-      minY = Math.min(minY, el.offsetTop);
+    for (const label of activeLabels) {
+      if (label.keyCodes.length === 0) continue;
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minY = Infinity;
+      let found = false;
+
+      for (const code of label.keyCodes) {
+        const el = kb.querySelector<HTMLElement>(`[data-key-code="${code}"]`);
+        if (!el) continue;
+        found = true;
+        minX = Math.min(minX, el.offsetLeft);
+        maxX = Math.max(maxX, el.offsetLeft + el.offsetWidth);
+        minY = Math.min(minY, el.offsetTop);
+      }
+
+      if (found) {
+        nextPositions.push({
+          text: label.text,
+          color: label.color,
+          left: (minX + maxX) / 2,
+          top: minY - 36,
+        });
+      }
     }
 
-    if (!found) {
-      setLabelPos(null);
-      return;
-    }
-
-    setLabelPos({
-      left: (minX + maxX) / 2,
-      top: minY - 36,
-    });
-  }, [waveFingerLabel]);
+    setLabelPositions(nextPositions);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waveFingerLabel, waveFingerLabels]);
   const isKeyHighlighted = (code: string): boolean => {
     if (highlightKeyCodes && highlightKeyCodes.length > 0) {
       return highlightKeyCodes.includes(code);
@@ -160,6 +186,10 @@ export function VirtualKeyboard({
     const isWordKey = isBackspace || isEnter || isShiftKey || isSpace;
     const sizeClass = SPECIAL_KEY_WIDTHS[config.code] ?? 'w-[58px] h-[54px]';
     const shiftLabel = config.charKoShift ?? config.charShift;
+    const isShiftPromoted =
+      Boolean(shiftLabel) &&
+      (shiftPromotedKeyCodes.includes(config.code) ||
+        (highlighted && targetNeedsShift));
 
     const useContentDimOnly = Boolean(config.isHomePosition) && !highlighted && !isPrepared;
     const opacityClass = useContentDimOnly
@@ -215,33 +245,32 @@ export function VirtualKeyboard({
               : 'border-white/80',
         ].join(' ')}
       >
-        {/* Shift 조합 자모/기호 (우측 상단 보조 표기) */}
+        {/* Shift 조합 자모/기호 (우측 상단 위치 유지 + Shift 시 크기/굵기/아우라 강조) */}
         {shiftLabel && !isWordKey && (
           <span
             className={[
-              'absolute top-1 right-1.5 text-[10px] font-bold leading-none',
-              targetNeedsShift && highlighted
-                ? 'text-rose-600 scale-110'
-                : 'text-slate-500/80',
+              'absolute leading-none transition-all duration-150',
+              isShiftPromoted
+                ? '-top-1 -right-1 z-20 px-1.5 py-0.5 rounded-md bg-rose-100/95 text-rose-700 text-sm font-extrabold ring-2 ring-rose-400/80 shadow-[0_0_10px_rgba(244,63,94,0.45)]'
+                : targetNeedsShift && highlighted
+                  ? 'top-1 right-1.5 text-[11px] font-extrabold text-rose-600 scale-110'
+                  : 'top-1 right-1.5 text-[10px] font-bold text-slate-500/80',
             ].join(' ')}
           >
             {shiftLabel}
           </span>
         )}
 
-        {/* 기본 한글 자모 또는 기능 키 라벨 */}
+        {/* 기본 한글 자모 또는 기능 키 라벨 (물리 키캡 원래 배치 유지) */}
         <span
           className={[
-            'font-bold leading-none text-slate-800',
+            'font-bold leading-none',
+            isShiftPromoted ? 'text-slate-700/60' : 'text-slate-800',
             isWordKey ? 'text-xs' : 'text-lg',
             homeKeyContentOpacity,
           ].join(' ')}
         >
-          {isSpace
-            ? '스페이스'
-            : targetNeedsShift && highlighted && config.charKoShift
-              ? config.charKoShift
-              : config.charKo}
+          {isSpace ? '스페이스' : config.charKo}
         </span>
 
         {/* 영문 각인 (한글 자모가 배정된 키에만 하단 보조 표기) */}
@@ -319,24 +348,25 @@ export function VirtualKeyboard({
         {renderKeyCap(KEYBOARD_SSOT.Space)}
       </div>
 
-      {waveFingerLabel && labelPos && (
+      {labelPositions.map((pos, idx) => (
         <div
+          key={`${pos.text}-${idx}`}
           aria-hidden="true"
-          style={{ left: `${labelPos.left}px`, top: `${labelPos.top}px` }}
+          style={{ left: `${pos.left}px`, top: `${pos.top}px` }}
           className="absolute z-30 -translate-x-1/2 pointer-events-none"
         >
           <div
             className="relative px-3 py-1 rounded-full text-xs font-extrabold text-white shadow-lg whitespace-nowrap"
-            style={{ backgroundColor: waveFingerLabel.color }}
+            style={{ backgroundColor: pos.color }}
           >
-            {waveFingerLabel.text}
+            {pos.text}
             <span
               className="absolute left-1/2 -bottom-1 -translate-x-1/2 w-2.5 h-2.5 rotate-45"
-              style={{ backgroundColor: waveFingerLabel.color }}
+              style={{ backgroundColor: pos.color }}
             />
           </div>
         </div>
-      )}
+      ))}
     </div>
   );
 }
