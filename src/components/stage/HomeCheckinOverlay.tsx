@@ -50,7 +50,7 @@ export function HomeCheckinOverlay({
             className="w-24 h-24 rounded-2xl object-cover border-2 border-amber-100 shadow-xs shrink-0"
           />
         )}
-        <div className="text-left space-y-1.5">
+        <div className="text-left space-y-2.5">
           <p className="text-xs font-bold text-amber-600">
             {storyPanel ? `“${storyPanel.caption}”` : '준비 자세를 먼저 잡아봅시다'}
           </p>
