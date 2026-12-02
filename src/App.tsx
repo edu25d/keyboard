@@ -3,7 +3,10 @@ import { HandsGuide } from './components/hands/HandsGuide';
 import { VirtualKeyboard } from './components/keyboard/VirtualKeyboard';
 import { SyllableQueue } from './components/queue/SyllableQueue';
 import { CapsLockBanner } from './components/stage/CapsLockBanner';
-import { HomeCheckinOverlay } from './components/stage/HomeCheckinOverlay';
+import {
+  HomeCheckinOverlay,
+  type StartGuidePhase,
+} from './components/stage/HomeCheckinOverlay';
 import {
   calculateAcornReward,
   MasteryGateModal,
@@ -33,15 +36,32 @@ import { soundSynth } from './utils/soundSynth';
 
 const HOME_CHECKIN_FINGERS: readonly FingerId[] = ['left_index', 'right_index'];
 const WAVE_FINGER_ORDER: readonly FingerId[] = [
-  'left_pinky',
-  'left_ring',
-  'left_middle',
   'left_index',
+  'left_middle',
+  'left_ring',
+  'left_pinky',
   'right_index',
   'right_middle',
   'right_ring',
   'right_pinky',
 ];
+
+const WAVE_ACTIVE_MS = 850;
+const WAVE_GAP_MS = 240;
+const CONVERGE_REST_MS = 500;
+
+const WAVE_FINGER_LABEL_META: Partial<
+  Record<FingerId, { text: string; color: string }>
+> = {
+  left_index: { text: '왼손 검지', color: '#E85D3F' },
+  left_middle: { text: '왼손 중지', color: '#C98A00' },
+  left_ring: { text: '왼손 약지', color: '#2E9E63' },
+  left_pinky: { text: '왼손 새끼', color: '#2B82E0' },
+  right_index: { text: '오른손 검지', color: '#E85D3F' },
+  right_middle: { text: '오른손 중지', color: '#C98A00' },
+  right_ring: { text: '오른손 약지', color: '#2E9E63' },
+  right_pinky: { text: '오른손 새끼', color: '#2B82E0' },
+};
 
 interface WaveStep {
   finger: FingerId;
@@ -150,6 +170,7 @@ export function App() {
   const {
     state,
     handleContainerKeyDown,
+    skipHomeCheckin,
     continueNextSet,
     restartSession,
   } = useTypingEngine({
@@ -165,31 +186,89 @@ export function App() {
     () => buildStageWaveSteps(stageAllowedKeyCodes),
     [stageAllowedKeyCodes],
   );
+  const [startPhase, setStartPhase] = useState<StartGuidePhase>('checkin');
   const [waveStepIndex, setWaveStepIndex] = useState(-1);
+  const [isWaveGap, setIsWaveGap] = useState(false);
 
+  // 스테이지 진입 또는 재시작 시 항상 1단계(ㄹ·ㅓ 자세 잡기)로 초기화
   useEffect(() => {
-    if (!state.isHomeCheckinActive || waveSteps.length === 0) {
+    if (state.isHomeCheckinActive) {
+      setStartPhase('checkin');
       setWaveStepIndex(-1);
+      setIsWaveGap(false);
+    }
+  }, [state.isHomeCheckinActive, currentStageId]);
+
+  // 2단계(웨이브: 850ms 강조 + 240ms 휴지) -> 500ms 전환 휴지기 -> 3단계 본 연습 진입
+  useEffect(() => {
+    if (!state.isHomeCheckinActive || startPhase === 'checkin') {
       return;
     }
 
-    setWaveStepIndex(0);
-    const stepMs = Math.min(550, Math.max(260, Math.round(2000 / waveSteps.length)));
-    const timer = window.setInterval(() => {
-      setWaveStepIndex((prev) => {
-        if (prev + 1 >= waveSteps.length) {
-          window.clearInterval(timer);
-          return -1;
+    if (waveSteps.length === 0) {
+      skipHomeCheckin();
+      soundSynth.playPracticeStart();
+      return;
+    }
+
+    if (startPhase === 'wave') {
+      if (waveStepIndex < 0) {
+        setWaveStepIndex(0);
+        setIsWaveGap(false);
+        soundSynth.playFingerNote(waveSteps[0].finger);
+        return;
+      }
+
+      if (!isWaveGap) {
+        const timer = window.setTimeout(() => {
+          if (waveStepIndex + 1 >= waveSteps.length) {
+            setStartPhase('converge');
+            setWaveStepIndex(-1);
+            setIsWaveGap(false);
+          } else {
+            setIsWaveGap(true);
+          }
+        }, WAVE_ACTIVE_MS);
+        return () => window.clearTimeout(timer);
+      }
+
+      const gapTimer = window.setTimeout(() => {
+        const nextIdx = waveStepIndex + 1;
+        setWaveStepIndex(nextIdx);
+        setIsWaveGap(false);
+        if (waveSteps[nextIdx]) {
+          soundSynth.playFingerNote(waveSteps[nextIdx].finger);
         }
-        return prev + 1;
-      });
-    }, stepMs);
+      }, WAVE_GAP_MS);
+      return () => window.clearTimeout(gapTimer);
+    }
 
-    return () => window.clearInterval(timer);
-  }, [state.isHomeCheckinActive, waveSteps, currentStageId]);
+    if (startPhase === 'converge') {
+      const convergeTimer = window.setTimeout(() => {
+        skipHomeCheckin();
+        soundSynth.playPracticeStart();
+      }, CONVERGE_REST_MS);
+      return () => window.clearTimeout(convergeTimer);
+    }
+  }, [
+    state.isHomeCheckinActive,
+    startPhase,
+    waveStepIndex,
+    isWaveGap,
+    waveSteps,
+    skipHomeCheckin,
+  ]);
 
-  const isWavePlaying = state.isHomeCheckinActive && waveStepIndex >= 0;
-  const activeWaveStep = isWavePlaying ? waveSteps[waveStepIndex] : undefined;
+  const isCheckinPhase = state.isHomeCheckinActive && startPhase === 'checkin';
+  const isWaveActive =
+    state.isHomeCheckinActive &&
+    startPhase === 'wave' &&
+    !isWaveGap &&
+    waveStepIndex >= 0;
+  const activeWaveStep = isWaveActive ? waveSteps[waveStepIndex] : undefined;
+  const activeWaveLabelMeta = activeWaveStep
+    ? WAVE_FINGER_LABEL_META[activeWaveStep.finger]
+    : undefined;
   const stageFingers = useMemo(
     () => waveSteps.map((s) => s.finger),
     [waveSteps],
@@ -316,8 +395,13 @@ export function App() {
         tabIndex={0}
         onKeyDown={(e) => {
           if (isProfileOpen) return;
-          if (isWavePlaying && e.code === 'Space') {
+          if (state.isHomeCheckinActive && e.code === 'Space') {
             e.preventDefault();
+            if (e.repeat) return;
+            if (startPhase === 'checkin') {
+              soundSynth.playCheckinConfirm();
+              setStartPhase('wave');
+            }
             return;
           }
           handleContainerKeyDown(e);
@@ -372,7 +456,9 @@ export function App() {
               <HomeCheckinOverlay
                 visible={state.isHomeCheckinActive}
                 storyPanel={currentStory.panels[0]}
-                isWavePlaying={isWavePlaying}
+                phase={startPhase}
+                waveFingers={stageFingers}
+                activeWaveFinger={activeWaveStep?.finger}
               />
             ) : (
               <SyllableQueue
@@ -420,14 +506,23 @@ export function App() {
                   : state.targetKeyCode
               }
               highlightKeyCodes={
-                isWavePlaying && activeWaveStep
-                  ? activeWaveStep.keyCodes
-                  : state.isSetBreakActive
-                    ? ['Space']
-                    : undefined
+                isCheckinPhase
+                  ? ['Space']
+                  : activeWaveStep
+                    ? activeWaveStep.keyCodes
+                    : state.isSetBreakActive
+                      ? ['Space']
+                      : undefined
               }
-              highlightHomeBumps={
-                !isWavePlaying && state.isHomeCheckinActive
+              highlightHomeBumps={isCheckinPhase}
+              waveFingerLabel={
+                activeWaveStep && activeWaveLabelMeta
+                  ? {
+                      text: activeWaveLabelMeta.text,
+                      color: activeWaveLabelMeta.color,
+                      keyCodes: activeWaveStep.keyCodes,
+                    }
+                  : undefined
               }
               preparedKeyCodes={
                 state.isHomeCheckinActive ? stageWaveKeyCodes : preparedKeyCodes
@@ -453,17 +548,16 @@ export function App() {
         <div className="absolute inset-0 z-10 pointer-events-none">
           <HandsGuide
             activeFinger={
-              isWavePlaying && activeWaveStep
+              activeWaveStep
                 ? activeWaveStep.finger
                 : state.isHomeCheckinActive || state.isSetBreakActive
                   ? undefined
                   : state.activeFinger
             }
             highlightFingers={
-              !isWavePlaying && state.isHomeCheckinActive
+              isCheckinPhase
                 ? HOME_CHECKIN_FINGERS
-                : !isWavePlaying &&
-                    !state.isHomeCheckinActive &&
+                : !state.isHomeCheckinActive &&
                     !state.isSetBreakActive &&
                     state.targetNeedsShift &&
                     state.targetShiftSide

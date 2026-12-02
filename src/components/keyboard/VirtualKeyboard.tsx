@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, useState } from 'react';
 import {
   type ColorGroup,
   KEYBOARD_ROWS,
@@ -54,6 +55,12 @@ export interface VirtualKeyboardProps {
   isErrorState?: boolean;
   /** 3단계 이후 첫 오타 시 지우개 키 위 말풍선 안내 표시 */
   showBackspaceCoachmark?: boolean;
+  /** 웨이브 중 활성화된 키 그룹 바로 위에 띄울 손가락 라벨 */
+  waveFingerLabel?: {
+    text: string;
+    color: string;
+    keyCodes: readonly string[];
+  };
 }
 
 const ROW_OFFSETS: Record<'row1' | 'row2' | 'row3' | 'row4', string> = {
@@ -81,7 +88,44 @@ export function VirtualKeyboard({
   allowedKeyCodes,
   isErrorState = false,
   showBackspaceCoachmark = false,
+  waveFingerLabel,
 }: VirtualKeyboardProps) {
+  const keyboardRef = useRef<HTMLDivElement>(null);
+  const [labelPos, setLabelPos] = useState<{ left: number; top: number } | null>(
+    null,
+  );
+
+  useLayoutEffect(() => {
+    const kb = keyboardRef.current;
+    if (!kb || !waveFingerLabel || waveFingerLabel.keyCodes.length === 0) {
+      setLabelPos(null);
+      return;
+    }
+
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let found = false;
+
+    for (const code of waveFingerLabel.keyCodes) {
+      const el = kb.querySelector<HTMLElement>(`[data-key-code="${code}"]`);
+      if (!el) continue;
+      found = true;
+      minX = Math.min(minX, el.offsetLeft);
+      maxX = Math.max(maxX, el.offsetLeft + el.offsetWidth);
+      minY = Math.min(minY, el.offsetTop);
+    }
+
+    if (!found) {
+      setLabelPos(null);
+      return;
+    }
+
+    setLabelPos({
+      left: (minX + maxX) / 2,
+      top: minY - 36,
+    });
+  }, [waveFingerLabel]);
   const isKeyHighlighted = (code: string): boolean => {
     if (highlightKeyCodes && highlightKeyCodes.length > 0) {
       return highlightKeyCodes.includes(code);
@@ -263,7 +307,8 @@ export function VirtualKeyboard({
 
   return (
     <div
-      className="flex flex-col items-start gap-1.5 p-3 rounded-2xl bg-white/90 backdrop-blur-sm border border-slate-200/90 shadow-md select-none"
+      ref={keyboardRef}
+      className="relative flex flex-col items-start gap-1.5 p-3 rounded-2xl bg-white/90 backdrop-blur-sm border border-slate-200/90 shadow-md select-none"
       aria-label="두벌식 가상 키보드"
     >
       {renderRow('row1')}
@@ -273,6 +318,25 @@ export function VirtualKeyboard({
       <div className="w-full flex items-center justify-center pt-0.5">
         {renderKeyCap(KEYBOARD_SSOT.Space)}
       </div>
+
+      {waveFingerLabel && labelPos && (
+        <div
+          aria-hidden="true"
+          style={{ left: `${labelPos.left}px`, top: `${labelPos.top}px` }}
+          className="absolute z-30 -translate-x-1/2 pointer-events-none"
+        >
+          <div
+            className="relative px-3 py-1 rounded-full text-xs font-extrabold text-white shadow-lg whitespace-nowrap"
+            style={{ backgroundColor: waveFingerLabel.color }}
+          >
+            {waveFingerLabel.text}
+            <span
+              className="absolute left-1/2 -bottom-1 -translate-x-1/2 w-2.5 h-2.5 rotate-45"
+              style={{ backgroundColor: waveFingerLabel.color }}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

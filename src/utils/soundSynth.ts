@@ -161,6 +161,54 @@ class WebAudioSoundSynth implements SoundPlayer {
     this.scheduleTone(ctx, 1046.5, 'sine', now + 0.045, 0.13, 0.16);
   }
 
+  /** 홈 체크인 확인음: 따뜻한 2음 차임 (C5 -> E5) */
+  public playCheckinConfirm(): void {
+    if (this.muted) return;
+    const ctx = this.getContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    this.scheduleTone(ctx, 523.25, 'sine', now, 0.14, 0.14);
+    this.scheduleTone(ctx, 659.25, 'sine', now + 0.08, 0.22, 0.16);
+  }
+
+  /** 손가락 웨이브 단음: 왼손(도·레·미·파) / 오른손(솔·라·시·도) 마림바 톤 */
+  public playFingerNote(finger: string): void {
+    if (this.muted) return;
+    const ctx = this.getContext();
+    if (!ctx) return;
+
+    const freqMap: Record<string, number> = {
+      left_index: 523.25,
+      left_middle: 587.33,
+      left_ring: 659.25,
+      left_pinky: 698.46,
+      right_index: 783.99,
+      right_middle: 880.0,
+      right_ring: 987.77,
+      right_pinky: 1046.5,
+    };
+    const freq = freqMap[finger] ?? 523.25;
+    const now = ctx.currentTime;
+    this.scheduleTone(ctx, freq, 'sine', now, 0.34, 0.16);
+    this.scheduleTone(ctx, freq * 2, 'triangle', now, 0.1, 0.035);
+  }
+
+  /** 본 연습 시작음: 마림바 아르페지오 (C5 -> E5 -> G5) */
+  public playPracticeStart(): void {
+    if (this.muted) return;
+    const ctx = this.getContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const notes = [523.25, 659.25, 783.99];
+    notes.forEach((freq, idx) => {
+      const t = now + idx * 0.055;
+      this.scheduleTone(ctx, freq, 'sine', t, 0.28, 0.14);
+      this.scheduleTone(ctx, freq * 2, 'triangle', t, 0.08, 0.03);
+    });
+  }
+
   private scheduleTone(
     ctx: AudioContext,
     freq: number,
