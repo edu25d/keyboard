@@ -114,6 +114,53 @@ class WebAudioSoundSynth implements SoundPlayer {
     osc.stop(now + 0.095);
   }
 
+  /** 별점 팝인음: 1·2·3번째 별마다 음정이 올라가는 맑은 차임 */
+  public playStar(starIndex: number): void {
+    if (this.muted) return;
+    const ctx = this.getContext();
+    if (!ctx) return;
+
+    const notes = [523.25, 659.25, 783.99]; // C5, E5, G5
+    const freq = notes[Math.min(Math.max(0, starIndex - 1), notes.length - 1)];
+    const now = ctx.currentTime;
+    this.scheduleTone(ctx, freq, 'sine', now, 0.18, 0.18);
+    this.scheduleTone(ctx, freq * 1.5, 'triangle', now + 0.02, 0.12, 0.07);
+  }
+
+  /** 도토리 도장/획득음: 통통 튀는 상승 팝 */
+  public playAcornPop(): void {
+    if (this.muted) return;
+    const ctx = this.getContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(520, now);
+    osc.frequency.exponentialRampToValueAtTime(880, now + 0.09);
+
+    gain.gain.setValueAtTime(0.18, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.13);
+  }
+
+  /** 도토리 주머니 수확음: 맑고 경쾌한 방울 소리 */
+  public playPouchCollect(): void {
+    if (this.muted) return;
+    const ctx = this.getContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    this.scheduleTone(ctx, 659.25, 'sine', now, 0.08, 0.15);
+    this.scheduleTone(ctx, 1046.5, 'sine', now + 0.045, 0.13, 0.16);
+  }
+
   private scheduleTone(
     ctx: AudioContext,
     freq: number,

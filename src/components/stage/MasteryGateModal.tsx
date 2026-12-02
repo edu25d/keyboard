@@ -4,6 +4,7 @@ import {
   type StageDefinition,
 } from '../../constants/curriculum';
 import { type StoryPanel } from '../../constants/stories';
+import { soundSynth } from '../../utils/soundSynth';
 
 export interface AcornRewardBreakdown {
   total: number;
@@ -63,8 +64,13 @@ export function MasteryGateModal({
   const reward = calculateAcornReward(accuracy, streakMax, evaluation.passed);
   const canAdvance = visible && evaluation.passed && hasNextStage;
 
+  const [revealedStars, setRevealedStars] = useState(0);
   const [displayAccuracy, setDisplayAccuracy] = useState(0);
   const [displayStreak, setDisplayStreak] = useState(0);
+  const [showAccStamp, setShowAccStamp] = useState(false);
+  const [showComboStamp, setShowComboStamp] = useState(false);
+  const [showTray, setShowTray] = useState(false);
+  const [isRevealComplete, setIsRevealComplete] = useState(false);
   const [isHarvesting, setIsHarvesting] = useState(false);
 
   const overlayRef = useRef<HTMLDivElement>(null);
@@ -79,13 +85,18 @@ export function MasteryGateModal({
     timersRef.current = [];
   }, []);
 
-  // 모달 열릴 때 정확도 / 최고 연속 카운트업 애니메이션
+  // 단계별 순차 연출: 별점 팝인 -> 정확도/콤보 카운트업 -> 도토리 도장 -> 버튼 잠금 해제
   useEffect(() => {
     if (!visible) {
       clearScheduled();
-      setIsHarvesting(false);
+      setRevealedStars(0);
       setDisplayAccuracy(0);
       setDisplayStreak(0);
+      setShowAccStamp(false);
+      setShowComboStamp(false);
+      setShowTray(false);
+      setIsRevealComplete(false);
+      setIsHarvesting(false);
       return;
     }
 
@@ -94,35 +105,93 @@ export function MasteryGateModal({
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     if (prefersReducedMotion) {
+      setRevealedStars(evaluation.stars);
       setDisplayAccuracy(accuracy);
       setDisplayStreak(streakMax);
+      setShowAccStamp(reward.accBonus > 0);
+      setShowComboStamp(reward.comboBonus > 0);
+      setShowTray(true);
+      setIsRevealComplete(true);
       return;
     }
 
-    const duration = 450;
-    const startTime = performance.now();
-    let rafId = 0;
-
-    const tick = (now: number) => {
-      const t = Math.min(1, (now - startTime) / duration);
-      const eased = 1 - Math.pow(1 - t, 3);
-      setDisplayAccuracy(Math.round(accuracy * eased));
-      setDisplayStreak(Math.round(streakMax * eased));
-      if (t < 1) {
-        rafId = window.requestAnimationFrame(tick);
-      }
+    const schedule = (fn: () => void, ms: number) => {
+      const id = window.setTimeout(fn, ms);
+      timersRef.current.push(id);
     };
 
-    rafId = window.requestAnimationFrame(tick);
+    // 1. 별점 순차 팝인 (280ms, 620ms, 960ms) + 상승 차임 효과음
+    for (let i = 1; i <= evaluation.stars; i++) {
+      schedule(() => {
+        setRevealedStars(i);
+        soundSynth.playStar(i);
+      }, 280 + (i - 1) * 340);
+    }
+
+    // 2. 정확도 / 최고 연속 카운트업 (700ms ~ 1400ms)
+    let rafId = 0;
+    schedule(() => {
+      const duration = 700;
+      const startTime = performance.now();
+      const tick = (now: number) => {
+        const t = Math.min(1, (now - startTime) / duration);
+        const eased = 1 - Math.pow(1 - t, 3);
+        setDisplayAccuracy(Math.round(accuracy * eased));
+        setDisplayStreak(Math.round(streakMax * eased));
+        if (t < 1) {
+          rafId = window.requestAnimationFrame(tick);
+        }
+      };
+      rafId = window.requestAnimationFrame(tick);
+    }, 700);
+
+    // 3. 카드별 도토리 도장 (+🌰1) + 효과음
+    let nextTime = 1440;
+    if (reward.accBonus > 0) {
+      const t = nextTime;
+      schedule(() => {
+        setShowAccStamp(true);
+        soundSynth.playAcornPop();
+      }, t);
+      nextTime += 280;
+    }
+
+    if (reward.comboBonus > 0) {
+      const t = nextTime;
+      schedule(() => {
+        setShowComboStamp(true);
+        soundSynth.playAcornPop();
+      }, t);
+      nextTime += 280;
+    }
+
+    // 4. 도토리 트레이 공개 및 다음/다시하기 버튼 잠금 해제
+    schedule(() => {
+      setShowTray(true);
+      if (reward.total > 0 && reward.accBonus === 0 && reward.comboBonus === 0) {
+        soundSynth.playAcornPop();
+      }
+      setIsRevealComplete(true);
+    }, nextTime + 120);
+
     return () => {
       window.cancelAnimationFrame(rafId);
       clearScheduled();
     };
-  }, [visible, accuracy, streakMax, clearScheduled]);
+  }, [
+    visible,
+    accuracy,
+    streakMax,
+    evaluation.stars,
+    reward.accBonus,
+    reward.comboBonus,
+    reward.total,
+    clearScheduled,
+  ]);
 
   const startHarvestAndRun = useCallback(
     (afterHarvest: () => void) => {
-      if (isHarvesting) return;
+      if (!isRevealComplete || isHarvesting) return;
 
       const pouchEl = document.getElementById('header-acorn-pouch');
       const overlayEl = overlayRef.current;
@@ -178,7 +247,7 @@ export function MasteryGateModal({
           flyer.style.transform = 'translate(-50%, -50%)';
           flyLayerEl.appendChild(flyer);
 
-          const flyDuration = 480;
+          const flyDuration = 500;
           const startTime = performance.now();
 
           const step = (now: number) => {
@@ -198,44 +267,57 @@ export function MasteryGateModal({
               window.requestAnimationFrame(step);
             } else {
               flyer.remove();
+              soundSynth.playPouchCollect();
               onAcornLanded?.();
               landedCount += 1;
               if (landedCount === sourceEls.length) {
                 const doneTimer = window.setTimeout(() => {
                   afterHarvest();
-                }, 180);
+                }, 200);
                 timersRef.current.push(doneTimer);
               }
             }
           };
 
           window.requestAnimationFrame(step);
-        }, idx * 110);
+        }, idx * 120);
 
         timersRef.current.push(launchTimer);
       });
     },
-    [isHarvesting, reward.total, onAcornLanded],
+    [isRevealComplete, isHarvesting, reward.total, onAcornLanded],
   );
 
+  // 연출 완료 전에는 엔터/스페이스바 조기 스킵 차단
   useEffect(() => {
     if (!visible) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.repeat || isHarvesting) return;
+      if (e.repeat) return;
 
-      if (e.code === 'Enter') {
+      if (e.code === 'Enter' || e.code === 'Space') {
         e.preventDefault();
-        startHarvestAndRun(onRetry);
-      } else if (e.code === 'Space' && canAdvance) {
-        e.preventDefault();
-        startHarvestAndRun(onNextStage);
+        if (!isRevealComplete || isHarvesting) return;
+
+        if (e.code === 'Enter') {
+          startHarvestAndRun(onRetry);
+        } else if (e.code === 'Space' && canAdvance) {
+          startHarvestAndRun(onNextStage);
+        }
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [visible, canAdvance, isHarvesting, startHarvestAndRun, onRetry, onNextStage]);
+  }, [
+    visible,
+    canAdvance,
+    isRevealComplete,
+    isHarvesting,
+    startHarvestAndRun,
+    onRetry,
+    onNextStage,
+  ]);
 
   if (!visible) return null;
 
@@ -278,18 +360,32 @@ export function MasteryGateModal({
         )}
 
         {/* 별점 순차 팝인 */}
-        <div className="flex items-center justify-center gap-2 text-3xl">
-          {[1, 2, 3].map((idx) => (
-            <span
-              key={idx}
-              style={{ animationDelay: `${(idx - 1) * 130}ms` }}
-              className="inline-block animate-star-pop"
-            >
-              <span className={idx <= evaluation.stars ? 'opacity-100' : 'opacity-25 grayscale'}>
-                ⭐
+        <div className="flex items-center justify-center gap-2 text-3xl h-9">
+          {[1, 2, 3].map((idx) => {
+            const isEarned = idx <= evaluation.stars;
+            const isRevealed = idx <= revealedStars;
+            return (
+              <span
+                key={idx}
+                className={[
+                  'inline-block',
+                  isEarned && isRevealed ? 'animate-star-pop' : '',
+                ].join(' ')}
+              >
+                <span
+                  className={
+                    isEarned && isRevealed
+                      ? 'opacity-100'
+                      : isEarned
+                        ? 'opacity-0'
+                        : 'opacity-20 grayscale'
+                  }
+                >
+                  ⭐
+                </span>
               </span>
-            </span>
-          ))}
+            );
+          })}
         </div>
 
         <div className="space-y-1">
@@ -306,11 +402,8 @@ export function MasteryGateModal({
             <div className="text-2xl font-extrabold text-sky-800 tabular-nums">
               {displayAccuracy}%
             </div>
-            {reward.accBonus > 0 && (
-              <span
-                style={{ animationDelay: '360ms' }}
-                className="opacity-0 animate-badge-stamp absolute -top-2 -right-2 px-2 py-0.5 rounded-full bg-amber-400 text-slate-900 text-[11px] font-extrabold shadow-sm"
-              >
+            {showAccStamp && reward.accBonus > 0 && (
+              <span className="animate-badge-stamp absolute -top-2 -right-2 px-2 py-0.5 rounded-full bg-amber-400 text-slate-900 text-[11px] font-extrabold shadow-sm">
                 +🌰1
               </span>
             )}
@@ -320,11 +413,8 @@ export function MasteryGateModal({
             <div className="text-2xl font-extrabold text-orange-800 tabular-nums">
               {displayStreak}타
             </div>
-            {reward.comboBonus > 0 && (
-              <span
-                style={{ animationDelay: '480ms' }}
-                className="opacity-0 animate-badge-stamp absolute -top-2 -right-2 px-2 py-0.5 rounded-full bg-amber-400 text-slate-900 text-[11px] font-extrabold shadow-sm"
-              >
+            {showComboStamp && reward.comboBonus > 0 && (
+              <span className="animate-badge-stamp absolute -top-2 -right-2 px-2 py-0.5 rounded-full bg-amber-400 text-slate-900 text-[11px] font-extrabold shadow-sm">
                 +🌰1
               </span>
             )}
@@ -332,43 +422,55 @@ export function MasteryGateModal({
         </div>
 
         {/* 도토리 획득 트레이 */}
-        {reward.total > 0 ? (
-          <div className="px-3.5 py-2 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-2">
-            <span className="text-xs font-bold text-amber-800">
-              {breakdownParts.join(' · ')}
-            </span>
-            <div className="flex items-center gap-1">
-              {Array.from({ length: reward.total }).map((_, i) => (
-                <span
-                  key={i}
-                  ref={(el) => {
-                    acornRefs.current[i] = el;
-                  }}
-                  className="inline-block text-lg transition-opacity duration-150"
-                >
-                  🌰
-                </span>
-              ))}
+        <div
+          className={[
+            'transition-all duration-300',
+            showTray ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-1',
+          ].join(' ')}
+        >
+          {reward.total > 0 ? (
+            <div className="px-3.5 py-2 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-amber-800">
+                {breakdownParts.join(' · ')}
+              </span>
+              <div className="flex items-center gap-1">
+                {Array.from({ length: reward.total }).map((_, i) => (
+                  <span
+                    key={i}
+                    ref={(el) => {
+                      acornRefs.current[i] = el;
+                    }}
+                    className="inline-block text-lg transition-opacity duration-150"
+                  >
+                    🌰
+                  </span>
+                ))}
+              </div>
             </div>
-          </div>
-        ) : (
-          <div className="px-3.5 py-2 rounded-2xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-500">
-            80%를 넘기면 도토리를 모을 수 있어요!
-          </div>
-        )}
+          ) : (
+            <div className="px-3.5 py-2 rounded-2xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-500">
+              80%를 넘기면 도토리를 모을 수 있어요!
+            </div>
+          )}
+        </div>
 
         <div className="flex items-start justify-center gap-4 pt-1">
           {/* 다시 도전하기 / 다시 연습하기 */}
           <div className="flex flex-col items-center gap-1.5">
             <button
               type="button"
-              disabled={isHarvesting}
+              disabled={!isRevealComplete || isHarvesting}
               onClick={() => startHarvestAndRun(onRetry)}
-              className="px-5 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 disabled:opacity-60 text-slate-700 text-sm font-bold transition-colors cursor-pointer shadow-xs"
+              className="px-5 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 disabled:opacity-45 disabled:cursor-not-allowed text-slate-700 text-sm font-bold transition-all cursor-pointer shadow-xs"
             >
               {evaluation.passed ? '다시 연습하기' : '다시 도전하기'}
             </button>
-            <span className="text-[11px] text-slate-600 font-semibold flex items-center gap-1">
+            <span
+              className={[
+                'text-[11px] text-slate-600 font-semibold flex items-center gap-1 transition-opacity',
+                isRevealComplete ? 'opacity-100' : 'opacity-40',
+              ].join(' ')}
+            >
               <kbd className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-300 text-slate-800 text-[10px] font-bold shadow-2xs">
                 엔터
               </kbd>
@@ -381,13 +483,18 @@ export function MasteryGateModal({
             <div className="flex flex-col items-center gap-1.5">
               <button
                 type="button"
-                disabled={isHarvesting}
+                disabled={!isRevealComplete || isHarvesting}
                 onClick={() => startHarvestAndRun(onNextStage)}
-                className="px-5 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 disabled:opacity-60 text-white text-sm font-bold shadow-md transition-colors cursor-pointer"
+                className="px-5 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 disabled:opacity-45 disabled:cursor-not-allowed text-white text-sm font-bold shadow-md transition-all cursor-pointer"
               >
                 다음 단계 ({nextStage.shortLabel}) →
               </button>
-              <span className="text-[11px] text-emerald-700 font-semibold flex items-center gap-1">
+              <span
+                className={[
+                  'text-[11px] text-emerald-700 font-semibold flex items-center gap-1 transition-opacity',
+                  isRevealComplete ? 'opacity-100' : 'opacity-40',
+                ].join(' ')}
+              >
                 <kbd className="px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-300 text-emerald-800 text-[10px] font-bold shadow-2xs">
                   스페이스 바
                 </kbd>

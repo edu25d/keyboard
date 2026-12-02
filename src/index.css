@@ -43,8 +43,8 @@
 }
 
 @keyframes star-pop {
-  0% { transform: scale(0) rotate(-15deg); opacity: 0; }
-  65% { transform: scale(1.28) rotate(6deg); opacity: 1; }
+  0% { transform: scale(0) rotate(-18deg); opacity: 0; }
+  60% { transform: scale(1.36) rotate(8deg); opacity: 1; }
   100% { transform: scale(1) rotate(0deg); opacity: 1; }
 }
 
@@ -81,7 +81,7 @@
 }
 
 .animate-star-pop {
-  animation: star-pop 0.38s cubic-bezier(0.2, 0.9, 0.3, 1.1) forwards;
+  animation: star-pop 0.46s cubic-bezier(0.2, 0.9, 0.3, 1.1) forwards;
 }
 
 .animate-badge-stamp {
