@@ -177,32 +177,41 @@ describe('App UI 통합 테스트', () => {
 
     // 상단 프로필 버튼으로 프로필 모달 열기
     fireEvent.click(screen.getByRole('button', { name: /테스트/ }));
-    expect(screen.getByRole('dialog', { name: '학생 선택 및 이름 관리' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: '누가 연습하나요?' })).toBeTruthy();
 
     // JSON 버튼이 제거되었는지 확인
     expect(screen.queryByRole('button', { name: /JSON/ })).toBeNull();
 
-    // 마지막 1개일 때는 삭제 버튼 미노출
+    // 선택 모드에서는 수정/삭제 버튼이 숨겨져 있는지 확인
+    expect(screen.queryByRole('button', { name: /수정/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /삭제/ })).toBeNull();
 
-    // 이름 수정
+    // 관리 모드(연필 아이콘)로 전환 후 이름 수정
+    fireEvent.click(screen.getByRole('button', { name: '이름 고치기 및 지우기' }));
+    expect(screen.queryByRole('button', { name: /삭제/ })).toBeNull(); // 마지막 1개일 때는 삭제 미노출
     fireEvent.click(screen.getByRole('button', { name: '테스트 이름 수정' }));
     const editInput = screen.getByDisplayValue('테스트');
     fireEvent.change(editInput, { target: { value: '5번 민준' } });
     fireEvent.click(screen.getByRole('button', { name: '저장' }));
     expect(screen.getAllByText(/5번 민준/).length).toBeGreaterThan(0);
 
-    // 새 학생 추가 후 삭제
+    // 관리 모드 종료 후 새 학생 추가 시 즉시 활성화 및 모달 닫힘
+    fireEvent.click(screen.getByRole('button', { name: '관리 완료' }));
+    fireEvent.click(screen.getByRole('button', { name: /새 학생 추가/ }));
     const addInput = screen.getByPlaceholderText(/새 이름 또는 별명/);
     fireEvent.change(addInput, { target: { value: '지민' } });
-    fireEvent.click(screen.getByRole('button', { name: '추가' }));
+    fireEvent.click(screen.getByRole('button', { name: '추가하고 시작' }));
+    expect(screen.queryByRole('dialog', { name: '누가 연습하나요?' })).toBeNull();
 
+    // 다시 모달 열어 관리 모드에서 삭제
+    fireEvent.click(screen.getByRole('button', { name: /지민/ }));
+    fireEvent.click(screen.getByRole('button', { name: '이름 고치기 및 지우기' }));
     fireEvent.click(screen.getByRole('button', { name: '지민 삭제' }));
-    fireEvent.click(screen.getByRole('button', { name: '삭제 확인' }));
+    fireEvent.click(screen.getByRole('button', { name: '지우기' }));
     expect(screen.queryByRole('button', { name: '지민 이름 수정' })).toBeNull();
   });
 
-  it('connects teacher Google Sheet via ?sheet= param and shows read-only connection badge', () => {
+  it('connects teacher Google Sheet via ?sheet= param and shows header connection badge', () => {
     window.history.replaceState(
       null,
       '',
@@ -216,9 +225,5 @@ describe('App UI 통합 테스트', () => {
 
     // 상단 헤더에 연결 배지가 표시되는지 확인
     expect(screen.getByLabelText('선생님 시트 연결됨')).toBeTruthy();
-
-    // 프로필 모달에 읽기 전용 안내가 표시되는지 확인
-    fireEvent.click(screen.getByRole('button', { name: /테스트/ }));
-    expect(screen.getByText(/선생님 시트와 연결되어 있어요/)).toBeTruthy();
   });
 });

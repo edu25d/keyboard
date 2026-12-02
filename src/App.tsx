@@ -697,7 +697,6 @@ export function App() {
         <ProfileModal
           visible={isProfileOpen}
           progress={progress}
-          isSheetConnected={isSheetConnected}
           onSelectProfile={handleSelectProfile}
           onAddProfile={handleAddProfile}
           onRenameProfile={handleRenameProfile}
