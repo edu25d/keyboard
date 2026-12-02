@@ -42,6 +42,7 @@ export interface StatsBarProps {
   isMuted: boolean;
   onSelectStage: (stageId: string) => void;
   onOpenProfiles: () => void;
+  onOpenThemes?: () => void;
   onToggleMute: () => void;
   onRestart: () => void;
   onDropdownOpenChange?: (open: boolean) => void;
@@ -64,6 +65,7 @@ export function StatsBar({
   isMuted,
   onSelectStage,
   onOpenProfiles,
+  onOpenThemes,
   onToggleMute,
   onRestart,
   onDropdownOpenChange,
@@ -418,6 +420,17 @@ export function StatsBar({
           <span aria-hidden="true">🌰</span>
           <span>{acornCount}</span>
         </div>
+        {onOpenThemes && (
+          <button
+            type="button"
+            onClick={onOpenThemes}
+            className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer"
+            aria-label="키보드 테마 바꾸기"
+            title="키보드 테마"
+          >
+            🎨 테마
+          </button>
+        )}
         <button
           type="button"
           onClick={onToggleMute}

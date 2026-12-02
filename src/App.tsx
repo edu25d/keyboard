@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { HandsGuide } from './components/hands/HandsGuide';
+import { KeyboardThemeModal } from './components/keyboard/KeyboardThemeModal';
 import { VirtualKeyboard } from './components/keyboard/VirtualKeyboard';
 import { SyllableQueue } from './components/queue/SyllableQueue';
 import { CapsLockBanner } from './components/stage/CapsLockBanner';
@@ -19,6 +20,16 @@ import {
   getStageById,
 } from './constants/curriculum';
 import { type FingerId, KEYBOARD_SSOT } from './constants/keyboardLayout';
+import {
+  APP_FONTS,
+  type AppFontId,
+  applyAppFont,
+  type KeyboardThemeId,
+  loadAppFontId,
+  loadKeyboardThemeId,
+  saveAppFontId,
+  saveKeyboardThemeId,
+} from './constants/keyboardThemes';
 import { getStoryBreakPanel, getStoryForStage } from './constants/stories';
 import {
   buildStageWaveSteps,
@@ -62,7 +73,16 @@ export function App() {
   const isSheetConnected = Boolean(sheetUrl);
   const [currentStageId, setCurrentStageId] = useState('1');
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [isThemeModalOpen, setIsThemeModalOpen] = useState(false);
+  const [keyboardThemeId, setKeyboardThemeId] = useState<KeyboardThemeId>(
+    () => loadKeyboardThemeId(),
+  );
+  const [appFontId, setAppFontId] = useState<AppFontId>(() => loadAppFontId());
   const [isStageMenuOpen, setIsStageMenuOpen] = useState(false);
+
+  useEffect(() => {
+    applyAppFont(appFontId);
+  }, [appFontId]);
 
   const activeProfile = useMemo(() => getActiveProfile(progress), [progress]);
   const unlockedStageIds = useMemo(
@@ -434,13 +454,16 @@ export function App() {
   };
 
   return (
-    <main className="h-dvh w-full overflow-hidden bg-amber-50/40 flex items-center justify-center p-2">
+    <main
+      style={{ fontFamily: APP_FONTS[appFontId].fontFamily }}
+      className="h-dvh w-full overflow-hidden bg-amber-50/40 flex items-center justify-center p-2"
+    >
       {/* 1376 x 768 (16:9) 일체형 반응형 스테이지: 일반 창에서도 세로 스크롤 없이 뷰포트 맞춤 */}
       <div
         ref={stageRef}
         tabIndex={0}
         onKeyDown={(e) => {
-          if (isProfileOpen || isStageMenuOpen) return;
+          if (isProfileOpen || isStageMenuOpen || isThemeModalOpen) return;
           if (state.isHomeCheckinActive && e.code === 'Space') {
             e.preventDefault();
             if (e.repeat) return;
@@ -461,7 +484,7 @@ export function App() {
           handleContainerKeyDown(e);
         }}
         onClick={() => {
-          if (!isProfileOpen && !isStageMenuOpen) focusStage();
+          if (!isProfileOpen && !isStageMenuOpen && !isThemeModalOpen) focusStage();
         }}
         style={{
           width: 'min(100%, 1376px)',
@@ -492,6 +515,7 @@ export function App() {
             isMuted={isMuted}
             onSelectStage={handleSelectStage}
             onOpenProfiles={() => setIsProfileOpen(true)}
+            onOpenThemes={() => setIsThemeModalOpen(true)}
             onToggleMute={handleToggleMute}
             onRestart={handleRestart}
             onDropdownOpenChange={setIsStageMenuOpen}
@@ -568,6 +592,7 @@ export function App() {
           {/* 하단 중앙: 두벌식 컬러 가상 키보드 (손목 앞 레이어 z-20) */}
           <div className="relative z-20 flex justify-center">
             <VirtualKeyboard
+              themeId={keyboardThemeId}
               targetKeyCode={
                 state.isHomeCheckinActive || state.isSetBreakActive
                   ? undefined
@@ -703,6 +728,26 @@ export function App() {
           onDeleteProfile={handleDeleteProfile}
           onClose={() => {
             setIsProfileOpen(false);
+            focusStage();
+          }}
+        />
+
+        {/* 가상 키보드 테마 선택 모달 (프로토타입) */}
+        <KeyboardThemeModal
+          isOpen={isThemeModalOpen}
+          selectedThemeId={keyboardThemeId}
+          selectedFontId={appFontId}
+          acornCount={activeProfile.acorns ?? 0}
+          onSelectTheme={(id) => {
+            setKeyboardThemeId(id);
+            saveKeyboardThemeId(id);
+          }}
+          onSelectFont={(fontId) => {
+            setAppFontId(fontId);
+            saveAppFontId(fontId);
+          }}
+          onClose={() => {
+            setIsThemeModalOpen(false);
             focusStage();
           }}
         />

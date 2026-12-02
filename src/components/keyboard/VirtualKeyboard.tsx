@@ -1,43 +1,14 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import {
-  type ColorGroup,
   KEYBOARD_ROWS,
   KEYBOARD_SSOT,
   type KeyConfig,
-  THEME_PALETTE,
 } from '../../constants/keyboardLayout';
+import {
+  KEYBOARD_THEMES,
+  type KeyboardThemeId,
+} from '../../constants/keyboardThemes';
 import { type ShiftSide } from '../../engine/TypingEngine';
-
-const GROUP_BORDER_PALETTE: Record<
-  ColorGroup,
-  { prepared: string; target: string; ring: string }
-> = {
-  index: {
-    prepared: '#F78C72',
-    target: '#E85D3F',
-    ring: 'rgba(232, 93, 63, 0.25)',
-  },
-  middle: {
-    prepared: '#EAB33A',
-    target: '#C98A00',
-    ring: 'rgba(201, 138, 0, 0.25)',
-  },
-  ring: {
-    prepared: '#68C28B',
-    target: '#2E9E63',
-    ring: 'rgba(46, 158, 99, 0.25)',
-  },
-  pinky: {
-    prepared: '#72B5F5',
-    target: '#2B82E0',
-    ring: 'rgba(43, 130, 224, 0.25)',
-  },
-  thumb: {
-    prepared: '#E0A379',
-    target: '#C27442',
-    ring: 'rgba(194, 116, 66, 0.25)',
-  },
-};
 
 export interface WaveFingerLabel {
   text: string;
@@ -67,6 +38,8 @@ export interface VirtualKeyboardProps {
   waveFingerLabel?: WaveFingerLabel;
   /** 웨이브 중 복수의 키 그룹 위에 동시에 띄울 손가락 라벨 배열 */
   waveFingerLabels?: readonly WaveFingerLabel[];
+  /** 가상 키보드 시각 테마 ID (기본값: 'macaron') */
+  themeId?: KeyboardThemeId;
 }
 
 const ROW_OFFSETS: Record<'row1' | 'row2' | 'row3' | 'row4', string> = {
@@ -97,7 +70,9 @@ export function VirtualKeyboard({
   showBackspaceCoachmark = false,
   waveFingerLabel,
   waveFingerLabels,
+  themeId = 'macaron',
 }: VirtualKeyboardProps) {
+  const theme = KEYBOARD_THEMES[themeId] ?? KEYBOARD_THEMES.macaron;
   const keyboardRef = useRef<HTMLDivElement>(null);
   const [labelPositions, setLabelPositions] = useState<
     Array<{ text: string; color: string; left: number; top: number }>
@@ -178,8 +153,8 @@ export function VirtualKeyboard({
       highlighted ||
       isPrepared;
 
-    const baseColor = THEME_PALETTE[config.colorGroup];
-    const borderColors = GROUP_BORDER_PALETTE[config.colorGroup];
+    const baseColor = theme.palette[config.colorGroup];
+    const borderColors = theme.borderPalette[config.colorGroup];
     const isBackspace = config.code === 'Backspace';
     const isEnter = config.code === 'Enter';
     const isSpace = config.code === 'Space';
@@ -191,58 +166,108 @@ export function VirtualKeyboard({
       (shiftPromotedKeyCodes.includes(config.code) ||
         (highlighted && targetNeedsShift));
 
-    const useContentDimOnly = Boolean(config.isHomePosition) && !highlighted && !isPrepared;
+    const useContentDimOnly =
+      (Boolean(config.isHomePosition) || Boolean(theme.opaqueKeyCaps)) &&
+      !highlighted &&
+      !isPrepared;
     const opacityClass = useContentDimOnly
       ? 'opacity-100'
       : highlighted || isPrepared
         ? 'opacity-100'
-        : isAllowed
-          ? 'opacity-70'
-          : 'opacity-45';
+        : theme.isNeon
+          ? isAllowed
+            ? 'opacity-95'
+            : 'opacity-55'
+          : isAllowed
+            ? 'opacity-72'
+            : 'opacity-42';
     const homeKeyContentOpacity = useContentDimOnly
       ? isAllowed
-        ? 'opacity-70'
-        : 'opacity-45'
+        ? 'opacity-85'
+        : 'opacity-40'
       : '';
+
+    const keyBgColor = isBackspaceGuide
+      ? '#FECDD3'
+      : theme.opaqueKeyCaps
+        ? baseColor
+        : theme.isNeon
+          ? highlighted
+            ? `${baseColor}CC`
+            : isPrepared
+              ? `${baseColor}8C`
+              : isAllowed
+                ? `${baseColor}30`
+                : `${baseColor}18`
+          : highlighted
+            ? `${baseColor}D9`
+            : isPrepared
+              ? `${baseColor}B8`
+              : useContentDimOnly && !isAllowed
+                ? `${baseColor}38`
+                : useContentDimOnly
+                  ? `${baseColor}59`
+                  : `${baseColor}80`;
+
+    // 불투명 키캡(원목 등)에서도 4단계 위계(비허용 < 허용 < 준비 < 현재입력)를
+    // 투명도 없이 채도·명도 차이만으로 일관되게 구분
+    const keyFilter =
+      !isBackspaceGuide && theme.opaqueKeyCaps
+        ? highlighted
+          ? 'saturate(1.12) brightness(1.03)'
+          : isPrepared
+            ? 'saturate(1.0) brightness(1.0)'
+            : isAllowed
+              ? 'saturate(0.76) brightness(0.98)'
+              : 'saturate(0.38) brightness(0.95)'
+        : undefined;
+
+    const keyBorderColor = isBackspaceGuide
+      ? '#F43F5E'
+      : highlighted
+        ? borderColors.target
+        : isPrepared
+          ? borderColors.prepared
+          : theme.isNeon
+            ? isAllowed
+              ? `${baseColor}B8`
+              : `${baseColor}52`
+            : undefined;
+
+    const keyBoxShadow = isBackspaceGuide
+      ? '0 0 0 3px rgba(244, 63, 94, 0.25)'
+      : theme.isNeon
+        ? highlighted
+          ? `0 0 18px ${baseColor}E0, 0 0 0 3px ${borderColors.ring}`
+          : isPrepared
+            ? `0 0 10px ${baseColor}66`
+            : isAllowed
+              ? `0 0 8px ${baseColor}3D, inset 0 0 6px ${baseColor}1F`
+              : undefined
+        : highlighted
+          ? `0 0 0 3px ${borderColors.ring}`
+          : undefined;
 
     return (
       <div
         key={config.code}
         data-key-code={config.code}
         style={{
-          backgroundColor: isBackspaceGuide
-            ? '#FECDD3'
-            : highlighted
-              ? `${baseColor}D9`
-              : isPrepared
-                ? `${baseColor}B8`
-                : useContentDimOnly && !isAllowed
-                  ? `${baseColor}38`
-                  : useContentDimOnly
-                    ? `${baseColor}59`
-                    : `${baseColor}80`,
-          borderColor: isBackspaceGuide
-            ? '#F43F5E'
-            : highlighted
-              ? borderColors.target
-              : isPrepared
-                ? borderColors.prepared
-                : undefined,
-          boxShadow: isBackspaceGuide
-            ? '0 0 0 3px rgba(244, 63, 94, 0.25)'
-            : highlighted
-              ? `0 0 0 3px ${borderColors.ring}`
-              : undefined,
+          backgroundColor: keyBgColor,
+          borderColor: keyBorderColor,
+          boxShadow: keyBoxShadow,
+          filter: keyFilter,
         }}
         className={[
-          'relative flex flex-col items-center justify-center rounded-xl border-2 select-none transition-all duration-150 shadow-sm',
+          'relative flex flex-col items-center justify-center select-none transition-all duration-150',
+          theme.keyCapExtraClass,
           sizeClass,
           opacityClass,
           isBackspaceGuide
             ? 'scale-[1.03] z-10'
             : highlighted
               ? 'scale-[1.02] z-10'
-              : 'border-white/80',
+              : theme.defaultBorderClass,
         ].join(' ')}
       >
         {/* Shift 조합 자모/기호 (우측 상단 위치 유지 + Shift 시 크기/굵기/아우라 강조) */}
@@ -254,7 +279,7 @@ export function VirtualKeyboard({
                 ? '-top-1 -right-1 z-20 px-1.5 py-0.5 rounded-md bg-rose-100/95 text-rose-700 text-sm font-extrabold ring-2 ring-rose-400/80 shadow-[0_0_10px_rgba(244,63,94,0.45)]'
                 : targetNeedsShift && highlighted
                   ? 'top-1 right-1.5 text-[11px] font-extrabold text-rose-600 scale-110'
-                  : 'top-1 right-1.5 text-[10px] font-bold text-slate-500/80',
+                  : `top-1 right-1.5 text-[10px] font-bold ${theme.shiftTextClass}`,
             ].join(' ')}
           >
             {shiftLabel}
@@ -265,7 +290,7 @@ export function VirtualKeyboard({
         <span
           className={[
             'font-bold leading-none',
-            isShiftPromoted ? 'text-slate-700/60' : 'text-slate-800',
+            isShiftPromoted ? theme.primaryMutedTextClass : theme.primaryTextClass,
             isWordKey ? 'text-xs' : 'text-lg',
             homeKeyContentOpacity,
           ].join(' ')}
@@ -277,7 +302,7 @@ export function VirtualKeyboard({
         {!isWordKey && config.charKo !== config.charEn && (
           <span
             className={[
-              'text-[10px] font-semibold text-slate-500 leading-none mt-0.5',
+              `text-[10px] font-semibold leading-none mt-0.5 ${theme.secondaryTextClass}`,
               homeKeyContentOpacity,
             ].join(' ')}
           >
@@ -296,7 +321,7 @@ export function VirtualKeyboard({
             )}
             <span
               aria-label="홈 포지션 돌기"
-              className="absolute bottom-1 z-10 w-4 h-1 rounded-full bg-slate-800"
+              className={`absolute bottom-1 z-10 w-4 h-1 rounded-full ${theme.homeBumpClass}`}
             />
           </>
         )}
@@ -337,7 +362,8 @@ export function VirtualKeyboard({
   return (
     <div
       ref={keyboardRef}
-      className="relative flex flex-col items-start gap-1.5 p-3 rounded-2xl bg-white/90 backdrop-blur-sm border border-slate-200/90 shadow-md select-none"
+      style={theme.frameStyle}
+      className={`relative flex flex-col items-start gap-1.5 p-3 select-none transition-all duration-200 ${theme.frameClass}`}
       aria-label="두벌식 가상 키보드"
     >
       {renderRow('row1')}
@@ -347,6 +373,15 @@ export function VirtualKeyboard({
       <div className="w-full flex items-center justify-center pt-0.5">
         {renderKeyCap(KEYBOARD_SSOT.Space)}
       </div>
+
+      {theme.stickerImage && (
+        <img
+          src={theme.stickerImage}
+          alt=""
+          aria-hidden="true"
+          className="absolute bottom-1.5 right-6 h-12 w-auto object-contain pointer-events-none select-none mix-blend-multiply drop-shadow-xs"
+        />
+      )}
 
       {labelPositions.map((pos, idx) => (
         <div
