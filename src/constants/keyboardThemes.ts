@@ -306,7 +306,7 @@ export function saveKeyboardThemeId(themeId: KeyboardThemeId): void {
   }
 }
 
-export type AppFontId = 'nanum' | 'singleday' | 'jalnan' | 'badasseugi';
+export type AppFontId = 'nanum' | 'singleday' | 'okdandan' | 'badasseugi';
 
 export interface AppFontConfig {
   id: AppFontId;
@@ -341,14 +341,14 @@ export const APP_FONTS: Readonly<Record<AppFontId, AppFontConfig>> = {
     fontScale: 1.16,
     sampleText: '가나다라 다람쥐 🌰',
   },
-  jalnan: {
-    id: 'jalnan',
-    name: '여기어때 잘난체',
-    emoji: '✨',
-    description: '통통 튀고 큼직해서 자모가 한눈에 들어오는 글꼴이에요.',
+  okdandan: {
+    id: 'okdandan',
+    name: 'OK단단체',
+    emoji: '🧱',
+    description: '단단하고 큼직한 블록 느낌의 개성 있는 글꼴이에요.',
     acornCost: 8,
-    fontFamily: '"yg-jalnan", "Nanum Gothic", ui-sans-serif, sans-serif',
-    fontScale: 1.02,
+    fontFamily: '"OkDanDan", "Nanum Gothic", ui-sans-serif, sans-serif',
+    fontScale: 1.04,
     sampleText: '가나다라 다람쥐 🌰',
   },
   badasseugi: {
@@ -366,7 +366,7 @@ export const APP_FONTS: Readonly<Record<AppFontId, AppFontConfig>> = {
 export const APP_FONT_LIST: readonly AppFontConfig[] = [
   APP_FONTS.nanum,
   APP_FONTS.singleday,
-  APP_FONTS.jalnan,
+  APP_FONTS.okdandan,
   APP_FONTS.badasseugi,
 ];
 
@@ -376,7 +376,9 @@ export function loadAppFontId(): AppFontId {
   try {
     const raw = window.localStorage.getItem(FONT_STORAGE_KEY);
     if (raw === 'jua') return 'singleday';
-    if (raw === 'gaegu' || raw === 'dohyeon') return 'jalnan';
+    if (raw === 'gaegu' || raw === 'dohyeon' || raw === 'jalnan') {
+      return 'okdandan';
+    }
     if (raw === 'gowun') return 'badasseugi';
     if (raw && raw in APP_FONTS) {
       return raw as AppFontId;
