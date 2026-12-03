@@ -13,6 +13,7 @@ import {
   MasteryGateModal,
 } from './components/stage/MasteryGateModal';
 import { ProfileModal } from './components/stage/ProfileModal';
+import { StageBackdrop } from './components/stage/StageBackdrop';
 import { StatsBar } from './components/stage/StatsBar';
 import {
   evaluateMasteryGate,
@@ -27,6 +28,7 @@ import {
   KEYBOARD_THEMES,
   type KeyboardThemeId,
 } from './constants/keyboardThemes';
+import { STAGE_THEMES, type StageThemeId } from './constants/stageThemes';
 import { getStoryBreakPanel, getStoryForStage } from './constants/stories';
 import {
   buildStageWaveSteps,
@@ -83,6 +85,14 @@ export function App() {
     () => new Set<string>(['nanum', ...(activeProfile.unlockedFonts ?? [])]),
     [activeProfile.unlockedFonts],
   );
+  const unlockedStageThemeIds = useMemo(
+    () =>
+      new Set<string>([
+        'default',
+        ...(activeProfile.unlockedStageThemes ?? []),
+      ]),
+    [activeProfile.unlockedStageThemes],
+  );
   const keyboardThemeId: KeyboardThemeId =
     activeProfile.selectedThemeId &&
     activeProfile.selectedThemeId in KEYBOARD_THEMES &&
@@ -95,11 +105,25 @@ export function App() {
     unlockedFontIds.has(activeProfile.selectedFontId)
       ? (activeProfile.selectedFontId as AppFontId)
       : 'nanum';
+  const stageThemeId: StageThemeId =
+    activeProfile.selectedStageThemeId &&
+    activeProfile.selectedStageThemeId in STAGE_THEMES &&
+    unlockedStageThemeIds.has(activeProfile.selectedStageThemeId)
+      ? (activeProfile.selectedStageThemeId as StageThemeId)
+      : 'default';
 
   const practiceFontStyle = useMemo(
     () => getPracticeFontStyle(appFontId),
     [appFontId],
   );
+
+  const [stageStrokeKey, setStageStrokeKey] = useState(0);
+  const [stageCompleteKey, setStageCompleteKey] = useState(0);
+  const prevStrokePosRef = useRef({
+    syllableIndex: 0,
+    strokeIndex: 0,
+    stageId: '',
+  });
 
   const handleSelectTheme = useCallback((themeId: KeyboardThemeId) => {
     const cost = KEYBOARD_THEMES[themeId].acornCost;
@@ -160,6 +184,42 @@ export function App() {
       };
     });
   }, []);
+
+  const handleSelectStageTheme = useCallback(
+    (nextStageThemeId: StageThemeId) => {
+      const cost = STAGE_THEMES[nextStageThemeId].acornCost;
+      setProgress((prev) => {
+        const target = getActiveProfile(prev);
+        const owned = new Set([
+          'default',
+          ...(target.unlockedStageThemes ?? []),
+        ]);
+        const isUnlocked = cost === 0 || owned.has(nextStageThemeId);
+        const currentAcorns = target.acorns ?? 0;
+
+        if (!isUnlocked && currentAcorns < cost) {
+          return prev;
+        }
+
+        return {
+          ...prev,
+          profiles: prev.profiles.map((p) => {
+            if (p.id !== target.id) return p;
+            return {
+              ...p,
+              acorns: isUnlocked ? currentAcorns : currentAcorns - cost,
+              unlockedStageThemes: isUnlocked
+                ? Array.from(owned)
+                : Array.from(new Set([...owned, nextStageThemeId])),
+              selectedStageThemeId: nextStageThemeId,
+              updatedAt: new Date().toISOString(),
+            };
+          }),
+        };
+      });
+    },
+    [],
+  );
   const unlockedStageIds = useMemo(
     () => new Set(activeProfile.unlockedStageIds),
     [activeProfile.unlockedStageIds],
@@ -264,6 +324,41 @@ export function App() {
     enableHomeCheckin: true,
     onSessionComplete: handleSessionComplete,
   });
+
+  // 스테이지 배경/카드 타격감 및 글자 완성 VFX 트리거
+  useEffect(() => {
+    const prev = prevStrokePosRef.current;
+    if (prev.stageId !== currentStage.id) {
+      prevStrokePosRef.current = {
+        stageId: currentStage.id,
+        syllableIndex: state.currentSyllableIndex,
+        strokeIndex: state.currentStrokeIndex,
+      };
+      return;
+    }
+
+    if (
+      state.currentSyllableIndex > prev.syllableIndex ||
+      (state.isSessionCompleted && !state.isHomeCheckinActive)
+    ) {
+      setStageStrokeKey((k) => k + 1);
+      setStageCompleteKey((k) => k + 1);
+    } else if (state.currentStrokeIndex > prev.strokeIndex) {
+      setStageStrokeKey((k) => k + 1);
+    }
+
+    prevStrokePosRef.current = {
+      stageId: currentStage.id,
+      syllableIndex: state.currentSyllableIndex,
+      strokeIndex: state.currentStrokeIndex,
+    };
+  }, [
+    currentStage.id,
+    state.currentSyllableIndex,
+    state.currentStrokeIndex,
+    state.isSessionCompleted,
+    state.isHomeCheckinActive,
+  ]);
 
   const waveSteps = useMemo(
     () =>
@@ -599,6 +694,11 @@ export function App() {
           ref={stageBodyRef}
           className="relative flex-1 flex items-center justify-center overflow-hidden"
         >
+          <StageBackdrop
+            stageThemeId={stageThemeId}
+            strokeKey={stageStrokeKey}
+            completeKey={stageCompleteKey}
+          />
           <div
             style={{
               width: 1120,
@@ -644,6 +744,8 @@ export function App() {
                 isSessionCompleted={state.isSessionCompleted}
                 setMode={currentStage.sets.setMode ?? 'syllable'}
                 fontFamily={APP_FONTS[appFontId].fontFamily}
+                stageThemeId={stageThemeId}
+                hitKey={stageStrokeKey}
                 storyBreak={
                   state.isSetBreakActive
                     ? (() => {
@@ -748,6 +850,8 @@ export function App() {
               className="absolute z-10 pointer-events-none"
             >
               <HandsGuide
+                rimLightColor={STAGE_THEMES[stageThemeId].handRimLightColor}
+                wedgeAccentColor={STAGE_THEMES[stageThemeId].wedgeAccentColor}
                 activeFinger={
                   state.isHomeCheckinActive || state.isSetBreakActive
                     ? undefined
@@ -815,16 +919,19 @@ export function App() {
           }}
         />
 
-        {/* 도토리 상점 모달 (키보드 테마 & 글꼴 구입/교체) */}
+        {/* 도토리 상점 모달 (키보드 테마 & 글꼴 & 배경 구입/교체) */}
         <KeyboardThemeModal
           isOpen={isThemeModalOpen}
           selectedThemeId={keyboardThemeId}
           selectedFontId={appFontId}
+          selectedStageThemeId={stageThemeId}
           unlockedThemeIds={unlockedThemeIds}
           unlockedFontIds={unlockedFontIds}
+          unlockedStageThemeIds={unlockedStageThemeIds}
           acornCount={activeProfile.acorns ?? 0}
           onSelectTheme={handleSelectTheme}
           onSelectFont={handleSelectFont}
+          onSelectStageTheme={handleSelectStageTheme}
           onClose={() => {
             setIsThemeModalOpen(false);
             focusStage();

@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>하늘 우체국 & 픽셀 RPG 업그레이드 시안 6종 (게임 UI/UX 프로토타입)</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;700;900&family=Gaegu:wght@700&display=swap');
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .topbar {
+      background: #1e293b;
+      border-bottom: 1px solid #334155;
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .topbar h1 { font-size: 16px; font-weight: 800; color: #fff; }
+    .badge {
+      font-size: 11px; font-weight: 800; padding: 3px 9px; border-radius: 999px;
+      background: linear-gradient(135deg, #0ea5e9, #10b981); color: #fff; margin-right: 8px;
+    }
+
+    .group-tabs {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    }
+    .tab-group-label {
+      font-size: 11px; font-weight: 700; color: #94a3b8; margin: 0 4px 0 10px;
+    }
+    .prop-btn {
+      background: #0f172a; color: #cbd5e1; border: 1px solid #334155;
+      padding: 7px 12px; border-radius: 10px; font-size: 12px; font-weight: 700;
+      cursor: pointer; transition: all 0.18s;
+    }
+    .prop-btn:hover { border-color: #64748b; color: #fff; }
+    .prop-btn.active {
+      background: #0284c7; border-color: #38bdf8; color: #fff;
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.4);
+    }
+    .prop-btn.pixel-tab.active {
+      background: #d97706; border-color: #fbbf24;
+      box-shadow: 0 0 14px rgba(251, 191, 36, 0.4);
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: 1fr 330px;
+      flex: 1;
+    }
+    @media (max-width: 1050px) { .workspace { grid-template-columns: 1fr; } }
+
+    .preview-col {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 24px; background: #0b1120;
+    }
+
+    .app-shell {
+      width: 100%; max-width: 960px; background: #fff; border-radius: 20px;
+      overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,0.55);
+      border: 1px solid rgba(255,255,255,0.12); user-select: none;
+    }
+
+    .app-bar {
+      height: 44px; background: #fff; border-bottom: 1px solid #e2e8f0;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 18px; color: #475569; font-size: 12px; font-weight: 700;
+    }
+    .ctrl-btn {
+      padding: 5px 11px; border-radius: 7px; border: 1px solid #cbd5e1;
+      background: #fff; color: #334155; font-size: 11px; font-weight: 800; cursor: pointer;
+    }
+    .ctrl-btn.primary { background: #10b981; border-color: #059669; color: #fff; }
+    .ctrl-btn.auto { background: #6366f1; border-color: #4f46e5; color: #fff; }
+
+    /* 스테이지 */
+    .stage {
+      position: relative; height: 320px; overflow: hidden;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .bg-layer { position: absolute; inset: 0; z-index: 1; overflow: hidden; }
+
+    /* 자연스러운 SVG 뭉게구름 애니메이션 */
+    .svg-cloud {
+      position: absolute;
+      animation: cloudDrift linear infinite;
+      filter: drop-shadow(0 6px 10px rgba(14, 116, 144, 0.12));
+    }
+    @keyframes cloudDrift {
+      0% { transform: translateX(-180px); }
+      100% { transform: translateX(1040px); }
+    }
+
+    /* 종이비행기 항로 */
+    .plane-fly {
+      position: absolute;
+      animation: planeArc 9s ease-in-out infinite;
+    }
+    @keyframes planeArc {
+      0% { transform: translate(-80px, 40px) rotate(-8deg); opacity: 0; }
+      15% { opacity: 1; }
+      50% { transform: translate(420px, -18px) rotate(4deg); opacity: 1; }
+      85% { opacity: 1; }
+      100% { transform: translate(960px, 24px) rotate(-6deg); opacity: 0; }
+    }
+
+    /* 손 가이드 */
+    .hand-svg {
+      position: absolute; bottom: -14px; width: 165px; height: 240px;
+      z-index: 15; pointer-events: none;
+    }
+    .hand-svg.left { left: -14px; }
+    .hand-svg.right { right: -14px; transform: scaleX(-1); }
+
+    /* 카드 트랙 */
+    .cards-row {
+      position: relative; z-index: 12;
+      display: flex; align-items: center; justify-content: center; gap: 16px;
+      margin-top: -16px;
+    }
+    .done-list {
+      display: flex; align-items: center; gap: 10px; min-width: 140px; justify-content: flex-end;
+    }
+    .done-pill {
+      padding: 8px 18px; font-size: 20px; font-weight: 800;
+      display: flex; align-items: center; justify-content: center;
+      animation: popDone 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .curr-box {
+      min-width: 104px; height: 118px; padding: 0 20px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+      position: relative; transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .curr-box.bump { transform: scale(1.07) translateY(-4px); }
+    .curr-box.smash { animation: boxSmash 0.26s cubic-bezier(0.34, 1.56, 0.64, 1); }
+    .curr-char { font-size: 38px; font-weight: 900; line-height: 1.1; }
+    .next-box {
+      min-width: 94px; height: 108px; padding: 0 18px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 30px; font-weight: 800; opacity: 0.88;
+    }
+    .dots { display: flex; gap: 6px; align-items: center; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; transition: all 0.18s; }
+
+    /* ===== 하늘 우체국 3종 시안 ===== */
+    /* 2-A: 에어메일 항공우편 */
+    .theme-sky-a .bg-layer {
+      background: linear-gradient(180deg, #7dd3fc 0%, #bae6fd 55%, #f0f9ff 100%);
+    }
+    .theme-sky-a .done-pill {
+      background: #fff; border: 2px solid #0284c7; color: #0369a1;
+      border-radius: 10px; box-shadow: 0 4px 10px rgba(2,132,199,0.18);
+      position: relative;
+    }
+    .theme-sky-a .done-pill::after {
+      content: '소인'; position: absolute; top: -7px; right: -7px;
+      font-size: 9px; background: #ef4444; color: #fff; padding: 1px 4px;
+      border-radius: 999px; transform: rotate(12deg);
+    }
+    .theme-sky-a .curr-box {
+      background: #ffffff;
+      border-radius: 14px;
+      border: 4px solid transparent;
+      background-image: linear-gradient(#fff, #fff), repeating-linear-gradient(45deg, #ef4444 0 10px, #fff 10px 16px, #3b82f6 16px 26px, #fff 26px 32px);
+      background-origin: border-box;
+      background-clip: padding-box, border-box;
+      box-shadow: 0 14px 30px rgba(14, 116, 144, 0.2);
+    }
+    .theme-sky-a .curr-char { color: #0f172a; }
+    .theme-sky-a .next-box {
+      background: rgba(255,255,255,0.85); border: 2px dashed #38bdf8;
+      border-radius: 14px; color: #0284c7;
+    }
+    .theme-sky-a .dot { background: #cbd5e1; }
+    .theme-sky-a .dot.on { background: #ef4444; transform: scale(1.2); }
+
+    /* 2-B: 종이비행기 & 우표 천공 */
+    .theme-sky-b .bg-layer {
+      background: linear-gradient(180deg, #93c5fd 0%, #dbeafe 60%, #fef3c7 100%);
+    }
+    .theme-sky-b .done-pill {
+      background: #fffbeb; border: 2px dotted #f59e0b; color: #b45309;
+      border-radius: 8px;
+    }
+    .theme-sky-b .curr-box {
+      background: #fffdf9;
+      border: 3px dotted #fb7185;
+      border-radius: 6px;
+      outline: 5px solid #fffdf9;
+      box-shadow: 0 12px 28px rgba(244, 63, 94, 0.22);
+    }
+    .theme-sky-b .curr-box::before {
+      content: '✈ 100'; position: absolute; top: 5px; right: 7px;
+      font-size: 9px; font-weight: 800; color: #fb7185;
+    }
+    .theme-sky-b .curr-char { color: #1e293b; }
+    .theme-sky-b .next-box {
+      background: rgba(255,255,255,0.82); border: 2px dotted #60a5fa;
+      border-radius: 6px; color: #1d4ed8;
+    }
+    .theme-sky-b .dot { background: #fecdd3; }
+    .theme-sky-b .dot.on { background: #f43f5e; transform: scale(1.25); }
+
+    /* 2-C: 무지개 하늘 정원 & 몽글 구름 카드 */
+    .theme-sky-c .bg-layer {
+      background: linear-gradient(180deg, #60a5fa 0%, #bae6fd 58%, #ecfdf5 100%);
+    }
+    .theme-sky-c .done-pill {
+      background: #fff; border: 2px solid #34d399; color: #059669;
+      border-radius: 999px; box-shadow: 0 4px 12px rgba(16,185,129,0.2);
+    }
+    .theme-sky-c .curr-box {
+      background: #ffffff;
+      border: 3px solid #38bdf8;
+      border-radius: 34px;
+      box-shadow: 0 12px 0 #bae6fd, 0 18px 28px rgba(14, 165, 233, 0.2);
+    }
+    .theme-sky-c .curr-char { color: #0369a1; }
+    .theme-sky-c .next-box {
+      background: rgba(255,255,255,0.88); border: 2px solid #bae6fd;
+      border-radius: 30px; color: #38bdf8;
+    }
+    .theme-sky-c .dot { background: #bbf7d0; }
+    .theme-sky-c .dot.on { background: #10b981; transform: scale(1.25); }
+
+    /* ===== 픽셀 RPG 낮 + 캐릭터 3종 시안 ===== */
+    /* 3-A: 슈퍼 마리오 브릭 브레이커 */
+    .theme-pixel-a .bg-layer {
+      background: linear-gradient(180deg, #5c94fc 0%, #7dd3fc 76%, #c84c0c 76%, #9a3412 100%);
+    }
+    .theme-pixel-a .done-pill {
+      background: #fef08a; border: 3px solid #ca8a04; color: #854d0e;
+      border-radius: 0; box-shadow: 3px 3px 0 #422006;
+    }
+    .theme-pixel-a .curr-box {
+      background: #f59e0b; border: 4px solid #78350f; border-radius: 0;
+      box-shadow: inset 3px 3px 0 #fde68a, inset -3px -3px 0 #b45309, 5px 5px 0 #000;
+    }
+    .theme-pixel-a .curr-box::before {
+      content: '?'; position: absolute; top: 4px; left: 7px;
+      font-size: 11px; font-weight: 900; color: #fef08a;
+    }
+    .theme-pixel-a .curr-char { color: #fff; text-shadow: 2px 2px 0 #78350f; }
+    .theme-pixel-a .next-box {
+      background: #c2410c; border: 4px solid #431407; border-radius: 0;
+      color: #fed7aa; box-shadow: 4px 4px 0 #000;
+    }
+    .theme-pixel-a .dot { width: 9px; height: 9px; border-radius: 0; background: #78350f; }
+    .theme-pixel-a .dot.on { background: #fef08a; }
+
+    /* 3-B: 성과 공룡 어드벤처 */
+    .theme-pixel-b .bg-layer {
+      background: linear-gradient(180deg, #38bdf8 0%, #bae6fd 74%, #22c55e 74%, #15803d 100%);
+    }
+    .theme-pixel-b .done-pill {
+      background: #dcfce7; border: 3px solid #16a34a; color: #14532d;
+      border-radius: 4px; box-shadow: 3px 3px 0 #14532d;
+    }
+    .theme-pixel-b .curr-box {
+      background: #78350f; border: 4px solid #fde047; border-radius: 4px;
+      box-shadow: 5px 5px 0 #000;
+    }
+    .theme-pixel-b .curr-char { color: #fef08a; }
+    .theme-pixel-b .next-box {
+      background: #475569; border: 3px solid #94a3b8; border-radius: 4px; color: #e2e8f0;
+    }
+    .theme-pixel-b .dot { width: 9px; height: 9px; border-radius: 0; background: #451a03; }
+    .theme-pixel-b .dot.on { background: #4ade80; }
+
+    /* 3-C: 낮의 슬라임 기사단 */
+    .theme-pixel-c .bg-layer {
+      background: linear-gradient(180deg, #60a5fa 0%, #dbeafe 74%, #4ade80 74%, #16a34a 100%);
+    }
+    .theme-pixel-c .done-pill {
+      background: #e0f2fe; border: 3px solid #0284c7; color: #0c4a6e; border-radius: 0;
+    }
+    .theme-pixel-c .curr-box {
+      background: #1e293b; border: 4px solid #38bdf8; border-radius: 0;
+      box-shadow: 5px 5px 0 #0f172a;
+    }
+    .theme-pixel-c .curr-char { color: #f8fafc; }
+    .theme-pixel-c .next-box {
+      background: #334155; border: 3px solid #64748b; border-radius: 0; color: #cbd5e1;
+    }
+    .theme-pixel-c .dot { width: 9px; height: 9px; border-radius: 0; background: #475569; }
+    .theme-pixel-c .dot.on { background: #38bdf8; }
+
+    /* 캐릭터 트랙 (픽셀 RPG용) */
+    .actor-layer {
+      position: absolute; bottom: 0; left: 0; right: 0; height: 110px;
+      z-index: 16; pointer-events: none; display: none;
+    }
+    .actor-layer.show { display: block; }
+    .hero-actor {
+      position: absolute; bottom: 72px; left: 50%; transform: translateX(-50%);
+      font-size: 32px; transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1);
+      filter: drop-shadow(0 3px 0 rgba(0,0,0,0.35));
+    }
+    .hero-actor.jump-smash {
+      transform: translateX(-50%) translateY(-48px) scale(1.18);
+    }
+    .hero-actor.dash {
+      transform: translateX(-25%) translateY(-14px) scale(1.12);
+    }
+
+    /* VFX 파티클 */
+    .vfx-layer { position: absolute; inset: 0; pointer-events: none; z-index: 25; overflow: hidden; }
+    .particle {
+      position: absolute; font-weight: 900;
+      animation: pFly 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .callout {
+      position: absolute; font-size: 16px; font-weight: 900;
+      text-shadow: 0 2px 4px rgba(0,0,0,0.2);
+      animation: cFloat 0.78s ease-out forwards;
+    }
+
+    @keyframes popDone {
+      0% { transform: scale(0.65); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    @keyframes boxSmash {
+      0% { transform: translateY(0); }
+      35% { transform: translateY(-18px) scale(1.1); }
+      100% { transform: translateY(0) scale(1); }
+    }
+    @keyframes pFly {
+      0% { transform: translate(0, 0) scale(1); opacity: 1; }
+      100% { transform: translate(var(--tx), var(--ty)) scale(0.25); opacity: 0; }
+    }
+    @keyframes cFloat {
+      0% { transform: translate(-50%, 0) scale(0.8); opacity: 1; }
+      100% { transform: translate(-50%, -44px) scale(1.15); opacity: 0; }
+    }
+
+    /* 하단 키보드 목업 */
+    .kb-mock {
+      background: #f8fafc; border-top: 1px solid #e2e8f0; padding: 12px 18px 16px;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .kb-row { display: flex; justify-content: center; gap: 6px; }
+    .kb-key {
+      height: 36px; flex: 1; max-width: 54px; border-radius: 8px;
+      border: 1px solid #e2e8f0; background: #fff; color: #475569;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 700; box-shadow: 0 2px 0 #e2e8f0;
+    }
+
+    /* 우측 설명 패널 */
+    .info-col {
+      background: #1e293b; border-left: 1px solid #334155; padding: 20px;
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .info-card {
+      background: #0f172a; border: 1px solid #334155; border-radius: 12px; padding: 14px;
+    }
+    .info-card h2 { font-size: 14px; font-weight: 800; color: #38bdf8; margin-bottom: 8px; }
+    .info-card p { font-size: 12.5px; line-height: 1.6; color: #cbd5e1; }
+    .info-list { margin-top: 8px; padding-left: 16px; font-size: 12px; color: #94a3b8; line-height: 1.65; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <span class="badge">UI/UX UPGRADE PROPOSALS</span>
+      <h1 style="display:inline-block;">하늘 우체국 3종 & 픽셀 RPG(낮) 3종 업그레이드 시안</h1>
+    </div>
+    <div class="group-tabs" id="tabs">
+      <span class="tab-group-label">☁️ 하늘 우체국:</span>
+      <button class="prop-btn active" data-id="sky-a">2-A. 에어메일 항공</button>
+      <button class="prop-btn" data-id="sky-b">2-B. 우표 & 비행기</button>
+      <button class="prop-btn" data-id="sky-c">2-C. 몽글구름 정원</button>
+
+      <span class="tab-group-label">🎮 픽셀 RPG(낮):</span>
+      <button class="prop-btn pixel-tab" data-id="pixel-a">3-A. 마리오 브릭</button>
+      <button class="prop-btn pixel-tab" data-id="pixel-b">3-B. 성과 공룡</button>
+      <button class="prop-btn pixel-tab" data-id="pixel-c">3-C. 낮의 기사단</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="preview-col">
+      <div class="app-shell">
+        <div class="app-bar">
+          <span>한글 낱말 연습 · 시안 비교 테스트 (키보드 아무 키나 눌러보세요)</span>
+          <div style="display:flex; gap:8px;">
+            <button class="ctrl-btn primary" id="btnHit">1타 입력 테스트</button>
+            <button class="ctrl-btn" id="btnAuto">▶ 자동 시연</button>
+          </div>
+        </div>
+
+        <div class="stage theme-sky-a" id="stage">
+          <div class="bg-layer" id="bgLayer"></div>
+
+          <!-- 픽셀 캐릭터 액션 레이어 -->
+          <div class="actor-layer" id="actorLayer">
+            <div id="castleProp" style="position:absolute; right:17%; bottom:74px; font-size:34px; display:none;">🏰</div>
+            <div class="hero-actor" id="heroActor">🍄</div>
+          </div>
+
+          <!-- 좌우 손 -->
+          <svg class="hand-svg left" viewBox="0 0 180 260" fill="none">
+            <path d="M22 250 C16 200 12 165 18 135 C22 115 36 112 42 132 L48 165 L48 75 C48 56 68 56 68 75 L72 155 L78 48 C78 28 100 28 100 48 L100 155 L112 62 C114 42 136 44 134 64 L126 168 L146 152 C158 142 172 154 162 170 C148 195 128 220 118 250 Z" fill="#FDE2CC" stroke="#D9A782" stroke-width="3"/>
+          </svg>
+          <svg class="hand-svg right" viewBox="0 0 180 260" fill="none">
+            <path d="M22 250 C16 200 12 165 18 135 C22 115 36 112 42 132 L48 165 L48 75 C48 56 68 56 68 75 L72 155 L78 48 C78 28 100 28 100 48 L100 155 L112 62 C114 42 136 44 134 64 L126 168 L146 152 C158 142 172 154 162 170 C148 195 128 220 118 250 Z" fill="#FDE2CC" stroke="#D9A782" stroke-width="3"/>
+          </svg>
+
+          <!-- 카드 -->
+          <div class="cards-row">
+            <div class="done-list" id="doneList">
+              <div class="done-pill">머</div>
+              <div class="done-pill">보</div>
+            </div>
+            <div class="curr-box" id="currBox">
+              <span class="curr-char" id="currChar">모</span>
+              <div class="dots" id="dots"></div>
+            </div>
+            <div class="next-box" id="nextBox">바</div>
+          </div>
+
+          <div class="vfx-layer" id="vfxLayer"></div>
+        </div>
+
+        <div class="kb-mock">
+          <div class="kb-row">
+            <div class="kb-key" style="background:#f1f5f9">ㅂ</div>
+            <div class="kb-key" style="background:#ecfdf5">ㅈ</div>
+            <div class="kb-key" style="background:#fef9c3">ㄷ</div>
+            <div class="kb-key" style="background:#fee2e2">ㄱ</div>
+            <div class="kb-key" style="background:#ffedd5">ㅅ</div>
+            <div class="kb-key" style="background:#fee2e2">ㅛ</div>
+            <div class="kb-key" style="background:#fef9c3">ㅕ</div>
+            <div class="kb-key" style="background:#ecfdf5">ㅑ</div>
+            <div class="kb-key" style="background:#f1f5f9">ㅐ</div>
+            <div class="kb-key" style="background:#f1f5f9">ㅔ</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="info-col">
+      <div class="info-card" id="infoCard"></div>
+      <div class="info-card">
+        <h2>✨ 공통 적용 사항</h2>
+        <ul class="info-list">
+          <li>글자 완성 시 타격 효과 문구: <strong>좋아! / 잘했어! / 그렇지!</strong></li>
+          <li>하늘 우체국 3종은 모두 <strong>다층 SVG 뭉게구름</strong>으로 자연스러운 입체감 구현</li>
+          <li>픽셀 RPG 3종은 모두 <strong>밝은 낮 배경 + 캐릭터 액션</strong>으로 전환</li>
+        </ul>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    const CHARS = [
+      { ch: '모', j: 2 }, { ch: '바', j: 2 }, { ch: '미', j: 2 },
+      { ch: '소', j: 2 }, { ch: '나', j: 2 }, { ch: '라', j: 2 },
+      { ch: '별', j: 3 }, { ch: '빛', j: 3 }
+    ];
+    const CALLOUTS = ['좋아!', '잘했어!', '그렇지!'];
+
+    const PROPOSALS = {
+      'sky-a': {
+        title: '시안 2-A. 에어메일 항공우편',
+        desc: '빨강·파랑 사선 스트라이프가 들어간 클래식 항공우편 봉투 카드입니다. 글자를 완성하면 빨간 우체국 소인이 찍힌 편지로 변합니다.',
+        points: ['다층 SVG 뭉게구름이 2가지 속도로 원근감 있게 이동', '에어메일 사선 프레임으로 "우체국" 정체성 강화', '완료 카드 우측 상단 "소인" 배지 디테일'],
+        particles: ['✉️', '✨', '☁️'], colors: ['#ef4444', '#3b82f6', '#0ea5e9'],
+        isPixel: false
+      },
+      'sky-b': {
+        title: '시안 2-B. 종이비행기 & 우표 천공',
+        desc: '톱니 천공 테두리가 들어간 우표 모양 문제 카드입니다. 배경에서는 점선 항로를 따라 종이비행기가 날아갑니다.',
+        points: ['우표 천공 테두리 + 우측 상단 "✈ 100" 우표 액면가 디테일', '하늘 위를 가로지르는 종이비행기 애니메이션', '완성 시 종이비행기와 별 파티클 발사'],
+        particles: ['✈️', '🌟', '💌'], colors: ['#f43f5e', '#3b82f6', '#f59e0b'],
+        isPixel: false
+      },
+      'sky-c': {
+        title: '시안 2-C. 몽글구름 & 무지개 정원',
+        desc: '아동 친화적인 둥글고 폭신한 구름 카드와 파스텔 무지개 아치입니다. 구름과 정원이 결합된 가장 따뜻한 힐링 시안입니다.',
+        points: ['입체 그림자가 들어간 몽글구름 쉐입 카드', '배경의 파스텔 무지개와 푸른 하늘 그라데이션', '완성 시 꽃잎과 반짝이 파티클'],
+        particles: ['🌸', '🌈', '✨'], colors: ['#10b981', '#38bdf8', '#fb7185'],
+        isPixel: false
+      },
+      'pixel-a': {
+        title: '시안 3-A. 슈퍼 마리오 브릭 브레이커 (낮)',
+        desc: '맑은 낮 하늘 아래, "?" 미스터리 황금 블록을 아래에서 위로 점프해 깨트리는 슈퍼마리오 감성 시안입니다!',
+        points: ['글자 완성 시 캐릭터가 문제 카드 아래로 점프해 박스를 위로 들이받음', '황금 "?" 미스터리 블록 + 갈색 벽돌 바닥', '완성 시 코인과 별이 튀어나오는 아케이드 손맛'],
+        particles: ['🪙', '★', '💥'], colors: ['#facc15', '#fb923c', '#ffffff'],
+        isPixel: true, actor: '🧑‍🔧', action: 'jump-smash', castle: false
+      },
+      'pixel-b': {
+        title: '시안 3-B. 성과 공룡 어드벤처 (낮)',
+        desc: '낮 시간대 픽셀 성을 배경으로, 귀여운 공룡이 초원을 달리며 문제 상자를 격파하는 모험 시안입니다.',
+        points: ['우측 원경의 픽셀 성(🏰)과 밝은 하늘·초록 잔디 필드', '글자 완성 시 공룡이 대시하며 불꽃/별을 뿜어 상자 격파', '공룡 캐릭터 특유의 친근하고 역동적인 움직임'],
+        particles: ['🔥', '★', '💎'], colors: ['#22c55e', '#facc15', '#ef4444'],
+        isPixel: true, actor: '🦖', action: 'dash', castle: true
+      },
+      'pixel-c': {
+        title: '시안 3-C. 낮의 슬라임 기사단',
+        desc: '밝은 판타지 초원 위에서 미니 기사가 검을 휘두르며 퀘스트를 클리어하는 정통 RPG 낮 버전입니다.',
+        points: ['밤 던전에서 밝은 낮 성채 초원으로 톤 전환', '타자 완성마다 기사가 점프 참격으로 몬스터/블록 격파', '시원한 블루·에메랄드 기반의 고대비 시인성'],
+        particles: ['⚔️', '✨', '🛡️'], colors: ['#38bdf8', '#4ade80', '#facc15'],
+        isPixel: true, actor: '⚔️', action: 'jump-smash', castle: true
+      }
+    };
+
+    function cloudSvg(scale = 1, opacity = 0.92) {
+      return `
+        <svg width="${150*scale}" height="${74*scale}" viewBox="0 0 150 74" fill="none" style="opacity:${opacity}">
+          <path d="M28 62H122C134.15 62 144 52.15 144 40C144 28.6 135.35 19.22 124.25 18.11C119.55 7.45 108.9 0 96.5 0C81.95 0 69.8 10.27 66.85 23.95C63.45 21.47 59.25 20 54.7 20C43.25 20 33.9 29.18 33.6 40.58C23.55 41.68 16 50.18 16 60.5C16 61.01 16.03 61.51 16.08 62H28Z" fill="white"/>
+          <path d="M26 62H124C132 62 138 57 141 51H19C21 57 23 62 26 62Z" fill="#E0F2FE"/>
+        </svg>
+      `;
+    }
+
+    let curId = 'sky-a';
+    let idx = 0, prog = 1, done = ['머', '보'], calloutIdx = 0, timer = null;
+
+    const stage = document.getElementById('stage');
+    const bgLayer = document.getElementById('bgLayer');
+    const actorLayer = document.getElementById('actorLayer');
+    const heroActor = document.getElementById('heroActor');
+    const castleProp = document.getElementById('castleProp');
+    const doneList = document.getElementById('doneList');
+    const currBox = document.getElementById('currBox');
+    const currChar = document.getElementById('currChar');
+    const dots = document.getElementById('dots');
+    const nextBox = document.getElementById('nextBox');
+    const vfxLayer = document.getElementById('vfxLayer');
+    const infoCard = document.getElementById('infoCard');
+
+    function renderStage() {
+      const p = PROPOSALS[curId];
+      stage.className = 'stage theme-' + curId;
+      bgLayer.innerHTML = '';
+
+      if (!p.isPixel) {
+        bgLayer.innerHTML = `
+          ${curId === 'sky-c' ? '<div style="position:absolute;left:50%;bottom:-90px;transform:translateX(-50%);width:620px;height:310px;border-radius:310px 310px 0 0;border:24px solid rgba(251,113,133,0.18);box-shadow:inset 0 0 0 22px rgba(250,204,21,0.18),inset 0 0 0 44px rgba(52,211,153,0.18);"></div>' : ''}
+          <div class="svg-cloud" style="top:24px;animation-duration:24s;animation-delay:-4s;">${cloudSvg(1.05, 0.94)}</div>
+          <div class="svg-cloud" style="top:84px;animation-duration:34s;animation-delay:-18s;">${cloudSvg(0.75, 0.78)}</div>
+          <div class="svg-cloud" style="top:46px;animation-duration:29s;animation-delay:-11s;">${cloudSvg(0.9, 0.85)}</div>
+          ${curId === 'sky-b' ? '<div class="plane-fly" style="top:54px;font-size:24px;">✈️</div>' : ''}
+        `;
+        actorLayer.classList.remove('show');
+      } else {
+        bgLayer.innerHTML = `
+          <div class="svg-cloud" style="top:22px;animation-duration:30s;animation-delay:-6s;">${cloudSvg(0.85, 0.9)}</div>
+          <div class="svg-cloud" style="top:56px;animation-duration:40s;animation-delay:-20s;">${cloudSvg(0.65, 0.8)}</div>
+        `;
+        actorLayer.classList.add('show');
+        heroActor.textContent = p.actor;
+        castleProp.style.display = p.castle ? 'block' : 'none';
+      }
+
+      infoCard.innerHTML = `
+        <h2>${p.title}</h2>
+        <p>${p.desc}</p>
+        <ul class="info-list">${p.points.map(pt => `<li>${pt}</li>`).join('')}</ul>
+      `;
+    }
+
+    function renderCards() {
+      const c = CHARS[idx % CHARS.length];
+      const n = CHARS[(idx + 1) % CHARS.length];
+      currChar.textContent = c.ch;
+      nextBox.textContent = n.ch;
+
+      dots.innerHTML = '';
+      for (let i = 0; i < c.j; i++) {
+        const s = document.createElement('span');
+        s.className = 'dot' + (i < prog ? ' on' : '');
+        dots.appendChild(s);
+      }
+
+      doneList.innerHTML = '';
+      done.slice(-2).forEach(ch => {
+        const d = document.createElement('div');
+        d.className = 'done-pill';
+        d.textContent = ch;
+        doneList.appendChild(d);
+      });
+    }
+
+    function hit() {
+      const c = CHARS[idx % CHARS.length];
+      const p = PROPOSALS[curId];
+      prog++;
+
+      currBox.classList.add('bump');
+      setTimeout(() => currBox.classList.remove('bump'), 120);
+
+      if (prog >= c.j) {
+        done.push(c.ch);
+        idx++;
+        prog = 0;
+
+        if (p.isPixel) {
+          heroActor.classList.add(p.action);
+          currBox.classList.add('smash');
+          setTimeout(() => {
+            heroActor.classList.remove(p.action);
+            currBox.classList.remove('smash');
+          }, 260);
+        }
+
+        const r = currBox.getBoundingClientRect();
+        const sr = vfxLayer.getBoundingClientRect();
+        const cx = r.left - sr.left + r.width / 2;
+        const cy = r.top - sr.top + r.height / 2;
+
+        for (let i = 0; i < 9; i++) {
+          const el = document.createElement('span');
+          el.className = 'particle';
+          el.textContent = p.particles[i % p.particles.length];
+          el.style.left = cx + 'px';
+          el.style.top = cy + 'px';
+          el.style.fontSize = '15px';
+          el.style.color = p.colors[i % p.colors.length];
+          const a = (Math.PI * 2 * i) / 9;
+          const dist = 50 + Math.random() * 40;
+          el.style.setProperty('--tx', Math.cos(a) * dist + 'px');
+          el.style.setProperty('--ty', Math.sin(a) * dist + 'px');
+          vfxLayer.appendChild(el);
+          setTimeout(() => el.remove(), 740);
+        }
+
+        const co = document.createElement('span');
+        co.className = 'callout';
+        co.style.left = cx + 'px';
+        co.style.top = (cy - 34) + 'px';
+        co.style.color = p.colors[0];
+        co.textContent = CALLOUTS[calloutIdx % CALLOUTS.length];
+        calloutIdx++;
+        vfxLayer.appendChild(co);
+        setTimeout(() => co.remove(), 780);
+      }
+
+      renderCards();
+    }
+
+    document.getElementById('tabs').addEventListener('click', (e) => {
+      const btn = e.target.closest('.prop-btn');
+      if (!btn) return;
+      curId = btn.dataset.id;
+      document.querySelectorAll('.prop-btn').forEach(b => b.classList.toggle('active', b.dataset.id === curId));
+      renderStage();
+      renderCards();
+    });
+
+    document.getElementById('btnHit').addEventListener('click', hit);
+    document.getElementById('btnAuto').addEventListener('click', function() {
+      if (timer) {
+        clearInterval(timer); timer = null;
+        this.textContent = '▶ 자동 시연'; this.classList.remove('auto');
+      } else {
+        this.textContent = '⏸ 중지'; this.classList.add('auto');
+        timer = setInterval(hit, 420);
+      }
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') e.preventDefault();
+      hit();
+    });
+
+    renderStage();
+    renderCards();
+  </script>
+</body>
+</html>

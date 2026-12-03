@@ -5,16 +5,23 @@ import {
   KEYBOARD_THEME_LIST,
   type KeyboardThemeId,
 } from '../../constants/keyboardThemes';
+import {
+  STAGE_THEME_LIST,
+  type StageThemeId,
+} from '../../constants/stageThemes';
 
 export interface KeyboardThemeModalProps {
   isOpen: boolean;
   selectedThemeId: KeyboardThemeId;
   selectedFontId: AppFontId;
+  selectedStageThemeId: StageThemeId;
   unlockedThemeIds: ReadonlySet<string>;
   unlockedFontIds: ReadonlySet<string>;
+  unlockedStageThemeIds: ReadonlySet<string>;
   acornCount: number;
   onSelectTheme: (themeId: KeyboardThemeId) => void;
   onSelectFont: (fontId: AppFontId) => void;
+  onSelectStageTheme: (stageThemeId: StageThemeId) => void;
   onClose: () => void;
 }
 
@@ -22,14 +29,17 @@ export function KeyboardThemeModal({
   isOpen,
   selectedThemeId,
   selectedFontId,
+  selectedStageThemeId,
   unlockedThemeIds,
   unlockedFontIds,
+  unlockedStageThemeIds,
   acornCount,
   onSelectTheme,
   onSelectFont,
+  onSelectStageTheme,
   onClose,
 }: KeyboardThemeModalProps) {
-  const [activeTab, setActiveTab] = useState<'theme' | 'font'>('theme');
+  const [activeTab, setActiveTab] = useState<'theme' | 'font' | 'stage'>('theme');
   const [noticeMessage, setNoticeMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -75,6 +85,26 @@ export function KeyboardThemeModal({
     if (acornCount >= cost) {
       setNoticeMessage(`🌰 ${cost}개로 '${name}' 글꼴을 열었어요!`);
       onSelectFont(fontId);
+      return;
+    }
+    const needed = cost - acornCount;
+    setNoticeMessage(`도토리가 ${needed}개 더 필요해요!`);
+  };
+
+  const handleStageThemeClick = (
+    stageThemeId: StageThemeId,
+    cost: number,
+    name: string,
+  ) => {
+    const isUnlocked = cost === 0 || unlockedStageThemeIds.has(stageThemeId);
+    if (isUnlocked) {
+      setNoticeMessage(null);
+      onSelectStageTheme(stageThemeId);
+      return;
+    }
+    if (acornCount >= cost) {
+      setNoticeMessage(`🌰 ${cost}개로 '${name}' 배경을 열었어요!`);
+      onSelectStageTheme(stageThemeId);
       return;
     }
     const needed = cost - acornCount;
@@ -130,7 +160,7 @@ export function KeyboardThemeModal({
                 : 'text-slate-600 hover:text-slate-800',
             ].join(' ')}
           >
-            ⌨️ 키보드 테마
+            ⌨️ 키보드
           </button>
           <button
             type="button"
@@ -145,7 +175,22 @@ export function KeyboardThemeModal({
                 : 'text-slate-600 hover:text-slate-800',
             ].join(' ')}
           >
-            🔤 글꼴 (키보드 · 문제)
+            🔤 글꼴
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('stage');
+              setNoticeMessage(null);
+            }}
+            className={[
+              'flex-1 py-1.5 px-3 rounded-lg text-xs sm:text-sm font-extrabold transition-all cursor-pointer',
+              activeTab === 'stage'
+                ? 'bg-white text-amber-800 shadow-xs'
+                : 'text-slate-600 hover:text-slate-800',
+            ].join(' ')}
+          >
+            🎨 배경
           </button>
         </div>
 
@@ -239,7 +284,7 @@ export function KeyboardThemeModal({
               );
             })}
           </div>
-        ) : (
+        ) : activeTab === 'font' ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {APP_FONT_LIST.map((font) => {
               const isSelected = font.id === selectedFontId;
@@ -302,6 +347,81 @@ export function KeyboardThemeModal({
                     style={{ fontFamily: font.fontFamily }}
                   >
                     {font.sampleText}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {STAGE_THEME_LIST.map((stageTheme) => {
+              const isSelected = stageTheme.id === selectedStageThemeId;
+              const isUnlocked =
+                stageTheme.acornCost === 0 ||
+                unlockedStageThemeIds.has(stageTheme.id);
+              const canAfford = acornCount >= stageTheme.acornCost;
+
+              return (
+                <button
+                  key={stageTheme.id}
+                  type="button"
+                  onClick={() =>
+                    handleStageThemeClick(
+                      stageTheme.id,
+                      stageTheme.acornCost,
+                      stageTheme.name,
+                    )
+                  }
+                  className={[
+                    'text-left p-3.5 rounded-2xl border-2 transition-all flex flex-col gap-2',
+                    isSelected
+                      ? 'border-amber-400 bg-amber-50/70 ring-2 ring-amber-200 shadow-sm cursor-pointer'
+                      : isUnlocked || canAfford
+                        ? 'border-slate-200 hover:border-amber-300 bg-white hover:bg-slate-50/70 cursor-pointer'
+                        : 'border-slate-200 bg-slate-50/60 opacity-65 cursor-not-allowed',
+                  ].join(' ')}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-extrabold text-sm text-slate-800 flex items-center gap-1.5">
+                      <span>{stageTheme.emoji}</span>
+                      <span>{stageTheme.name}</span>
+                    </span>
+                    <span
+                      className={[
+                        'px-2 py-0.5 rounded-full text-[11px] font-bold shrink-0',
+                        isSelected
+                          ? 'bg-amber-400 text-white'
+                          : isUnlocked
+                            ? 'bg-emerald-100 text-emerald-700'
+                            : canAfford
+                              ? 'bg-amber-100 text-amber-800'
+                              : 'bg-slate-100 text-slate-500',
+                      ].join(' ')}
+                    >
+                      {isSelected
+                        ? '적용 중'
+                        : stageTheme.acornCost === 0
+                          ? '기본'
+                          : isUnlocked
+                            ? '보유 중'
+                            : canAfford
+                              ? `🌰 ${stageTheme.acornCost}`
+                              : `🔒 🌰 ${stageTheme.acornCost}`}
+                    </span>
+                  </div>
+
+                  <p className="text-xs text-slate-500 leading-snug">
+                    {stageTheme.description}
+                  </p>
+
+                  <div className="flex items-center gap-1.5 pt-1">
+                    {stageTheme.previewSwatches.map((hex, i) => (
+                      <span
+                        key={`${stageTheme.id}-${i}`}
+                        className="w-6 h-4 rounded-md border border-black/10 shadow-2xs"
+                        style={{ backgroundColor: hex }}
+                      />
+                    ))}
                   </div>
                 </button>
               );

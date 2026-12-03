@@ -1,7 +1,91 @@
+import { useEffect, useState } from 'react';
+import { type StageThemeId } from '../../constants/stageThemes';
 import { type StoryPanel } from '../../constants/stories';
 import { type SyllableTarget } from '../../engine/TypingEngine';
 import { assembleHangul, decomposeText } from '../../utils/hangul';
 import { getErrorOverlayStyle } from '../../utils/hangulErrorClip';
+
+interface CardThemeClasses {
+  doneCard: string;
+  currentCard: string;
+  waitingCard: string;
+  watermarkText: string;
+  typedText: string;
+  dotReached: string;
+  dotPending: string;
+  dotShape: string;
+}
+
+function getCardThemeClasses(
+  stageThemeId: StageThemeId,
+  isErrorState: boolean,
+): CardThemeClasses {
+  if (stageThemeId === 'cozy') {
+    return {
+      doneCard:
+        'rounded-xl bg-[#fef3c7] border-2 border-[#d97706] text-[#92400e] shadow-[2px_3px_0_#d97706]',
+      currentCard: isErrorState
+        ? 'rounded-2xl bg-rose-50 border-2 border-rose-400 ring-4 ring-rose-200/70 shadow-lg'
+        : 'rounded-2xl bg-[#fffdf7] border-2 border-[#92400e] shadow-[0_10px_24px_rgba(120,82,40,0.16),4px_5px_0_#d6b892]',
+      waitingCard:
+        'rounded-2xl bg-[#faf3e5] border-2 border-[#d6b892] text-[#a16207]/75 shadow-sm',
+      watermarkText: 'text-[#78350f]/30',
+      typedText: 'text-[#78350f]',
+      dotReached: 'bg-[#0f766e]',
+      dotPending: 'bg-[#e7d3b7]',
+      dotShape: 'w-2 h-2 rounded-full',
+    };
+  }
+
+  if (stageThemeId === 'cyber') {
+    return {
+      doneCard:
+        'rounded-lg bg-emerald-500/15 border border-emerald-400 text-emerald-300 shadow-[0_0_12px_rgba(52,211,153,0.3)]',
+      currentCard: isErrorState
+        ? 'rounded-2xl bg-rose-950/85 border-2 border-rose-400 ring-4 ring-rose-500/35 shadow-[0_0_24px_rgba(244,63,94,0.45)]'
+        : 'rounded-2xl bg-slate-900/80 backdrop-blur-md border-2 border-cyan-400 shadow-[0_0_24px_rgba(34,211,238,0.45),inset_0_0_12px_rgba(34,211,238,0.15)]',
+      waitingCard:
+        'rounded-2xl bg-slate-800/65 border border-pink-500/45 text-pink-300/85 shadow-sm',
+      watermarkText: 'text-cyan-200/35',
+      typedText: 'text-cyan-50 drop-shadow-[0_0_8px_rgba(34,211,238,0.75)]',
+      dotReached: 'bg-cyan-400 shadow-[0_0_6px_#22d3ee]',
+      dotPending: 'bg-slate-600/60',
+      dotShape: 'w-2.5 h-1 rounded-full',
+    };
+  }
+
+  if (stageThemeId === 'lofi') {
+    return {
+      doneCard:
+        'rounded-xl bg-violet-400/20 border border-purple-400 text-purple-100 shadow-sm',
+      currentCard: isErrorState
+        ? 'rounded-3xl bg-rose-950/85 border-2 border-rose-400 ring-4 ring-rose-500/35 shadow-lg'
+        : 'rounded-3xl bg-gradient-to-br from-[#2e1a47] to-[#1f1135] border-2 border-pink-400 shadow-[0_12px_28px_rgba(244,114,182,0.28)]',
+      waitingCard:
+        'rounded-2xl bg-[#2e1a47]/65 border border-purple-400/35 text-purple-200/80 shadow-sm',
+      watermarkText: 'text-pink-100/35',
+      typedText: 'text-pink-50',
+      dotReached: 'bg-pink-400',
+      dotPending: 'bg-purple-300/30',
+      dotShape: 'w-1.5 h-2.5 rounded-full',
+    };
+  }
+
+  return {
+    doneCard:
+      'rounded-2xl bg-emerald-50 border-2 border-emerald-400 text-emerald-700 shadow-sm',
+    currentCard: isErrorState
+      ? 'rounded-3xl bg-rose-50 border-3 border-rose-400 ring-4 ring-rose-200/70 shadow-lg'
+      : 'rounded-3xl bg-white border-3 border-amber-400 ring-4 ring-amber-200/60 shadow-lg',
+    waitingCard:
+      'rounded-2xl bg-white/85 border-2 border-slate-200 text-slate-500 shadow-sm',
+    watermarkText: 'text-slate-300',
+    typedText: 'text-slate-800',
+    dotReached: 'bg-emerald-500',
+    dotPending: 'bg-slate-200',
+    dotShape: 'w-1.5 h-1.5 rounded-full',
+  };
+}
 
 export interface StoryBreakInfo {
   panel: StoryPanel;
@@ -21,6 +105,8 @@ export interface SyllableQueueProps {
   setMode?: 'syllable' | 'word' | 'item';
   storyBreak?: StoryBreakInfo;
   fontFamily?: string;
+  stageThemeId?: StageThemeId;
+  hitKey?: number;
 }
 
 function displayChar(ch: string): string {
@@ -39,6 +125,8 @@ function ActiveSyllableGlyph({
   textSizeClass,
   errorTextSizeClass,
   fontFamily,
+  watermarkTextClass = 'text-slate-300',
+  typedTextClass = 'text-slate-800',
 }: {
   targetChar: string;
   morphingDisplayChar: string;
@@ -47,6 +135,8 @@ function ActiveSyllableGlyph({
   textSizeClass: string;
   errorTextSizeClass: string;
   fontFamily?: string;
+  watermarkTextClass?: string;
+  typedTextClass?: string;
 }) {
   const isSpace = targetChar === ' ';
   const activeErrorChar = isErrorState ? errorJamo || '✕' : '';
@@ -66,7 +156,7 @@ function ActiveSyllableGlyph({
         className={[
           'absolute inset-0 flex items-center justify-center font-extrabold pointer-events-none',
           textSizeClass,
-          isSpace ? 'text-sky-300' : 'text-slate-300',
+          isSpace ? 'text-sky-300' : watermarkTextClass,
         ].join(' ')}
       >
         {displayChar(targetChar)}
@@ -79,7 +169,7 @@ function ActiveSyllableGlyph({
             textSizeClass,
           ].join(' ')}
         >
-          <span className="text-slate-800">{composedError}</span>
+          <span className={typedTextClass}>{composedError}</span>
           <span
             aria-hidden="true"
             className="absolute inset-0 text-rose-500"
@@ -99,7 +189,7 @@ function ActiveSyllableGlyph({
             <span
               className={[
                 activeErrorChar ? errorTextSizeClass : textSizeClass,
-                'text-slate-800',
+                typedTextClass,
               ].join(' ')}
             >
               {morphingDisplayChar}
@@ -132,7 +222,20 @@ export function SyllableQueue({
   setMode = 'syllable',
   storyBreak,
   fontFamily,
+  stageThemeId = 'default',
+  hitKey = 0,
 }: SyllableQueueProps) {
+  const [isHitPulse, setIsHitPulse] = useState(false);
+
+  useEffect(() => {
+    if (hitKey <= 0 || stageThemeId === 'default') return;
+    setIsHitPulse(true);
+    const t = window.setTimeout(() => setIsHitPulse(false), 140);
+    return () => window.clearTimeout(t);
+  }, [hitKey, stageThemeId]);
+
+  const cardTheme = getCardThemeClasses(stageThemeId, isErrorState);
+  const hitPulseClass = isHitPulse ? 'scale-105 -translate-y-0.5' : '';
   if (storyBreak) {
     return (
       <div
@@ -200,7 +303,10 @@ export function SyllableQueue({
             return (
               <div
                 key={group.itemIndex}
-                className="flex items-center justify-center px-4 h-11 rounded-2xl bg-emerald-50 border-2 border-emerald-400 text-emerald-700 shadow-sm transition-all duration-300 ease-out"
+                className={[
+                  'flex items-center justify-center px-4 h-11 transition-all duration-300 ease-out',
+                  cardTheme.doneCard,
+                ].join(' ')}
               >
                 <div className="flex items-center justify-center">
                   {group.chars.map((ch) => (
@@ -221,10 +327,9 @@ export function SyllableQueue({
               <div
                 key={group.itemIndex}
                 className={[
-                  'relative flex flex-col items-center px-4 h-24 rounded-3xl border-3 shadow-lg transition-all duration-300 ease-out',
-                  isErrorState
-                    ? 'bg-rose-50 border-rose-400 ring-4 ring-rose-200/70'
-                    : 'bg-white border-amber-400 ring-4 ring-amber-200/60',
+                  'relative flex flex-col items-center px-4 h-24 transition-all duration-150 ease-out',
+                  cardTheme.currentCard,
+                  hitPulseClass,
                 ].join(' ')}
               >
                 <div className="flex-1 flex items-center justify-center">
@@ -246,6 +351,8 @@ export function SyllableQueue({
                             textSizeClass="text-4xl"
                             errorTextSizeClass="text-2xl"
                             fontFamily={fontFamily}
+                            watermarkTextClass={cardTheme.watermarkText}
+                            typedTextClass={cardTheme.typedText}
                           />
                         </div>
                       );
@@ -256,7 +363,7 @@ export function SyllableQueue({
                         key={ch.id}
                         className={[
                           'w-11 flex items-center justify-center text-4xl font-extrabold leading-none',
-                          isCharDone ? 'text-slate-800' : 'text-slate-300',
+                          isCharDone ? cardTheme.typedText : cardTheme.watermarkText,
                         ].join(' ')}
                       >
                         {ch.char}
@@ -282,12 +389,13 @@ export function SyllableQueue({
                             <span
                               key={strokeIdx}
                               className={[
-                                'w-1.5 h-1.5 rounded-full transition-all duration-150',
+                                'transition-all duration-150',
+                                cardTheme.dotShape,
                                 isActiveStroke && isErrorState
                                   ? 'bg-rose-400 scale-125'
                                   : isReached
-                                    ? 'bg-emerald-500'
-                                    : 'bg-slate-200',
+                                    ? cardTheme.dotReached
+                                    : cardTheme.dotPending,
                               ].join(' ')}
                             />
                           );
@@ -304,7 +412,10 @@ export function SyllableQueue({
           return (
             <div
               key={group.itemIndex}
-              className="flex items-center justify-center px-4 h-24 rounded-2xl bg-white/85 border-2 border-slate-200 text-slate-400 shadow-sm transition-all duration-300 ease-out"
+              className={[
+                'flex items-center justify-center px-4 h-24 transition-all duration-300 ease-out',
+                cardTheme.waitingCard,
+              ].join(' ')}
             >
               <div className="flex items-center justify-center">
                 {group.chars.map((ch) => (
@@ -342,11 +453,10 @@ export function SyllableQueue({
       >
         <div
           className={[
-            'relative flex flex-col items-center px-6 py-3 rounded-3xl border-3 shadow-lg transition-all duration-300 ease-out max-w-3xl',
+            'relative flex flex-col items-center px-6 py-3 transition-all duration-150 ease-out max-w-3xl',
             isLongSentence ? 'min-h-24' : 'h-24',
-            isErrorState
-              ? 'bg-rose-50 border-rose-400 ring-4 ring-rose-200/70'
-              : 'bg-white border-amber-400 ring-4 ring-amber-200/60',
+            cardTheme.currentCard,
+            hitPulseClass,
           ].join(' ')}
         >
           <div className="flex-1 flex items-center justify-center flex-wrap gap-y-1">
@@ -374,6 +484,8 @@ export function SyllableQueue({
                       textSizeClass={glyphSizeClass}
                       errorTextSizeClass={errorSizeClass}
                       fontFamily={fontFamily}
+                      watermarkTextClass={cardTheme.watermarkText}
+                      typedTextClass={cardTheme.typedText}
                     />
                   </div>
                 );
@@ -389,10 +501,10 @@ export function SyllableQueue({
                     isCharDone
                       ? isSpace
                         ? 'text-emerald-500'
-                        : 'text-slate-800'
+                        : cardTheme.typedText
                       : isSpace
                         ? 'text-sky-300'
-                        : 'text-slate-300',
+                        : cardTheme.watermarkText,
                   ].join(' ')}
                 >
                   {displayChar(ch.char)}
@@ -489,7 +601,8 @@ export function SyllableQueue({
             <div
               key={item.id}
               className={[
-                'flex items-center justify-center rounded-2xl bg-emerald-50 border-2 border-emerald-400 text-emerald-700 shadow-sm transition-all duration-300 ease-out',
+                'flex items-center justify-center transition-all duration-300 ease-out',
+                cardTheme.doneCard,
                 isLongSentence ? 'w-11 h-10' : 'w-20 h-11',
               ].join(' ')}
             >
@@ -511,11 +624,10 @@ export function SyllableQueue({
             <div
               key={item.id}
               className={[
-                'relative flex flex-col items-center rounded-3xl border-3 shadow-lg transition-all duration-300 ease-out',
+                'relative flex flex-col items-center transition-all duration-150 ease-out',
                 isLongSentence ? 'w-14 h-20' : 'w-20 h-24',
-                isErrorState
-                  ? 'bg-rose-50 border-rose-400 ring-4 ring-rose-200/70'
-                  : 'bg-white border-amber-400 ring-4 ring-amber-200/60',
+                cardTheme.currentCard,
+                hitPulseClass,
               ].join(' ')}
             >
               <ActiveSyllableGlyph
@@ -526,6 +638,8 @@ export function SyllableQueue({
                 textSizeClass={isLongSentence ? 'text-2xl' : 'text-4xl'}
                 errorTextSizeClass="text-xl"
                 fontFamily={fontFamily}
+                watermarkTextClass={cardTheme.watermarkText}
+                typedTextClass={cardTheme.typedText}
               />
 
               {/* 타수 진행 도트 바 */}
@@ -540,12 +654,13 @@ export function SyllableQueue({
                     <span
                       key={strokeIdx}
                       className={[
-                        'w-1.5 h-1.5 rounded-full transition-all duration-150',
+                        'transition-all duration-150',
+                        cardTheme.dotShape,
                         isActiveStroke && isErrorState
                           ? 'bg-rose-400 scale-110'
                           : isReached
-                            ? 'bg-emerald-500'
-                            : 'bg-slate-200',
+                            ? cardTheme.dotReached
+                            : cardTheme.dotPending,
                       ].join(' ')}
                     />
                   );
@@ -559,9 +674,10 @@ export function SyllableQueue({
           <div
             key={item.id}
             className={[
-              'flex items-center justify-center rounded-2xl bg-white/85 border-2 border-slate-200 shadow-sm transition-all duration-300 ease-out',
+              'flex items-center justify-center transition-all duration-300 ease-out',
+              cardTheme.waitingCard,
               isLongSentence ? 'w-12 h-16' : 'w-20 h-24',
-              isSpace ? 'text-sky-300' : 'text-slate-500',
+              isSpace ? 'text-sky-300' : '',
             ].join(' ')}
           >
             <span

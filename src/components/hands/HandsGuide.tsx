@@ -83,6 +83,10 @@ export interface HandsGuideProps {
   /** 현재 글자에 쓰이는 손가락들(미리 밝힘) */
   preparedFingers?: readonly FingerId[];
   isErrorShake?: boolean;
+  /** 다크 스테이지 배경일 때 손 일러스트 주변 림라이트 색상 */
+  rimLightColor?: string;
+  /** 다크 스테이지 배경일 때 손가락 쐐기(▼) 네온 림 색상 */
+  wedgeAccentColor?: string;
 }
 
 export function HandsGuide({
@@ -90,6 +94,8 @@ export function HandsGuide({
   highlightFingers,
   preparedFingers = [],
   isErrorShake = false,
+  rimLightColor,
+  wedgeAccentColor,
 }: HandsGuideProps) {
   const getFingerState = (finger: FingerId): 'active' | 'prepared' | 'idle' => {
     if (highlightFingers && highlightFingers.length > 0) {
@@ -191,10 +197,21 @@ export function HandsGuide({
       if (getFingerState(tip.finger) !== 'active') return null;
       const { x, y } = toWorldPoint(tip.wedgeX, tip.wedgeY, hand);
       return (
-        <g key={`${hand}-${tip.id}-wedge`} className="animate-wedge-bounce">
+        <g
+          key={`${hand}-${tip.id}-wedge`}
+          className="animate-wedge-bounce"
+          style={
+            wedgeAccentColor
+              ? { filter: `drop-shadow(0 0 8px ${wedgeAccentColor})` }
+              : undefined
+          }
+        >
           <polygon
             points={`${x - 9},${y - 14} ${x + 9},${y - 14} ${x},${y}`}
-            fill="#1E293B"
+            fill={wedgeAccentColor ? '#FFFFFF' : '#1E293B'}
+            stroke={wedgeAccentColor}
+            strokeWidth={wedgeAccentColor ? 2.4 : undefined}
+            strokeLinejoin={wedgeAccentColor ? 'round' : undefined}
           />
         </g>
       );
@@ -204,7 +221,12 @@ export function HandsGuide({
   return (
     <svg
       viewBox="0 0 1376 768"
-      className="w-full h-full pointer-events-none select-none"
+      className="w-full h-full pointer-events-none select-none transition-[filter] duration-300"
+      style={
+        rimLightColor
+          ? { filter: `brightness(0.9) drop-shadow(0 0 14px ${rimLightColor})` }
+          : undefined
+      }
       aria-hidden="true"
     >
       <defs>

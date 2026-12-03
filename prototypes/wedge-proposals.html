@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>다크 테마(네온 · Lo-Fi) 손가락 쐐기 인디케이터 5종 시안</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;700;900&display=swap');
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .header {
+      background: #1e293b;
+      border-bottom: 1px solid #334155;
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .header h1 { font-size: 16px; font-weight: 800; }
+    .badge {
+      font-size: 11px; font-weight: 800; padding: 3px 9px; border-radius: 999px;
+      background: linear-gradient(135deg, #22d3ee, #ec4899); color: #0f172a; margin-right: 8px;
+    }
+
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .btn {
+      background: #0f172a; color: #cbd5e1; border: 1px solid #334155;
+      padding: 7px 12px; border-radius: 9px; font-size: 12px; font-weight: 700;
+      cursor: pointer; transition: all 0.16s;
+    }
+    .btn:hover { border-color: #64748b; color: #fff; }
+    .btn.active { background: #22d3ee; border-color: #67e8f9; color: #0f172a; }
+    .btn.bg-active-cyber { background: #0891b2; border-color: #22d3ee; color: #fff; }
+    .btn.bg-active-lofi { background: #9333ea; border-color: #f472b6; color: #fff; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      flex: 1;
+    }
+    @media (max-width: 1000px) { .layout { grid-template-columns: 1fr; } }
+
+    .stage-area {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 24px; background: #090d16; gap: 16px;
+    }
+
+    .preview-box {
+      width: 100%; max-width: 860px; height: 390px;
+      border-radius: 20px; overflow: hidden; position: relative;
+      border: 1px solid rgba(255,255,255,0.14);
+      box-shadow: 0 24px 60px rgba(0,0,0,0.6);
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.35s ease;
+    }
+
+    /* 배경 2종 */
+    .preview-box.bg-cyber {
+      background: radial-gradient(circle at 50% 35%, #1e1b4b 0%, #090d1f 68%, #050711 100%);
+    }
+    .preview-box.bg-lofi {
+      background: linear-gradient(180deg, #1f1638 0%, #3b1d52 58%, #2a183b 100%);
+    }
+    .cyber-grid {
+      position: absolute; left: -20%; right: -20%; bottom: -30px; height: 170px;
+      background-image:
+        linear-gradient(to right, rgba(34,211,238,0.2) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(236,72,153,0.2) 1px, transparent 1px);
+      background-size: 40px 26px;
+      transform: perspective(360px) rotateX(62deg);
+      transform-origin: bottom center;
+      pointer-events: none;
+    }
+
+    /* 중앙 비교용 현재 카드 */
+    .center-card {
+      position: relative; z-index: 10;
+      width: 96px; height: 112px; border-radius: 18px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+      font-size: 38px; font-weight: 900; color: #f8fafc;
+      margin-bottom: 40px;
+    }
+    .bg-cyber .center-card {
+      background: rgba(15, 23, 42, 0.82); border: 2px solid #22d3ee;
+      box-shadow: 0 0 24px rgba(34, 211, 238, 0.4);
+    }
+    .bg-lofi .center-card {
+      background: linear-gradient(145deg, #2e1a47, #1f1135); border: 2px solid #f472b6;
+      box-shadow: 0 12px 28px rgba(244, 114, 182, 0.3);
+    }
+
+    /* 손 + 쐐기 SVG */
+    .hands-svg {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      z-index: 12; pointer-events: none;
+    }
+
+    @keyframes wedgeBounce {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-6px); }
+    }
+    @keyframes chevronPulse {
+      0%, 100% { opacity: 0.35; transform: translateY(-2px); }
+      50% { opacity: 1; transform: translateY(2px); }
+    }
+    @keyframes radarPing {
+      0% { transform: scale(0.6); opacity: 0.9; }
+      100% { transform: scale(1.9); opacity: 0; }
+    }
+
+    .wedge-anim { animation: wedgeBounce 0.9s ease-in-out infinite; }
+    .chev-1 { animation: chevronPulse 0.9s ease-in-out infinite; }
+    .chev-2 { animation: chevronPulse 0.9s ease-in-out 0.22s infinite; }
+    .radar-ring { transform-box: fill-box; transform-origin: center; animation: radarPing 1.3s ease-out infinite; }
+
+    /* 우측 설명 패널 */
+    .side {
+      background: #1e293b; border-left: 1px solid #334155; padding: 20px;
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .card {
+      background: #0f172a; border: 1px solid #334155; border-radius: 12px; padding: 14px;
+    }
+    .card h2 { font-size: 14px; font-weight: 800; color: #22d3ee; margin-bottom: 8px; }
+    .card p { font-size: 12.5px; line-height: 1.6; color: #cbd5e1; }
+    .card ul { margin-top: 8px; padding-left: 16px; font-size: 12px; color: #94a3b8; line-height: 1.65; }
+
+    .finger-picker { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+    .f-btn {
+      padding: 5px 10px; border-radius: 8px; border: 1px solid #475569;
+      background: #1e293b; color: #e2e8f0; font-size: 11px; font-weight: 700; cursor: pointer;
+    }
+    .f-btn.active { border-color: #facc15; background: #422006; color: #fef08a; }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div>
+      <span class="badge">DARK THEME UX</span>
+      <h1 style="display:inline-block;">네온 · Lo-Fi 손가락 쐐기(▼) 가독성 개선 5종 시안</h1>
+    </div>
+    <div class="controls">
+      <button class="btn bg-active-cyber" id="btnBgCyber">⚡ 네온 사이버 배경</button>
+      <button class="btn" id="btnBgLofi">🎧 Lo-Fi 야경 배경</button>
+      <span style="color:#475569">|</span>
+      <button class="btn active" data-style="1">1. 화이트 네온 림</button>
+      <button class="btn" data-style="2">2. 손가락 컬러+백색 테두리</button>
+      <button class="btn" data-style="3">3. 더블 쉐브론 ⌄</button>
+      <button class="btn" data-style="4">4. 레이더 비콘 펄스</button>
+      <button class="btn" data-style="5">5. 발광 캡슐 배지</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="stage-area">
+      <div class="preview-box bg-cyber" id="previewBox">
+        <div class="cyber-grid" id="cyberGrid"></div>
+
+        <div class="center-card">
+          <span>모</span>
+          <div style="display:flex; gap:5px;">
+            <span style="width:8px;height:8px;border-radius:50%;background:#22d3ee;"></span>
+            <span style="width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,0.25);"></span>
+          </div>
+        </div>
+
+        <!-- 손 & 쐐기 SVG (우측/좌측 손가락 가이드 재현) -->
+        <svg class="hands-svg" viewBox="0 0 860 390" id="handsSvg"></svg>
+      </div>
+
+      <p style="font-size:12px; color:#94a3b8;">
+        💡 기존 문제: 다크 배경(<code>#090d1f</code>, <code>#1f1638</code>) 위에서 기존 <code>#1E293B</code>(짙은 남색) 쐐기가 배경에 묻혀 보이지 않던 문제를 해결하는 5가지 시안입니다.
+      </p>
+    </section>
+
+    <aside class="side">
+      <div class="card" id="descCard"></div>
+      <div class="card">
+        <h2>🖐️ 활성 손가락 바꿔보기</h2>
+        <p style="font-size:11.5px; color:#94a3b8;">손가락별 색상이 바뀌는 시안(2번 등)을 테스트해 보세요.</p>
+        <div class="finger-picker" id="fingerPicker">
+          <button class="f-btn active" data-finger="index">검지 (코랄)</button>
+          <button class="f-btn" data-finger="middle">중지 (옐로)</button>
+          <button class="f-btn" data-finger="ring">약지 (민트)</button>
+          <button class="f-btn" data-finger="pinky">새끼 (스카이)</button>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    const FINGERS = {
+      index:  { label: '검지', x: 706, y: 158, color: '#FF9B85' },
+      middle: { label: '중지', x: 742, y: 132, color: '#FFD166' },
+      ring:   { label: '약지', x: 778, y: 154, color: '#68C28B' },
+      pinky:  { label: '새끼', x: 812, y: 192, color: '#72B5F5' },
+    };
+
+    const STYLES = {
+      1: {
+        title: '시안 1. 화이트 코어 + 테마 네온 림 (High-Contrast Core)',
+        desc: '어두운 배경에서 시인성이 가장 확실한 순백색(#FFFFFF) 삼각형 내부에 테마 포인트 컬러(시안/핑크) 테두리와 네온 글로우를 입힌 정석 스타일입니다.',
+        points: ['명도 대비가 극대화되어 1프레임 만에 위치 인지', '네온/Lo-Fi 각각의 글로우 색상을 자동 매칭', '기존 쐐기 형태를 유지해 학습 혼선 제로']
+      },
+      2: {
+        title: '시안 2. 손가락 그룹 컬러 + 화이트 아웃라인',
+        desc: '활성화된 손가락의 고유 색상(검지 코랄, 중지 옐로 등)으로 쐐기를 채우되, 다크 배경과 분리되도록 2.5px 순백색 테두리를 두른 직관적 스타일입니다.',
+        points: ['키보드 타겟 키 테두리 색과 쐐기 색이 1:1 일치', '백색 아웃라인 덕분에 어두운 배경에서도 선명함 유지', '색약/저시력 학습자에게도 높은 구분감 제공']
+      },
+      3: {
+        title: '시안 3. 홀로그램 더블 쉐브론 (Double Chevron)',
+        desc: '꽉 찬 삼각형 대신 2단 V자 쉐브론(⌄)이 위에서 아래로 순차 점등되며 손끝을 가리킵니다. 네온·리듬게임 감성에 가장 잘 어울립니다.',
+        points: ['시선이 자연스럽게 아래(손끝)로 흐르는 방향성 연출', '답답하지 않고 세련된 사이버/신스웨이브 무드', '애니메이션만으로도 활성 손가락이 즉시 눈에 띔']
+      },
+      4: {
+        title: '시안 4. 레이더 비콘 & 펄스 링 (Beacon Pulse)',
+        desc: '밝은 화이트 포인터 뒤로 테마 컬러의 동심원 파동(Radar Ring)이 퍼져나가는 스타일입니다. Lo-Fi 비트나 네온 테마의 리듬감을 살려줍니다.',
+        points: ['정지된 화살표보다 주변 시야(Peripheral Vision) 인지력 우수', '타자 리듬과 시각적 펄스가 어우러짐', '손끝 위 공간을 깔끔하게 유지']
+      },
+      5: {
+        title: '시안 5. 발광 캡슐 배지 (Luminous Pill Badge)',
+        desc: '반투명 다크/화이트 캡슐 안에 손가락 이름(예: 검지)과 화살표를 함께 띄워주는 친절한 UI 배지형 인디케이터입니다.',
+        points: ['초보 학습자에게 "어떤 손가락인지" 텍스트까지 보조', '배경 밝기와 무관하게 자체 캡슐 배경으로 100% 가독성 보장', '깔끔한 모던 게임 HUD 느낌']
+      }
+    };
+
+    let curBg = 'cyber';
+    let curStyle = 1;
+    let curFinger = 'index';
+
+    const previewBox = document.getElementById('previewBox');
+    const cyberGrid = document.getElementById('cyberGrid');
+    const handsSvg = document.getElementById('handsSvg');
+    const descCard = document.getElementById('descCard');
+
+    function render() {
+      previewBox.className = 'preview-box bg-' + curBg;
+      cyberGrid.style.display = curBg === 'cyber' ? 'block' : 'none';
+
+      const themeAccent = curBg === 'cyber' ? '#22D3EE' : '#F472B6';
+      const rimGlow = curBg === 'cyber' ? 'rgba(34,211,238,0.45)' : 'rgba(244,114,182,0.45)';
+      const f = FINGERS[curFinger];
+
+      let wedgeMarkup = '';
+      const wx = f.x, wy = f.y - 16;
+
+      if (curStyle === 1) {
+        wedgeMarkup = `
+          <g class="wedge-anim" style="filter:drop-shadow(0 0 8px ${themeAccent})">
+            <polygon points="${wx-11},${wy-16} ${wx+11},${wy-16} ${wx},${wy}"
+              fill="#FFFFFF" stroke="${themeAccent}" stroke-width="2.5" stroke-linejoin="round"/>
+          </g>`;
+      } else if (curStyle === 2) {
+        wedgeMarkup = `
+          <g class="wedge-anim" style="filter:drop-shadow(0 2px 8px rgba(0,0,0,0.6))">
+            <polygon points="${wx-11},${wy-16} ${wx+11},${wy-16} ${wx},${wy}"
+              fill="${f.color}" stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="round"/>
+          </g>`;
+      } else if (curStyle === 3) {
+        wedgeMarkup = `
+          <g style="filter:drop-shadow(0 0 6px ${themeAccent})">
+            <polyline class="chev-1" points="${wx-10},${wy-22} ${wx},${wy-12} ${wx+10},${wy-22}"
+              fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <polyline class="chev-2" points="${wx-10},${wy-11} ${wx},${wy-1} ${wx+10},${wy-11}"
+              fill="none" stroke="${themeAccent}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </g>`;
+      } else if (curStyle === 4) {
+        wedgeMarkup = `
+          <g>
+            <circle class="radar-ring" cx="${wx}" cy="${wy-8}" r="11" fill="none" stroke="${themeAccent}" stroke-width="2.2"/>
+            <polygon class="wedge-anim" points="${wx-9},${wy-14} ${wx+9},${wy-14} ${wx},${wy}"
+              fill="#FFFFFF" stroke="${themeAccent}" stroke-width="1.8" stroke-linejoin="round"/>
+          </g>`;
+      } else if (curStyle === 5) {
+        wedgeMarkup = `
+          <g class="wedge-anim" style="filter:drop-shadow(0 4px 10px rgba(0,0,0,0.5))">
+            <rect x="${wx-22}" y="${wy-32}" width="44" height="22" rx="11"
+              fill="rgba(15,23,42,0.9)" stroke="${themeAccent}" stroke-width="2"/>
+            <text x="${wx}" y="${wy-17}" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="800">${f.label}</text>
+            <polygon points="${wx-6},${wy-9} ${wx+6},${wy-9} ${wx},${wy}" fill="${themeAccent}"/>
+          </g>`;
+      }
+
+      // 양손 SVG + 활성 손가락 하이라이트 + 쐐기
+      handsSvg.innerHTML = `
+        <defs>
+          <radialGradient id="tipGlow" cx="50%" cy="35%" r="55%">
+            <stop offset="0%" stop-color="${f.color}" stop-opacity="0.9"/>
+            <stop offset="100%" stop-color="${f.color}" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+
+        <!-- 왼손 -->
+        <g style="filter:brightness(0.9) drop-shadow(0 0 12px ${rimGlow})">
+          <path d="M18 395 L18 280 C18 262 34 260 40 278 L46 310 L50 205 C50 187 70 187 70 205 L74 285 L84 175 C84 155 106 155 106 175 L108 285 L122 190 C124 170 146 172 144 192 L134 300 L158 278 C170 266 184 278 172 296 L132 395 Z"
+            fill="#FBDCC5" stroke="#E4B894" stroke-width="3"/>
+        </g>
+
+        <!-- 오른손 -->
+        <g style="filter:brightness(0.9) drop-shadow(0 0 12px ${rimGlow})">
+          <path d="M842 395 L842 280 C842 262 826 260 820 278 L814 310 L810 205 C810 187 790 187 790 205 L786 285 L776 175 C776 155 754 155 754 175 L752 285 L738 190 C736 170 714 172 716 192 L726 300 L702 278 C690 266 676 278 688 296 L728 395 Z"
+            fill="#FBDCC5" stroke="#E4B894" stroke-width="3"/>
+          <ellipse cx="${f.x}" cy="${f.y + 34}" rx="18" ry="34" fill="url(#tipGlow)"/>
+        </g>
+
+        <!-- 쐐기 인디케이터 -->
+        ${wedgeMarkup}
+      `;
+
+      const s = STYLES[curStyle];
+      descCard.innerHTML = `
+        <h2>${s.title}</h2>
+        <p>${s.desc}</p>
+        <ul>${s.points.map(pt => `<li>${pt}</li>`).join('')}</ul>
+      `;
+    }
+
+    document.getElementById('btnBgCyber').addEventListener('click', function() {
+      curBg = 'cyber';
+      this.classList.add('bg-active-cyber');
+      document.getElementById('btnBgLofi').classList.remove('bg-active-lofi');
+      render();
+    });
+    document.getElementById('btnBgLofi').addEventListener('click', function() {
+      curBg = 'lofi';
+      this.classList.add('bg-active-lofi');
+      document.getElementById('btnBgCyber').classList.remove('bg-active-cyber');
+      render();
+    });
+
+    document.querySelectorAll('[data-style]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        curStyle = Number(btn.dataset.style);
+        document.querySelectorAll('[data-style]').forEach(b => b.classList.toggle('active', Number(b.dataset.style) === curStyle));
+        render();
+      });
+    });
+
+    document.getElementById('fingerPicker').addEventListener('click', (e) => {
+      const btn = e.target.closest('.f-btn');
+      if (!btn) return;
+      curFinger = btn.dataset.finger;
+      document.querySelectorAll('.f-btn').forEach(b => b.classList.toggle('active', b.dataset.finger === curFinger));
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>

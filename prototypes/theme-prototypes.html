@@ -1,0 +1,1382 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>타자 연습 스테이지 테마 프로토타입 스튜디오 (5 Themes + Mixer)</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Gaegu:wght@700&family=Orbitron:wght@600;800&family=Press+Start+2P&display=swap');
+
+    :root {
+      --bg-app: #f3f5f8;
+      --text-main: #1e293b;
+      --border-ui: #e2e8f0;
+      --accent: #3b82f6;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    /* 상단 컨트롤 바 */
+    .studio-header {
+      background: #1e293b;
+      border-bottom: 1px solid #334155;
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      z-index: 50;
+    }
+
+    .studio-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .studio-title h1 {
+      font-size: 16px;
+      font-weight: 700;
+      color: #fff;
+    }
+    .studio-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #6366f1, #ec4899);
+      color: #fff;
+    }
+
+    .preset-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .preset-btn {
+      background: #0f172a;
+      color: #cbd5e1;
+      border: 1px solid #334155;
+      padding: 7px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .preset-btn:hover {
+      border-color: #64748b;
+      color: #fff;
+      transform: translateY(-1px);
+    }
+    .preset-btn.active {
+      background: #3b82f6;
+      border-color: #60a5fa;
+      color: #fff;
+      box-shadow: 0 0 14px rgba(59, 130, 246, 0.45);
+    }
+
+    /* 메인 레이아웃 */
+    .studio-body {
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      flex: 1;
+      min-height: calc(100vh - 64px);
+    }
+    @media (max-width: 1100px) {
+      .studio-body { grid-template-columns: 1fr; }
+    }
+
+    /* 왼쪽: 실제 앱 화면 미러링 영역 */
+    .preview-area {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: #0b1120;
+      position: relative;
+    }
+
+    .app-frame {
+      width: 100%;
+      max-width: 980px;
+      background: #ffffff;
+      border-radius: 20px;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.55);
+      overflow: hidden;
+      position: relative;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      user-select: none;
+    }
+
+    /* 상단 앱 상태바 (심플) */
+    .app-topbar {
+      height: 44px;
+      background: rgba(255, 255, 255, 0.92);
+      border-bottom: 1px solid #f1f5f9;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      color: #64748b;
+      font-size: 12px;
+      font-weight: 600;
+      position: relative;
+      z-index: 10;
+    }
+    .app-topbar-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .sim-btn {
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      color: #334155;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .sim-btn:hover { background: #f8fafc; border-color: #94a3b8; }
+    .sim-btn.primary {
+      background: #10b981;
+      border-color: #059669;
+      color: #fff;
+    }
+    .sim-btn.primary:hover { background: #059669; }
+    .sim-btn.auto-on {
+      background: #6366f1;
+      border-color: #4f46e5;
+      color: #fff;
+      animation: pulseGlow 1.5s infinite;
+    }
+
+    /* ========== 핵심: 빨간 네모 스테이지 + 양쪽 손 영역 ========== */
+    .stage-wrapper {
+      position: relative;
+      height: 310px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      background: #ffffff;
+      transition: background 0.4s ease;
+    }
+
+    /* 양쪽 손 일러스트 (기존 앱의 손가락 가이드 재현) */
+    .hand-guide {
+      position: absolute;
+      bottom: -12px;
+      width: 170px;
+      height: 245px;
+      z-index: 15;
+      pointer-events: none;
+      transition: filter 0.4s ease, transform 0.2s ease;
+    }
+    .hand-guide.left { left: -16px; }
+    .hand-guide.right { right: -16px; transform: scaleX(-1); }
+
+    /* 손가락 활성 하이라이트 (우측 검지 등) */
+    .finger-highlight {
+      transition: opacity 0.2s ease;
+    }
+
+    /* 빨간 네모 가이드라인 토글 */
+    .red-box-guide {
+      position: absolute;
+      left: 11%;
+      right: 11%;
+      top: 16px;
+      bottom: 10px;
+      border: 2.5px dashed rgba(239, 68, 68, 0.75);
+      border-radius: 12px;
+      z-index: 30;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s;
+    }
+    .red-box-guide.visible { opacity: 1; }
+    .red-box-guide::after {
+      content: '테마 적용 타겟 영역 (Stage Viewport)';
+      position: absolute;
+      top: -11px;
+      left: 12px;
+      background: #ef4444;
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 8px;
+      border-radius: 4px;
+    }
+
+    /* 스테이지 배경 레이어 (테마별) */
+    .stage-backdrop {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      overflow: hidden;
+      transition: all 0.45s ease;
+    }
+
+    /* 테마별 배경 스타일 */
+    /* 0. Original (현재 앱) */
+    .bg-original { background: #ffffff; }
+
+    /* 1. Cozy Desk & Ink */
+    .bg-cozy {
+      background:
+        radial-gradient(circle at 50% 0%, rgba(254, 243, 199, 0.85) 0%, rgba(254, 243, 199, 0) 60%),
+        linear-gradient(180deg, #fbf7ef 0%, #f4ebd9 100%);
+    }
+    .bg-cozy::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-image: radial-gradient(rgba(180, 148, 108, 0.14) 1px, transparent 1px);
+      background-size: 22px 22px;
+    }
+    .bg-cozy::after {
+      content: '';
+      position: absolute;
+      bottom: 0;
+      left: 0; right: 0;
+      height: 16px;
+      background: linear-gradient(180deg, #d6b892 0%, #b89164 100%);
+      border-top: 2px solid #e7d3b7;
+      box-shadow: 0 -4px 12px rgba(120, 82, 40, 0.12);
+    }
+
+    /* 2. Neon Cyber Rhythm */
+    .bg-cyber {
+      background: radial-gradient(circle at 50% 35%, #1e1b4b 0%, #090d1f 65%, #050711 100%);
+    }
+    .bg-cyber .cyber-grid {
+      position: absolute;
+      left: -20%; right: -20%; bottom: -40px;
+      height: 180px;
+      background-image:
+        linear-gradient(to right, rgba(34, 211, 238, 0.22) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(236, 72, 153, 0.22) 1px, transparent 1px);
+      background-size: 42px 28px;
+      transform: perspective(360px) rotateX(62deg);
+      transform-origin: bottom center;
+      animation: gridScroll 3s linear infinite;
+    }
+    .bg-cyber.pulse .cyber-grid {
+      filter: brightness(1.65);
+    }
+    .bg-cyber::after {
+      content: '';
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, transparent, #22d3ee, #ec4899, #22d3ee, transparent);
+      box-shadow: 0 0 16px #22d3ee;
+    }
+
+    /* 3. Sky Garden & Cloud Post */
+    .bg-sky {
+      background: linear-gradient(180deg, #bae6fd 0%, #e0f2fe 58%, #fef9c3 100%);
+    }
+    .bg-sky .cloud {
+      position: absolute;
+      background: rgba(255, 255, 255, 0.85);
+      border-radius: 999px;
+      filter: blur(0.5px);
+      animation: floatCloud 18s linear infinite;
+    }
+    .bg-sky .cloud-hill {
+      position: absolute;
+      bottom: -24px; left: -5%; right: -5%;
+      height: 52px;
+      background: #ffffff;
+      border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+      box-shadow: 0 -8px 25px rgba(186, 230, 253, 0.7);
+    }
+
+    /* 4. Pixel Quest RPG */
+    .bg-pixel {
+      background: linear-gradient(180deg, #1e1b2e 0%, #2d2647 72%, #233b2e 72%, #1a2e23 100%);
+    }
+    .bg-pixel .pixel-stars {
+      position: absolute;
+      inset: 0;
+      background-image:
+        radial-gradient(2px 2px at 15% 22%, #fde047 100%, transparent),
+        radial-gradient(2px 2px at 38% 15%, #ffffff 100%, transparent),
+        radial-gradient(2px 2px at 66% 28%, #93c5fd 100%, transparent),
+        radial-gradient(2px 2px at 84% 18%, #fde047 100%, transparent);
+    }
+    .bg-pixel .pixel-ground {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 24px;
+      background: repeating-linear-gradient(
+        90deg,
+        #4ade80 0px, #4ade80 16px,
+        #22c55e 16px, #22c55e 32px
+      );
+      border-top: 4px solid #86efac;
+    }
+
+    /* 5. Lo-Fi Beat & Keys */
+    .bg-lofi {
+      background: linear-gradient(180deg, #1f1638 0%, #3b1d52 55%, #2a183b 100%);
+    }
+    .bg-lofi .lofi-glow {
+      position: absolute;
+      width: 340px; height: 340px;
+      top: -120px; left: 50%; transform: translateX(-50%);
+      background: radial-gradient(circle, rgba(244, 114, 182, 0.25) 0%, transparent 70%);
+    }
+    .bg-lofi .eq-bars {
+      position: absolute;
+      bottom: 0; left: 14%; right: 14%;
+      height: 46px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 4px;
+      opacity: 0.45;
+    }
+    .bg-lofi .eq-bar {
+      flex: 1;
+      background: linear-gradient(180deg, #f472b6, #a78bfa);
+      border-radius: 3px 3px 0 0;
+      height: 8px;
+      transition: height 0.14s ease;
+    }
+
+    /* ========== 테마별 Diegetic HUD (리듬/콤보/캐릭터) ========== */
+    .stage-hud {
+      position: absolute;
+      top: 16px;
+      left: 16%;
+      right: 16%;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+    .hud-pill {
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.25s ease;
+    }
+    .hud-pill.bump { transform: scale(1.14); }
+
+    /* 픽셀 용사 미니 캐릭터 (RPG HUD용) */
+    .pixel-hero-track {
+      position: absolute;
+      bottom: 24px;
+      left: 16%;
+      right: 16%;
+      height: 34px;
+      z-index: 18;
+      display: none;
+      align-items: flex-end;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+    .pixel-hero-track.active { display: flex; }
+    .pixel-hero {
+      font-size: 22px;
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+      filter: drop-shadow(0 2px 0 rgba(0,0,0,0.5));
+    }
+    .pixel-hero.hop { transform: translateY(-14px) scale(1.1); }
+
+    /* ========== 문제 카드 트랙 영역 ========== */
+    .cards-stage {
+      position: relative;
+      z-index: 12;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 0 20px;
+      height: 160px;
+      margin-top: 12px;
+    }
+
+    /* 완료된 글자 알약 */
+    .done-slot-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 140px;
+      justify-content: flex-end;
+    }
+
+    .done-card {
+      padding: 8px 20px;
+      font-size: 20px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      animation: popInDone 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+      transition: all 0.3s ease;
+    }
+
+    /* 현재 문제 카드 */
+    .current-card {
+      min-width: 102px;
+      height: 118px;
+      padding: 0 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      position: relative;
+      transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), all 0.3s ease;
+    }
+    .current-card.hit {
+      transform: scale(1.06) translateY(-3px);
+    }
+    .current-card .char-text {
+      font-size: 38px;
+      font-weight: 800;
+      line-height: 1.1;
+      transition: color 0.2s;
+    }
+
+    /* 다음 문제 카드 */
+    .next-card {
+      min-width: 96px;
+      height: 110px;
+      padding: 0 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 32px;
+      font-weight: 700;
+      opacity: 0.85;
+      transition: all 0.3s ease;
+    }
+
+    /* 자모 진행 점 */
+    .jamo-dots {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .jamo-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .jamo-dot.filled {
+      transform: scale(1.2);
+    }
+
+    /* ----- 카드 스타일 변형 (5종 + 오리지널) ----- */
+    /* Original */
+    .card-style-original .done-card {
+      background: #ecfdf5;
+      border: 2px solid #10b981;
+      color: #065f46;
+      border-radius: 999px;
+    }
+    .card-style-original .current-card {
+      background: #ffffff;
+      border: 3px solid #facc15;
+      border-radius: 22px;
+      box-shadow: 0 8px 24px rgba(250, 204, 21, 0.25);
+    }
+    .card-style-original .current-card .char-text { color: #cbd5e1; }
+    .card-style-original .next-card {
+      background: #ffffff;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 20px;
+      color: #64748b;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+    }
+    .card-style-original .jamo-dot { background: #e2e8f0; }
+    .card-style-original .jamo-dot.filled { background: #10b981; }
+
+    /* 1. Cozy Letterpress Paper */
+    .card-style-cozy .done-card {
+      background: #fef3c7;
+      border: 2px solid #d97706;
+      color: #92400e;
+      border-radius: 10px;
+      box-shadow: 2px 3px 0 #d97706;
+      font-family: 'Gaegu', sans-serif;
+      font-size: 24px;
+    }
+    .card-style-cozy .current-card {
+      background: #fffdf7;
+      border: 2.5px solid #92400e;
+      border-radius: 14px;
+      box-shadow: 0 10px 25px rgba(120, 82, 40, 0.16), 4px 5px 0 #d6b892;
+    }
+    .card-style-cozy .current-card::before {
+      content: '';
+      position: absolute;
+      top: 6px; left: 6px; right: 6px; bottom: 6px;
+      border: 1px dashed rgba(146, 64, 14, 0.25);
+      border-radius: 9px;
+      pointer-events: none;
+    }
+    .card-style-cozy .current-card .char-text { color: #78350f; }
+    .card-style-cozy .next-card {
+      background: #faf3e5;
+      border: 1.5px solid #d6b892;
+      border-radius: 14px;
+      color: #a16207;
+      opacity: 0.72;
+    }
+    .card-style-cozy .jamo-dot { background: #e7d3b7; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); }
+    .card-style-cozy .jamo-dot.filled { background: #0f766e; transform: rotate(-45deg) scale(1.25); }
+
+    /* 2. Neon Cyber Glass */
+    .card-style-cyber .done-card {
+      background: rgba(16, 185, 129, 0.16);
+      border: 1.5px solid #34d399;
+      color: #6ee7b7;
+      border-radius: 8px;
+      box-shadow: 0 0 14px rgba(52, 211, 153, 0.35);
+      font-family: 'Orbitron', 'Noto Sans KR', sans-serif;
+    }
+    .card-style-cyber .current-card {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(10px);
+      border: 2px solid #22d3ee;
+      border-radius: 16px;
+      box-shadow: 0 0 26px rgba(34, 211, 238, 0.45), inset 0 0 14px rgba(34, 211, 238, 0.15);
+    }
+    .card-style-cyber .current-card .char-text {
+      color: #f0f9ff;
+      text-shadow: 0 0 12px rgba(34, 211, 238, 0.8);
+    }
+    .card-style-cyber .next-card {
+      background: rgba(30, 41, 59, 0.6);
+      border: 1px solid rgba(236, 72, 153, 0.45);
+      border-radius: 14px;
+      color: #f472b6;
+    }
+    .card-style-cyber .jamo-dot {
+      width: 12px; height: 5px; border-radius: 3px;
+      background: rgba(148, 163, 184, 0.3);
+    }
+    .card-style-cyber .jamo-dot.filled {
+      background: #22d3ee;
+      box-shadow: 0 0 8px #22d3ee;
+    }
+
+    /* 3. Sky Cloud & Stamp */
+    .card-style-sky .done-card {
+      background: #ffffff;
+      border: 2px solid #38bdf8;
+      color: #0284c7;
+      border-radius: 999px;
+      box-shadow: 0 4px 12px rgba(56, 189, 248, 0.25);
+    }
+    .card-style-sky .current-card {
+      background: #ffffff;
+      border: 3px solid #fb7185;
+      border-radius: 28px;
+      box-shadow: 0 12px 28px rgba(251, 113, 133, 0.22);
+    }
+    .card-style-sky .current-card .char-text { color: #334155; }
+    .card-style-sky .next-card {
+      background: rgba(255, 255, 255, 0.78);
+      border: 2px dashed #7dd3fc;
+      border-radius: 26px;
+      color: #0369a1;
+    }
+    .card-style-sky .jamo-dot { background: #bae6fd; width: 9px; height: 9px; }
+    .card-style-sky .jamo-dot.filled { background: #fb7185; }
+
+    /* 4. Pixel RPG Box */
+    .card-style-pixel .done-card {
+      background: #14532d;
+      border: 3px solid #4ade80;
+      color: #bbf7d0;
+      border-radius: 0;
+      box-shadow: 4px 4px 0 #052e16;
+    }
+    .card-style-pixel .current-card {
+      background: #1e1b4b;
+      border: 4px solid #facc15;
+      border-radius: 0;
+      box-shadow: 6px 6px 0 #000000, inset 0 0 0 2px #713f12;
+    }
+    .card-style-pixel .current-card .char-text { color: #fef08a; }
+    .card-style-pixel .next-card {
+      background: #312e81;
+      border: 3px solid #818cf8;
+      border-radius: 0;
+      color: #c7d2fe;
+      box-shadow: 4px 4px 0 #000000;
+    }
+    .card-style-pixel .jamo-dot {
+      width: 9px; height: 9px; border-radius: 0;
+      background: #475569;
+    }
+    .card-style-pixel .jamo-dot.filled {
+      background: #4ade80;
+      box-shadow: 0 0 0 1px #14532d;
+    }
+
+    /* 5. Lo-Fi Beat Pad */
+    .card-style-lofi .done-card {
+      background: rgba(167, 139, 250, 0.22);
+      border: 1.5px solid #c084fc;
+      color: #f3e8ff;
+      border-radius: 12px;
+    }
+    .card-style-lofi .current-card {
+      background: linear-gradient(145deg, #2e1a47, #1f1135);
+      border: 2.5px solid #f472b6;
+      border-radius: 20px;
+      box-shadow: 0 12px 30px rgba(244, 114, 182, 0.28);
+    }
+    .card-style-lofi .current-card .char-text { color: #fdf2f8; }
+    .card-style-lofi .next-card {
+      background: rgba(46, 26, 71, 0.65);
+      border: 1.5px solid rgba(192, 132, 252, 0.35);
+      border-radius: 18px;
+      color: #d8b4fe;
+    }
+    .card-style-lofi .jamo-dot {
+      width: 6px; height: 12px; border-radius: 3px;
+      background: rgba(216, 180, 254, 0.28);
+    }
+    .card-style-lofi .jamo-dot.filled {
+      height: 16px;
+      background: #f472b6;
+    }
+
+    /* 파티클 캔버스/레이어 */
+    .vfx-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 25;
+      overflow: hidden;
+    }
+    .particle {
+      position: absolute;
+      pointer-events: none;
+      font-weight: 800;
+      animation: particleFly 0.75s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .floating-callout {
+      position: absolute;
+      font-size: 14px;
+      font-weight: 900;
+      pointer-events: none;
+      animation: floatUpFade 0.75s ease-out forwards;
+    }
+
+    /* ========== 하단 파스텔 키보드 (기존 앱 재현) ========== */
+    .keyboard-mock {
+      background: #f8fafc;
+      border-top: 1px solid #e2e8f0;
+      padding: 12px 18px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 10;
+      position: relative;
+    }
+    .kb-row {
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+    }
+    .kb-key {
+      height: 38px;
+      min-width: 44px;
+      flex: 1;
+      max-width: 56px;
+      border-radius: 8px;
+      border: 1px solid #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 700;
+      color: #475569;
+      box-shadow: 0 2px 0 #e2e8f0;
+      transition: transform 0.08s;
+    }
+    .kb-key.wide { max-width: 86px; flex: 1.5; background: #e0f2fe !important; }
+    .kb-key.pressed { transform: translateY(2px); box-shadow: none; filter: brightness(0.92); }
+    .kb-c1 { background: #f1f5f9; }
+    .kb-c2 { background: #ecfdf5; }
+    .kb-c3 { background: #fef9c3; }
+    .kb-c4 { background: #fee2e2; }
+    .kb-c5 { background: #ffedd5; }
+
+    /* ========== 오른쪽: 믹서 & 분석 패널 ========== */
+    .mixer-panel {
+      background: #1e293b;
+      border-left: 1px solid #334155;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      overflow-y: auto;
+    }
+    .mixer-section {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .mixer-section h3 {
+      font-size: 13px;
+      font-weight: 700;
+      color: #f8fafc;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .mixer-row {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-bottom: 10px;
+    }
+    .mixer-row:last-child { margin-bottom: 0; }
+    .mixer-row label {
+      font-size: 11px;
+      color: #94a3b8;
+      font-weight: 600;
+    }
+    .mixer-row select {
+      background: #1e293b;
+      color: #f1f5f9;
+      border: 1px solid #475569;
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      outline: none;
+      cursor: pointer;
+    }
+    .mixer-row select:focus { border-color: #3b82f6; }
+
+    .ux-insight-box {
+      font-size: 12px;
+      line-height: 1.55;
+      color: #cbd5e1;
+    }
+    .ux-insight-box strong { color: #38bdf8; }
+    .ux-tag {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(56, 189, 248, 0.15);
+      color: #38bdf8;
+      margin-bottom: 6px;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: #cbd5e1;
+      padding: 4px 0;
+    }
+
+    .hint-footer {
+      margin-top: 14px;
+      font-size: 12px;
+      color: #94a3b8;
+      text-align: center;
+    }
+    .hint-footer kbd {
+      background: #1e293b;
+      border: 1px solid #475569;
+      padding: 2px 6px;
+      border-radius: 4px;
+      color: #e2e8f0;
+      font-family: monospace;
+    }
+
+    /* 애니메이션 */
+    @keyframes popInDone {
+      0% { transform: scale(0.65); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    @keyframes gridScroll {
+      0% { background-position: 0 0; }
+      100% { background-position: 0 28px; }
+    }
+    @keyframes floatCloud {
+      0% { transform: translateX(-120px); }
+      100% { transform: translateX(1050px); }
+    }
+    @keyframes particleFly {
+      0% { transform: translate(0, 0) scale(1); opacity: 1; }
+      100% { transform: translate(var(--tx), var(--ty)) scale(0.2) rotate(var(--rot)); opacity: 0; }
+    }
+    @keyframes floatUpFade {
+      0% { transform: translateY(0) scale(0.8); opacity: 1; }
+      100% { transform: translateY(-42px) scale(1.15); opacity: 0; }
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 rgba(99, 102, 241, 0.4); }
+      50% { box-shadow: 0 0 14px rgba(99, 102, 241, 0.8); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 상단 프리셋 선택 바 -->
+  <header class="studio-header">
+    <div class="studio-title">
+      <span class="studio-badge">UI/UX PROTOTYPE STUDIO</span>
+      <h1>문제 카드 스테이지 테마 5종 & 요소 조합기</h1>
+    </div>
+    <div class="preset-tabs" id="presetTabs">
+      <button class="preset-btn" data-preset="original">⚪ 현재 기본</button>
+      <button class="preset-btn active" data-preset="cozy">📜 1. 코지 서재</button>
+      <button class="preset-btn" data-preset="cyber">⚡ 2. 네온 사이버</button>
+      <button class="preset-btn" data-preset="sky">☁️ 3. 하늘 우체국</button>
+      <button class="preset-btn" data-preset="pixel">👾 4. 픽셀 RPG</button>
+      <button class="preset-btn" data-preset="lofi">🎧 5. Lo-Fi 비트</button>
+    </div>
+  </header>
+
+  <main class="studio-body">
+    <!-- 왼쪽: 실제 화면 프리뷰 -->
+    <section class="preview-area">
+      <div class="app-frame">
+        <!-- 앱 상단 컨트롤 -->
+        <div class="app-topbar">
+          <span>한글 낱말 연습 · 자리 익히기</span>
+          <div class="app-topbar-actions">
+            <button class="sim-btn" id="btnToggleRedBox">빨간 네모 영역 표시</button>
+            <button class="sim-btn primary" id="btnHitStep">1타 입력 테스트 (아무 키)</button>
+            <button class="sim-btn" id="btnAutoPlay">▶ 자동 시연</button>
+          </div>
+        </div>
+
+        <!-- 스테이지 + 손 가이드 영역 -->
+        <div class="stage-wrapper" id="stageWrapper">
+          <!-- 배경 레이어 -->
+          <div class="stage-backdrop bg-cozy" id="stageBackdrop"></div>
+
+          <!-- 빨간 네모 가이드라인 -->
+          <div class="red-box-guide" id="redBoxGuide"></div>
+
+          <!-- 테마별 Diegetic HUD -->
+          <div class="stage-hud" id="stageHud">
+            <div class="hud-pill" id="hudLeft">🔥 0 COMBO</div>
+            <div class="hud-pill" id="hudRight">✨ 120 WPM</div>
+          </div>
+
+          <!-- 픽셀 RPG 트랙 -->
+          <div class="pixel-hero-track" id="pixelTrack">
+            <span class="pixel-hero" id="pixelHero">🧙‍♂️</span>
+            <span style="font-size: 20px;">👾</span>
+          </div>
+
+          <!-- 좌측 손가락 가이드 -->
+          <svg class="hand-guide left" id="handLeft" viewBox="0 0 180 260" fill="none">
+            <path d="M22 250 C16 200 12 165 18 135 C22 115 36 112 42 132 L48 165 L48 75 C48 56 68 56 68 75 L72 155 L78 48 C78 28 100 28 100 48 L100 155 L112 62 C114 42 136 44 134 64 L126 168 L146 152 C158 142 172 154 162 170 C148 195 128 220 118 250 Z" fill="#FDE2CC" stroke="#D9A782" stroke-width="3"/>
+          </svg>
+
+          <!-- 우측 손가락 가이드 (검지 하이라이트 포함) -->
+          <svg class="hand-guide right" id="handRight" viewBox="0 0 180 260" fill="none">
+            <defs>
+              <radialGradient id="fingerGlow" cx="50%" cy="30%" r="50%">
+                <stop offset="0%" stop-color="#FF5A5F" stop-opacity="0.65"/>
+                <stop offset="100%" stop-color="#FF5A5F" stop-opacity="0"/>
+              </radialGradient>
+            </defs>
+            <path d="M22 250 C16 200 12 165 18 135 C22 115 36 112 42 132 L48 165 L48 75 C48 56 68 56 68 75 L72 155 L78 48 C78 28 100 28 100 48 L100 155 L112 62 C114 42 136 44 134 64 L126 168 L146 152 C158 142 172 154 162 170 C148 195 128 220 118 250 Z" fill="#FDE2CC" stroke="#D9A782" stroke-width="3"/>
+            <ellipse class="finger-highlight" cx="123" cy="78" rx="16" ry="30" fill="url(#fingerGlow)"/>
+          </svg>
+
+          <!-- 문제 카드 스테이지 -->
+          <div class="cards-stage card-style-cozy" id="cardsStage">
+            <div class="done-slot-group" id="doneGroup">
+              <div class="done-card">머</div>
+              <div class="done-card">보</div>
+            </div>
+            <div class="current-card" id="currentCard">
+              <span class="char-text" id="currentChar">모</span>
+              <div class="jamo-dots" id="jamoDots"></div>
+            </div>
+            <div class="next-card" id="nextCard">바</div>
+          </div>
+
+          <!-- 파티클/타격 VFX 레이어 -->
+          <div class="vfx-layer" id="vfxLayer"></div>
+        </div>
+
+        <!-- 하단 파스텔 키보드 -->
+        <div class="keyboard-mock" id="keyboardMock">
+          <div class="kb-row">
+            <div class="kb-key kb-c1">1</div><div class="kb-key kb-c2">2</div>
+            <div class="kb-key kb-c3">3</div><div class="kb-key kb-c4">4</div>
+            <div class="kb-key kb-c5">5</div><div class="kb-key kb-c4">6</div>
+            <div class="kb-key kb-c3">7</div><div class="kb-key kb-c2">8</div>
+            <div class="kb-key kb-c1">9</div><div class="kb-key kb-c1">0</div>
+            <div class="kb-key kb-c1">-</div><div class="kb-key kb-c1">=</div>
+            <div class="kb-key wide">지우기</div>
+          </div>
+          <div class="kb-row">
+            <div class="kb-key kb-c1">ㅂ</div><div class="kb-key kb-c2">ㅈ</div>
+            <div class="kb-key kb-c3">ㄷ</div><div class="kb-key kb-c4">ㄱ</div>
+            <div class="kb-key kb-c5">ㅅ</div><div class="kb-key kb-c4">ㅛ</div>
+            <div class="kb-key kb-c3">ㅕ</div><div class="kb-key kb-c2">ㅑ</div>
+            <div class="kb-key kb-c1">ㅐ</div><div class="kb-key kb-c1">ㅔ</div>
+            <div class="kb-key kb-c1">[</div><div class="kb-key kb-c1">]</div>
+          </div>
+        </div>
+      </div>
+
+      <p class="hint-footer">
+        💡 키보드 아무 키나 누르거나 <kbd>Space</kbd>를 눌러 타격감·파티클·슬라이드 전환을 직접 테스트해보세요!
+      </p>
+    </section>
+
+    <!-- 오른쪽: 요소별 커스텀 조합기 + 전문가 노트 -->
+    <aside class="mixer-panel">
+      <div class="mixer-section">
+        <h3>
+          <span>🎛️ 테마 요소 믹스 & 매치</span>
+          <span style="font-size:11px; color:#60a5fa; font-weight:600;">조합 가능</span>
+        </h3>
+        <div class="mixer-row">
+          <label>1. 스테이지 배경 (Backdrop & Depth)</label>
+          <select id="mixBg">
+            <option value="original">기본 흰색 (Original)</option>
+            <option value="cozy" selected>1. 코지 서재 & 한지 책상</option>
+            <option value="cyber">2. 네온 사이버 그리드</option>
+            <option value="sky">3. 하늘 정원 & 뭉게구름</option>
+            <option value="pixel">4. 레트로 픽셀 던전</option>
+            <option value="lofi">5. Lo-Fi 야경 & 이퀄라이저</option>
+          </select>
+        </div>
+        <div class="mixer-row">
+          <label>2. 문제 카드 조형 (Material & Shape)</label>
+          <select id="mixCard">
+            <option value="original">기본 노랑/민트 카드</option>
+            <option value="cozy" selected>1. 레터프레스 종이 & 도장</option>
+            <option value="cyber">2. 다크 글래스 & 네온 테두리</option>
+            <option value="sky">3. 폭신한 구름 우표 카드</option>
+            <option value="pixel">4. 8비트 RPG 대화창</option>
+            <option value="lofi">5. 신디사이저 비트 패드</option>
+          </select>
+        </div>
+        <div class="mixer-row">
+          <label>3. 타격 VFX & 파티클 (Game Feel)</label>
+          <select id="mixVfx">
+            <option value="original">없음 (정적 전환)</option>
+            <option value="cozy" selected>1. 금빛 잉크 방울 & 완료 스탬프</option>
+            <option value="cyber">2. 시안/마젠타 스파크 & 펄스</option>
+            <option value="sky">3. 꽃잎/별 반짝이 흩날림</option>
+            <option value="pixel">4. HIT! 타격 텍스트 & 코인</option>
+            <option value="lofi">5. 음표 멜로디 버스트</option>
+          </select>
+        </div>
+        <div class="mixer-row">
+          <label>4. 콤보 & 진행 HUD (Diegetic UI)</label>
+          <select id="mixHud">
+            <option value="original">숨김 (기본)</option>
+            <option value="cozy" selected>1. 서재 만년필 배지</option>
+            <option value="cyber">2. 사이버 콤보 부스터</option>
+            <option value="sky">3. 우체국 소인 카운터</option>
+            <option value="pixel">4. 미니 용사 전진 트랙</option>
+            <option value="lofi">5. BPM & 비트 웨이브</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="mixer-section">
+        <h3>🖐️ 손가락 & 배경 조화 옵션</h3>
+        <div class="toggle-row">
+          <span>다크 배경 시 손 림라이트(조명) 보정</span>
+          <input type="checkbox" id="chkHandTint" checked />
+        </div>
+        <div class="toggle-row">
+          <span>타자 시 미세 반동 (Juice)</span>
+          <input type="checkbox" id="chkJuice" checked />
+        </div>
+      </div>
+
+      <div class="mixer-section">
+        <span class="ux-tag">GAME UI/UX DESIGN NOTE</span>
+        <div class="ux-insight-box" id="uxNote">
+          <!-- 동적 업데이트 -->
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    // 연습용 낱말 데이터 (단어, 각 글자의 자모 수)
+    const SAMPLE_CHARS = [
+      { ch: '모', jamo: 2 },
+      { ch: '바', jamo: 2 },
+      { ch: '미', jamo: 2 },
+      { ch: '소', jamo: 2 },
+      { ch: '나', jamo: 2 },
+      { ch: '라', jamo: 2 },
+      { ch: '별', jamo: 3 },
+      { ch: '빛', jamo: 3 },
+      { ch: '꿈', jamo: 3 },
+      { ch: '숲', jamo: 3 }
+    ];
+
+    const PRESETS = {
+      original: { bg: 'original', card: 'original', vfx: 'original', hud: 'original',
+        note: '<strong>현재 기본 상태:</strong> 시인성은 높지만 배경과 카드가 평면적이라 장시간 연습 시 지루함이 빨리 찾아옵니다. 양쪽 손 일러스트와 중앙 무대가 시각적으로 분리되어 있습니다.' },
+      cozy: { bg: 'cozy', card: 'cozy', vfx: 'cozy', hud: 'cozy',
+        note: '<strong>1. 코지 서재 & 만년필:</strong> 따뜻한 한지 질감과 하단 원목 책상 턱이 하단 키보드와 자연스럽게 이어집니다. 글자 완성 시 도장처럼 찍히는 완료 카드와 잉크 방울 점이 아날로그 손맛을 줍니다.' },
+      cyber: { bg: 'cyber', card: 'cyber', vfx: 'cyber', hud: 'cyber',
+        note: '<strong>2. 네온 사이버 리듬:</strong> 어두운 배경에서도 양쪽 밝은 손 일러스트가 튀지 않도록 <em>네온 림라이트</em>를 적용했습니다. 타자할 때마다 원근 그리드가 맥박치며 리듬게임 같은 속도감을 줍니다.' },
+      sky: { bg: 'sky', card: 'sky', vfx: 'sky', hud: 'sky',
+        note: '<strong>3. 하늘 정원 & 구름 우체국:</strong> 하단 구름 능선이 키보드 상단과 경계를 부드럽게 덮어주어 개방감을 줍니다. 아동/캐주얼 타겟에서 구매 전환율이 가장 높은 힐링형 패키지입니다.' },
+      pixel: { bg: 'pixel', card: 'pixel', vfx: 'pixel', hud: 'pixel',
+        note: '<strong>4. 레트로 픽셀 RPG:</strong> 글자를 완성할 때마다 하단의 미니 용사가 점프하며 슬라임과 대치합니다. <em>"연습"을 "전투/성장"으로 치환</em>하여 몰입과 성취감을 극대화합니다.' },
+      lofi: { bg: 'lofi', card: 'lofi', vfx: 'lofi', hud: 'lofi',
+        note: '<strong>5. Lo-Fi 뮤직 스튜디오:</strong> 타자 리듬에 맞춰 하단 이퀄라이저 파형이 실시간으로 반응합니다. 키보드 타이핑을 악기 연주처럼 느끼게 만드는 시청각 시너지 테마입니다.' }
+    };
+
+    let state = {
+      bg: 'cozy',
+      card: 'cozy',
+      vfx: 'cozy',
+      hud: 'cozy',
+      charIndex: 0,
+      jamoProgress: 1,
+      combo: 4,
+      doneHistory: ['머', '보'],
+      autoTimer: null
+    };
+
+    const el = {
+      backdrop: document.getElementById('stageBackdrop'),
+      cardsStage: document.getElementById('cardsStage'),
+      doneGroup: document.getElementById('doneGroup'),
+      currentCard: document.getElementById('currentCard'),
+      currentChar: document.getElementById('currentChar'),
+      jamoDots: document.getElementById('jamoDots'),
+      nextCard: document.getElementById('nextCard'),
+      vfxLayer: document.getElementById('vfxLayer'),
+      hudLeft: document.getElementById('hudLeft'),
+      hudRight: document.getElementById('hudRight'),
+      stageHud: document.getElementById('stageHud'),
+      pixelTrack: document.getElementById('pixelTrack'),
+      pixelHero: document.getElementById('pixelHero'),
+      handLeft: document.getElementById('handLeft'),
+      handRight: document.getElementById('handRight'),
+      redBoxGuide: document.getElementById('redBoxGuide'),
+      uxNote: document.getElementById('uxNote'),
+      mixBg: document.getElementById('mixBg'),
+      mixCard: document.getElementById('mixCard'),
+      mixVfx: document.getElementById('mixVfx'),
+      mixHud: document.getElementById('mixHud'),
+      chkHandTint: document.getElementById('chkHandTint'),
+      chkJuice: document.getElementById('chkJuice')
+    };
+
+    function renderBackdrop() {
+      el.backdrop.className = 'stage-backdrop bg-' + state.bg;
+      el.backdrop.innerHTML = '';
+
+      if (state.bg === 'cyber') {
+        el.backdrop.innerHTML = '<div class="cyber-grid"></div>';
+      } else if (state.bg === 'sky') {
+        el.backdrop.innerHTML = `
+          <div class="cloud" style="width:90px;height:28px;top:36px;left:10%;animation-duration:22s;"></div>
+          <div class="cloud" style="width:130px;height:36px;top:64px;left:60%;animation-duration:28s;"></div>
+          <div class="cloud-hill"></div>
+        `;
+      } else if (state.bg === 'pixel') {
+        el.backdrop.innerHTML = '<div class="pixel-stars"></div><div class="pixel-ground"></div>';
+      } else if (state.bg === 'lofi') {
+        let bars = '';
+        for (let i = 0; i < 28; i++) bars += '<div class="eq-bar"></div>';
+        el.backdrop.innerHTML = `<div class="lofi-glow"></div><div class="eq-bars" id="eqBars">${bars}</div>`;
+      }
+
+      // 다크 테마 시 손 림라이트 보정
+      const isDark = ['cyber', 'pixel', 'lofi'].includes(state.bg);
+      if (isDark && el.chkHandTint.checked) {
+        const glowColor = state.bg === 'cyber' ? 'rgba(34,211,238,0.45)' :
+                          state.bg === 'lofi' ? 'rgba(244,114,182,0.45)' : 'rgba(250,204,21,0.35)';
+        el.handLeft.style.filter = `brightness(0.88) drop-shadow(0 0 12px ${glowColor})`;
+        el.handRight.style.filter = `brightness(0.88) drop-shadow(0 0 12px ${glowColor})`;
+      } else {
+        el.handLeft.style.filter = 'none';
+        el.handRight.style.filter = 'none';
+      }
+    }
+
+    function renderCards() {
+      el.cardsStage.className = 'cards-stage card-style-' + state.card;
+
+      const cur = SAMPLE_CHARS[state.charIndex % SAMPLE_CHARS.length];
+      const nxt = SAMPLE_CHARS[(state.charIndex + 1) % SAMPLE_CHARS.length];
+
+      el.currentChar.textContent = cur.ch;
+      el.nextCard.textContent = nxt.ch;
+
+      // 자모 진행 점
+      el.jamoDots.innerHTML = '';
+      for (let i = 0; i < cur.jamo; i++) {
+        const dot = document.createElement('span');
+        dot.className = 'jamo-dot' + (i < state.jamoProgress ? ' filled' : '');
+        el.jamoDots.appendChild(dot);
+      }
+
+      // 완료 카드 2개 유지
+      el.doneGroup.innerHTML = '';
+      state.doneHistory.slice(-2).forEach(ch => {
+        const d = document.createElement('div');
+        d.className = 'done-card';
+        d.textContent = ch;
+        el.doneGroup.appendChild(d);
+      });
+    }
+
+    function renderHud() {
+      el.pixelTrack.classList.toggle('active', state.hud === 'pixel');
+
+      if (state.hud === 'original') {
+        el.stageHud.style.opacity = '0';
+        return;
+      }
+      el.stageHud.style.opacity = '1';
+
+      const styles = {
+        cozy: { bg: 'rgba(255,253,247,0.9)', color: '#78350f', border: '1px solid #d6b892', left: `✒️ ${state.combo} 글자 완성`, right: '📖 집중 모드' },
+        cyber: { bg: 'rgba(15,23,42,0.8)', color: '#22d3ee', border: '1px solid #22d3ee', left: `⚡ ${state.combo} COMBO`, right: 'SYNC 98%' },
+        sky: { bg: 'rgba(255,255,255,0.85)', color: '#0369a1', border: '1px solid #7dd3fc', left: `💌 ${state.combo}통 발송`, right: '☁️ 맑음' },
+        pixel: { bg: '#1e1b4b', color: '#facc15', border: '2px solid #facc15', left: `⚔️ ${state.combo} HIT`, right: `EXP +${state.combo * 10}` },
+        lofi: { bg: 'rgba(46,26,71,0.85)', color: '#f472b6', border: '1px solid #c084fc', left: `🎵 ${state.combo} BEAT`, right: '🎧 Lo-Fi 92 BPM' }
+      };
+      const s = styles[state.hud];
+      [el.hudLeft, el.hudRight].forEach(pill => {
+        pill.style.background = s.bg;
+        pill.style.color = s.color;
+        pill.style.border = s.border;
+      });
+      el.hudLeft.textContent = s.left;
+      el.hudRight.textContent = s.right;
+    }
+
+    function spawnVfx(isComplete) {
+      if (state.vfx === 'original') return;
+
+      const rect = el.currentCard.getBoundingClientRect();
+      const stageRect = el.vfxLayer.getBoundingClientRect();
+      const cx = rect.left - stageRect.left + rect.width / 2;
+      const cy = rect.top - stageRect.top + rect.height / 2;
+
+      const count = isComplete ? 10 : 3;
+      const palettes = {
+        cozy: ['✦', '•', '🍂'],
+        cyber: ['⚡', '◆', '▪'],
+        sky: ['🌸', '✨', '☁️'],
+        pixel: ['★', '🪙', '▪'],
+        lofi: ['♪', '♫', '✦']
+      };
+      const colors = {
+        cozy: ['#d97706', '#0f766e', '#f59e0b'],
+        cyber: ['#22d3ee', '#ec4899', '#a855f7'],
+        sky: ['#fb7185', '#38bdf8', '#facc15'],
+        pixel: ['#4ade80', '#facc15', '#60a5fa'],
+        lofi: ['#f472b6', '#c084fc', '#38bdf8']
+      };
+
+      const chars = palettes[state.vfx];
+      const cols = colors[state.vfx];
+
+      for (let i = 0; i < count; i++) {
+        const p = document.createElement('span');
+        p.className = 'particle';
+        p.textContent = chars[i % chars.length];
+        p.style.left = cx + 'px';
+        p.style.top = cy + 'px';
+        p.style.fontSize = (isComplete ? 15 : 11) + 'px';
+        p.style.color = cols[i % cols.length];
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.5;
+        const dist = isComplete ? 55 + Math.random() * 45 : 22 + Math.random() * 18;
+        p.style.setProperty('--tx', Math.cos(angle) * dist + 'px');
+        p.style.setProperty('--ty', Math.sin(angle) * dist + 'px');
+        p.style.setProperty('--rot', (Math.random() * 180 - 90) + 'deg');
+        el.vfxLayer.appendChild(p);
+        setTimeout(() => p.remove(), 760);
+      }
+
+      if (isComplete) {
+        const callout = document.createElement('span');
+        callout.className = 'floating-callout';
+        callout.style.left = (cx - 24) + 'px';
+        callout.style.top = (cy - 40) + 'px';
+        callout.style.color = cols[0];
+        callout.textContent = state.vfx === 'pixel' ? 'HIT!' :
+                              state.vfx === 'cyber' ? 'PERFECT' :
+                              state.vfx === 'lofi' ? 'GROOVE♪' :
+                              state.vfx === 'sky' ? '발송!' : '좋아요!';
+        el.vfxLayer.appendChild(callout);
+        setTimeout(() => callout.remove(), 760);
+      }
+    }
+
+    function triggerHit() {
+      const cur = SAMPLE_CHARS[state.charIndex % SAMPLE_CHARS.length];
+      state.jamoProgress++;
+
+      // 키보드 랜덤 키 눌림 효과
+      const keys = document.querySelectorAll('.kb-key');
+      const rk = keys[Math.floor(Math.random() * keys.length)];
+      rk.classList.add('pressed');
+      setTimeout(() => rk.classList.remove('pressed'), 120);
+
+      // Lo-Fi 이퀄라이저 반응
+      const eqBars = document.querySelectorAll('.eq-bar');
+      eqBars.forEach(b => {
+        b.style.height = (8 + Math.random() * 34) + 'px';
+      });
+
+      // 사이버 그리드 맥박
+      if (state.bg === 'cyber') {
+        el.backdrop.classList.add('pulse');
+        setTimeout(() => el.backdrop.classList.remove('pulse'), 140);
+      }
+
+      // 카드 타격 반동
+      if (el.chkJuice.checked) {
+        el.currentCard.classList.add('hit');
+        setTimeout(() => el.currentCard.classList.remove('hit'), 120);
+      }
+
+      if (state.jamoProgress >= cur.jamo) {
+        // 글자 완성!
+        state.doneHistory.push(cur.ch);
+        state.charIndex++;
+        state.jamoProgress = 0;
+        state.combo++;
+        spawnVfx(true);
+
+        if (state.hud === 'pixel') {
+          el.pixelHero.classList.add('hop');
+          setTimeout(() => el.pixelHero.classList.remove('hop'), 220);
+        }
+        el.hudLeft.classList.add('bump');
+        setTimeout(() => el.hudLeft.classList.remove('bump'), 200);
+      } else {
+        spawnVfx(false);
+      }
+
+      renderCards();
+      renderHud();
+    }
+
+    function applyPreset(name) {
+      const p = PRESETS[name];
+      state.bg = p.bg;
+      state.card = p.card;
+      state.vfx = p.vfx;
+      state.hud = p.hud;
+
+      el.mixBg.value = p.bg;
+      el.mixCard.value = p.card;
+      el.mixVfx.value = p.vfx;
+      el.mixHud.value = p.hud;
+      el.uxNote.innerHTML = p.note;
+
+      document.querySelectorAll('.preset-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.preset === name);
+      });
+
+      renderAll();
+    }
+
+    function renderAll() {
+      renderBackdrop();
+      renderCards();
+      renderHud();
+    }
+
+    // 이벤트 바인딩
+    document.getElementById('presetTabs').addEventListener('click', (e) => {
+      const btn = e.target.closest('.preset-btn');
+      if (btn) applyPreset(btn.dataset.preset);
+    });
+
+    [el.mixBg, el.mixCard, el.mixVfx, el.mixHud].forEach(sel => {
+      sel.addEventListener('change', () => {
+        state.bg = el.mixBg.value;
+        state.card = el.mixCard.value;
+        state.vfx = el.mixVfx.value;
+        state.hud = el.mixHud.value;
+        document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+        el.uxNote.innerHTML = '<strong>커스텀 조합 모드:</strong> 선택한 4가지 레이어(배경·카드·VFX·HUD)가 실시간으로 결합되었습니다. 가장 잘 어울리는 조합을 찾아 실제 앱에 패키징할 수 있습니다.';
+        renderAll();
+      });
+    });
+
+    el.chkHandTint.addEventListener('change', renderBackdrop);
+    document.getElementById('btnHitStep').addEventListener('click', triggerHit);
+
+    document.getElementById('btnToggleRedBox').addEventListener('click', () => {
+      el.redBoxGuide.classList.toggle('visible');
+    });
+
+    document.getElementById('btnAutoPlay').addEventListener('click', function() {
+      if (state.autoTimer) {
+        clearInterval(state.autoTimer);
+        state.autoTimer = null;
+        this.textContent = '▶ 자동 시연';
+        this.classList.remove('auto-on');
+      } else {
+        this.textContent = '⏸ 시연 중지';
+        this.classList.add('auto-on');
+        state.autoTimer = setInterval(triggerHit, 420);
+      }
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+      if (e.code === 'Space') e.preventDefault();
+      triggerHit();
+    });
+
+    // 초기화
+    applyPreset('cozy');
+  </script>
+</body>
+</html>

@@ -108,6 +108,43 @@
   animation: pouch-bounce 0.26s cubic-bezier(0.2, 0.9, 0.3, 1);
 }
 
+@keyframes stage-grid-scroll {
+  0% { background-position: 0 0; }
+  100% { background-position: 0 28px; }
+}
+
+@keyframes stage-particle-fly {
+  0% { transform: translate(0, 0) scale(1); opacity: 1; }
+  100% { transform: translate(var(--tx, 0px), var(--ty, -40px)) scale(0.25) rotate(var(--rot, 0deg)); opacity: 0; }
+}
+
+@keyframes stage-callout-float {
+  0% { transform: translate(-50%, 0) scale(0.8); opacity: 1; }
+  100% { transform: translate(-50%, -44px) scale(1.12); opacity: 0; }
+}
+
+@keyframes stage-card-hit {
+  0% { transform: scale(1) translateY(0); }
+  40% { transform: scale(1.06) translateY(-3px); }
+  100% { transform: scale(1) translateY(0); }
+}
+
+.animate-stage-grid {
+  animation: stage-grid-scroll 3s linear infinite;
+}
+
+.animate-stage-particle {
+  animation: stage-particle-fly 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-stage-callout {
+  animation: stage-callout-float 0.78s ease-out forwards;
+}
+
+.animate-stage-card-hit {
+  animation: stage-card-hit 0.14s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-finger-shake,
   .animate-stamp-bounce,

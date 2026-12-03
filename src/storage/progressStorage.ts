@@ -13,8 +13,10 @@ export interface StudentProfile {
   acorns?: number;
   unlockedThemes?: string[];
   unlockedFonts?: string[];
+  unlockedStageThemes?: string[];
   selectedThemeId?: string;
   selectedFontId?: string;
+  selectedStageThemeId?: string;
   hasSeenBackspaceTip?: boolean;
   updatedAt: string;
 }
