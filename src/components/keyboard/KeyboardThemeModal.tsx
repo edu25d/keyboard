@@ -25,6 +25,13 @@ export interface KeyboardThemeModalProps {
   onClose: () => void;
 }
 
+interface PendingPurchase {
+  kind: 'theme' | 'font' | 'stage';
+  id: string;
+  name: string;
+  cost: number;
+}
+
 export function KeyboardThemeModal({
   isOpen,
   selectedThemeId,
@@ -41,10 +48,14 @@ export function KeyboardThemeModal({
 }: KeyboardThemeModalProps) {
   const [activeTab, setActiveTab] = useState<'theme' | 'font' | 'stage'>('theme');
   const [noticeMessage, setNoticeMessage] = useState<string | null>(null);
+  const [pendingPurchase, setPendingPurchase] = useState<PendingPurchase | null>(
+    null,
+  );
 
   useEffect(() => {
     if (!isOpen) {
       setNoticeMessage(null);
+      setPendingPurchase(null);
       return;
     }
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -59,56 +70,47 @@ export function KeyboardThemeModal({
 
   if (!isOpen) return null;
 
-  const handleThemeClick = (themeId: KeyboardThemeId, cost: number, name: string) => {
-    const isUnlocked = cost === 0 || unlockedThemeIds.has(themeId);
-    if (isUnlocked) {
-      setNoticeMessage(null);
-      onSelectTheme(themeId);
-      return;
-    }
-    if (acornCount >= cost) {
-      setNoticeMessage(`🌰 ${cost}개로 '${name}' 테마를 열었어요!`);
-      onSelectTheme(themeId);
-      return;
-    }
-    const needed = cost - acornCount;
-    setNoticeMessage(`도토리가 ${needed}개 더 필요해요!`);
-  };
-
-  const handleFontClick = (fontId: AppFontId, cost: number, name: string) => {
-    const isUnlocked = cost === 0 || unlockedFontIds.has(fontId);
-    if (isUnlocked) {
-      setNoticeMessage(null);
-      onSelectFont(fontId);
-      return;
-    }
-    if (acornCount >= cost) {
-      setNoticeMessage(`🌰 ${cost}개로 '${name}' 글꼴을 열었어요!`);
-      onSelectFont(fontId);
-      return;
-    }
-    const needed = cost - acornCount;
-    setNoticeMessage(`도토리가 ${needed}개 더 필요해요!`);
-  };
-
-  const handleStageThemeClick = (
-    stageThemeId: StageThemeId,
+  const handleItemClick = (
+    kind: PendingPurchase['kind'],
+    id: string,
     cost: number,
     name: string,
+    isUnlocked: boolean,
+    onApply: () => void,
   ) => {
-    const isUnlocked = cost === 0 || unlockedStageThemeIds.has(stageThemeId);
     if (isUnlocked) {
+      setPendingPurchase(null);
       setNoticeMessage(null);
-      onSelectStageTheme(stageThemeId);
+      onApply();
       return;
     }
+
+    setPendingPurchase({ kind, id, name, cost });
     if (acornCount >= cost) {
-      setNoticeMessage(`🌰 ${cost}개로 '${name}' 배경을 열었어요!`);
-      onSelectStageTheme(stageThemeId);
-      return;
+      setNoticeMessage(
+        `🌰 ${cost}개로 '${name}'을(를) 구입할 수 있어요. 아래 '구입하기'를 눌러 확정해 주세요.`,
+      );
+    } else {
+      const needed = cost - acornCount;
+      setNoticeMessage(`도토리가 ${needed}개 더 필요해요!`);
     }
-    const needed = cost - acornCount;
-    setNoticeMessage(`도토리가 ${needed}개 더 필요해요!`);
+  };
+
+  const handleConfirmPurchase = () => {
+    if (!pendingPurchase || acornCount < pendingPurchase.cost) return;
+
+    if (pendingPurchase.kind === 'theme') {
+      onSelectTheme(pendingPurchase.id as KeyboardThemeId);
+    } else if (pendingPurchase.kind === 'font') {
+      onSelectFont(pendingPurchase.id as AppFontId);
+    } else {
+      onSelectStageTheme(pendingPurchase.id as StageThemeId);
+    }
+
+    setNoticeMessage(
+      `🌰 ${pendingPurchase.cost}개로 '${pendingPurchase.name}'을(를) 구입하고 적용했어요!`,
+    );
+    setPendingPurchase(null);
   };
 
   return (
@@ -152,6 +154,7 @@ export function KeyboardThemeModal({
             onClick={() => {
               setActiveTab('theme');
               setNoticeMessage(null);
+              setPendingPurchase(null);
             }}
             className={[
               'flex-1 py-1.5 px-3 rounded-lg text-xs sm:text-sm font-extrabold transition-all cursor-pointer',
@@ -167,6 +170,7 @@ export function KeyboardThemeModal({
             onClick={() => {
               setActiveTab('font');
               setNoticeMessage(null);
+              setPendingPurchase(null);
             }}
             className={[
               'flex-1 py-1.5 px-3 rounded-lg text-xs sm:text-sm font-extrabold transition-all cursor-pointer',
@@ -182,6 +186,7 @@ export function KeyboardThemeModal({
             onClick={() => {
               setActiveTab('stage');
               setNoticeMessage(null);
+              setPendingPurchase(null);
             }}
             className={[
               'flex-1 py-1.5 px-3 rounded-lg text-xs sm:text-sm font-extrabold transition-all cursor-pointer',
@@ -211,21 +216,33 @@ export function KeyboardThemeModal({
               const isUnlocked =
                 theme.acornCost === 0 || unlockedThemeIds.has(theme.id);
               const canAfford = acornCount >= theme.acornCost;
+              const isPending =
+                pendingPurchase?.kind === 'theme' &&
+                pendingPurchase.id === theme.id;
 
               return (
                 <button
                   key={theme.id}
                   type="button"
                   onClick={() =>
-                    handleThemeClick(theme.id, theme.acornCost, theme.name)
+                    handleItemClick(
+                      'theme',
+                      theme.id,
+                      theme.acornCost,
+                      theme.name,
+                      isUnlocked,
+                      () => onSelectTheme(theme.id),
+                    )
                   }
                   className={[
-                    'text-left p-3.5 rounded-2xl border-2 transition-all flex flex-col gap-2',
+                    'text-left p-3.5 rounded-2xl border-2 transition-all flex flex-col gap-2 cursor-pointer',
                     isSelected
-                      ? 'border-amber-400 bg-amber-50/70 ring-2 ring-amber-200 shadow-sm cursor-pointer'
-                      : isUnlocked || canAfford
-                        ? 'border-slate-200 hover:border-amber-300 bg-white hover:bg-slate-50/70 cursor-pointer'
-                        : 'border-slate-200 bg-slate-50/60 opacity-65 cursor-not-allowed',
+                      ? 'border-amber-400 bg-amber-50/70 ring-2 ring-amber-200 shadow-sm'
+                      : isPending
+                        ? 'border-sky-400 bg-sky-50/70 ring-2 ring-sky-200 shadow-sm'
+                        : isUnlocked || canAfford
+                          ? 'border-slate-200 hover:border-amber-300 bg-white hover:bg-slate-50/70'
+                          : 'border-slate-200 bg-slate-50/60 opacity-65',
                   ].join(' ')}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -291,22 +308,34 @@ export function KeyboardThemeModal({
               const isUnlocked =
                 font.acornCost === 0 || unlockedFontIds.has(font.id);
               const canAfford = acornCount >= font.acornCost;
+              const isPending =
+                pendingPurchase?.kind === 'font' &&
+                pendingPurchase.id === font.id;
 
               return (
                 <button
                   key={font.id}
                   type="button"
                   onClick={() =>
-                    handleFontClick(font.id, font.acornCost, font.name)
+                    handleItemClick(
+                      'font',
+                      font.id,
+                      font.acornCost,
+                      font.name,
+                      isUnlocked,
+                      () => onSelectFont(font.id),
+                    )
                   }
                   style={{ fontFamily: font.fontFamily }}
                   className={[
-                    'text-left p-3.5 rounded-2xl border-2 transition-all flex flex-col gap-2',
+                    'text-left p-3.5 rounded-2xl border-2 transition-all flex flex-col gap-2 cursor-pointer',
                     isSelected
-                      ? 'border-amber-400 bg-amber-50/70 ring-2 ring-amber-200 shadow-sm cursor-pointer'
-                      : isUnlocked || canAfford
-                        ? 'border-slate-200 hover:border-amber-300 bg-white hover:bg-slate-50/70 cursor-pointer'
-                        : 'border-slate-200 bg-slate-50/60 opacity-65 cursor-not-allowed',
+                      ? 'border-amber-400 bg-amber-50/70 ring-2 ring-amber-200 shadow-sm'
+                      : isPending
+                        ? 'border-sky-400 bg-sky-50/70 ring-2 ring-sky-200 shadow-sm'
+                        : isUnlocked || canAfford
+                          ? 'border-slate-200 hover:border-amber-300 bg-white hover:bg-slate-50/70'
+                          : 'border-slate-200 bg-slate-50/60 opacity-65',
                   ].join(' ')}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -360,25 +389,33 @@ export function KeyboardThemeModal({
                 stageTheme.acornCost === 0 ||
                 unlockedStageThemeIds.has(stageTheme.id);
               const canAfford = acornCount >= stageTheme.acornCost;
+              const isPending =
+                pendingPurchase?.kind === 'stage' &&
+                pendingPurchase.id === stageTheme.id;
 
               return (
                 <button
                   key={stageTheme.id}
                   type="button"
                   onClick={() =>
-                    handleStageThemeClick(
+                    handleItemClick(
+                      'stage',
                       stageTheme.id,
                       stageTheme.acornCost,
                       stageTheme.name,
+                      isUnlocked,
+                      () => onSelectStageTheme(stageTheme.id),
                     )
                   }
                   className={[
-                    'text-left p-3.5 rounded-2xl border-2 transition-all flex flex-col gap-2',
+                    'text-left p-3.5 rounded-2xl border-2 transition-all flex flex-col gap-2 cursor-pointer',
                     isSelected
-                      ? 'border-amber-400 bg-amber-50/70 ring-2 ring-amber-200 shadow-sm cursor-pointer'
-                      : isUnlocked || canAfford
-                        ? 'border-slate-200 hover:border-amber-300 bg-white hover:bg-slate-50/70 cursor-pointer'
-                        : 'border-slate-200 bg-slate-50/60 opacity-65 cursor-not-allowed',
+                      ? 'border-amber-400 bg-amber-50/70 ring-2 ring-amber-200 shadow-sm'
+                      : isPending
+                        ? 'border-sky-400 bg-sky-50/70 ring-2 ring-sky-200 shadow-sm'
+                        : isUnlocked || canAfford
+                          ? 'border-slate-200 hover:border-amber-300 bg-white hover:bg-slate-50/70'
+                          : 'border-slate-200 bg-slate-50/60 opacity-65',
                   ].join(' ')}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -430,13 +467,31 @@ export function KeyboardThemeModal({
         )}
 
         <div className="mt-4 flex justify-end">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-extrabold shadow-sm cursor-pointer transition-colors"
-          >
-            이 설정으로 연습하기
-          </button>
+          {pendingPurchase ? (
+            <button
+              type="button"
+              onClick={handleConfirmPurchase}
+              disabled={acornCount < pendingPurchase.cost}
+              className={[
+                'px-4 py-2 rounded-xl text-sm font-extrabold shadow-sm transition-colors',
+                acornCount >= pendingPurchase.cost
+                  ? 'bg-sky-500 hover:bg-sky-600 text-white cursor-pointer'
+                  : 'bg-slate-200 text-slate-500 cursor-not-allowed',
+              ].join(' ')}
+            >
+              {acornCount >= pendingPurchase.cost
+                ? `구입하기 (🌰 ${pendingPurchase.cost})`
+                : `도토리 ${pendingPurchase.cost - acornCount}개 부족`}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-extrabold shadow-sm cursor-pointer transition-colors"
+            >
+              이 설정으로 연습하기
+            </button>
+          )}
         </div>
       </div>
     </div>

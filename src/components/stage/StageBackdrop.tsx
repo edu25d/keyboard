@@ -1,4 +1,10 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
 import {
   STAGE_HIT_CALLOUTS,
   STAGE_THEMES,
@@ -21,6 +27,142 @@ interface CalloutItem {
   color: string;
 }
 
+interface WarpStar {
+  x: number;
+  y: number;
+  px: number;
+  py: number;
+  z: number;
+  hue: string;
+}
+
+function resetWarpStar(s: Partial<WarpStar>): WarpStar {
+  const angle = Math.random() * Math.PI * 2;
+  const dist = 14 + Math.random() * 85;
+  s.x = Math.cos(angle) * dist;
+  s.y = Math.sin(angle) * dist;
+  s.px = s.x;
+  s.py = s.y;
+  s.z = 0.25 + Math.random() * 1.75;
+  s.hue =
+    Math.random() > 0.78
+      ? '#EC4899'
+      : Math.random() > 0.35
+        ? '#22D3EE'
+        : '#FFFFFF';
+  return s as WarpStar;
+}
+
+function CyberHyperdriveCanvas({
+  strokeKey,
+  completeKey,
+}: {
+  strokeKey: number;
+  completeKey: number;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const boostRef = useRef(0);
+
+  useEffect(() => {
+    if (strokeKey > 0) {
+      boostRef.current = Math.min(2.4, boostRef.current + 0.9);
+    }
+  }, [strokeKey]);
+
+  useEffect(() => {
+    if (completeKey > 0) {
+      boostRef.current = Math.min(2.8, boostRef.current + 1.4);
+    }
+  }, [completeKey]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const resize = () => {
+      const parent = canvas.parentElement;
+      if (!parent) return;
+      const rect = parent.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        canvas.width = rect.width;
+        canvas.height = rect.height;
+      }
+    };
+
+    resize();
+    const observer = new ResizeObserver(resize);
+    if (canvas.parentElement) observer.observe(canvas.parentElement);
+
+    const stars: WarpStar[] = Array.from({ length: 150 }, () =>
+      resetWarpStar({}),
+    );
+
+    let rafId = 0;
+    const render = () => {
+      const w = canvas.width;
+      const h = canvas.height;
+      const cx = w * 0.5;
+      const cy = h * 0.24; // 문제 카드 중앙 뒤 소실점
+
+      const boost = boostRef.current;
+      ctx.fillStyle =
+        boost > 0.4 ? 'rgba(7, 11, 24, 0.26)' : 'rgba(7, 11, 24, 0.38)';
+      ctx.fillRect(0, 0, w, h);
+
+      const speed = 0.35 + boost * 2.8;
+      boostRef.current *= 0.93;
+
+      for (let i = 0; i < stars.length; i++) {
+        const s = stars[i];
+        s.px = s.x;
+        s.py = s.y;
+        const factor = 1 + 0.042 * speed * s.z;
+        s.x *= factor;
+        s.y *= factor;
+
+        const sx = cx + s.x;
+        const sy = cy + s.y;
+        const psx = cx + s.px;
+        const psy = cy + s.py;
+
+        if (sx < -60 || sx > w + 60 || sy < -60 || sy > h + 60) {
+          resetWarpStar(s);
+          continue;
+        }
+
+        const distFromCenter = Math.hypot(s.x, s.y);
+        const alpha = Math.min(0.95, Math.max(0.08, (distFromCenter - 40) / 180));
+        ctx.strokeStyle = s.hue;
+        ctx.globalAlpha = alpha;
+        ctx.lineWidth = boost > 0.5 ? 2.3 : 1.3 + s.z * 0.45;
+        ctx.beginPath();
+        ctx.moveTo(psx, psy);
+        ctx.lineTo(sx, sy);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+
+      rafId = window.requestAnimationFrame(render);
+    };
+
+    rafId = window.requestAnimationFrame(render);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      observer.disconnect();
+    };
+  }, []);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      className="absolute inset-0 w-full h-full pointer-events-none"
+    />
+  );
+}
+
 export interface StageBackdropProps {
   stageThemeId: StageThemeId;
   strokeKey: number;
@@ -33,28 +175,19 @@ export function StageBackdrop({
   completeKey,
 }: StageBackdropProps) {
   const theme = STAGE_THEMES[stageThemeId] ?? STAGE_THEMES.default;
-  const [pulseActive, setPulseActive] = useState(false);
   const [eqHeights, setEqHeights] = useState<number[]>(() =>
     Array.from({ length: 28 }, (_, i) => 10 + ((i * 7) % 16)),
   );
   const [particles, setParticles] = useState<ParticleItem[]>([]);
   const [callouts, setCallouts] = useState<CalloutItem[]>([]);
 
-  // 타자 1타마다 배경 리듬 반응 (네온 그리드 맥박, Lo-Fi 이퀄라이저)
+  // 타자 1타마다 Lo-Fi 이퀄라이저 반응
   useEffect(() => {
-    if (strokeKey <= 0 || stageThemeId === 'default') return;
+    if (strokeKey <= 0 || stageThemeId !== 'lofi') return;
 
-    if (stageThemeId === 'cyber') {
-      setPulseActive(true);
-      const t = window.setTimeout(() => setPulseActive(false), 150);
-      return () => window.clearTimeout(t);
-    }
-
-    if (stageThemeId === 'lofi') {
-      setEqHeights(
-        Array.from({ length: 28 }, () => Math.round(10 + Math.random() * 44)),
-      );
-    }
+    setEqHeights(
+      Array.from({ length: 28 }, () => Math.round(10 + Math.random() * 44)),
+    );
   }, [strokeKey, stageThemeId]);
 
   // 글자 완성 시 파티클 + "좋아! / 잘했어! / 그렇지!" 플로팅 문구
@@ -106,8 +239,7 @@ export function StageBackdrop({
     }
     if (stageThemeId === 'cyber') {
       return {
-        background:
-          'radial-gradient(circle at 50% 35%, #1e1b4b 0%, #090d1f 68%, #050711 100%)',
+        background: '#070b18',
       };
     }
     if (stageThemeId === 'lofi') {
@@ -150,20 +282,19 @@ export function StageBackdrop({
         </>
       )}
 
-      {/* 2. 네온 사이버 그리드 */}
+      {/* 2. 네온 사이버: 타자 리액티브 하이퍼드라이브 */}
       {stageThemeId === 'cyber' && (
         <>
+          <CyberHyperdriveCanvas
+            strokeKey={strokeKey}
+            completeKey={completeKey}
+          />
+          {/* 문제 카드 뒤 중앙 어둠 보호막 (시인성 확보) */}
           <div
-            className={[
-              'animate-stage-grid absolute -left-[20%] -right-[20%] -bottom-12 h-56 transition-[filter] duration-150',
-              pulseActive ? 'brightness-150' : 'brightness-100',
-            ].join(' ')}
+            className="absolute left-1/2 top-[24%] -translate-x-1/2 -translate-y-1/2 w-96 h-48 pointer-events-none"
             style={{
-              backgroundImage:
-                'linear-gradient(to right, rgba(34, 211, 238, 0.22) 1px, transparent 1px), linear-gradient(to bottom, rgba(236, 72, 153, 0.22) 1px, transparent 1px)',
-              backgroundSize: '42px 28px',
-              transform: 'perspective(360px) rotateX(62deg)',
-              transformOrigin: 'bottom center',
+              background:
+                'radial-gradient(ellipse, rgba(7, 11, 24, 0.85) 20%, rgba(7, 11, 24, 0) 75%)',
             }}
           />
           <div
