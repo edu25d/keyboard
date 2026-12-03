@@ -197,8 +197,8 @@ describe('App UI 통합 테스트', () => {
 
     // 관리 모드 종료 후 새 학생 추가 시 즉시 활성화 및 모달 닫힘
     fireEvent.click(screen.getByRole('button', { name: '관리 완료' }));
-    fireEvent.click(screen.getByRole('button', { name: /새 학생 추가/ }));
-    const addInput = screen.getByPlaceholderText(/새 이름 또는 별명/);
+    fireEvent.click(screen.getByRole('button', { name: /새로운 사용자 추가하기/ }));
+    const addInput = screen.getByPlaceholderText(/이름 또는 별명을 입력하세요/);
     fireEvent.change(addInput, { target: { value: '지민' } });
     fireEvent.click(screen.getByRole('button', { name: '추가하고 시작' }));
     expect(screen.queryByRole('dialog', { name: '누가 연습하나요?' })).toBeNull();

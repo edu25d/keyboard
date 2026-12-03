@@ -684,7 +684,6 @@ export function App() {
             onOpenProfiles={() => setIsProfileOpen(true)}
             onOpenThemes={() => setIsThemeModalOpen(true)}
             onToggleMute={handleToggleMute}
-            onRestart={handleRestart}
             onDropdownOpenChange={setIsStageMenuOpen}
           />
         </div>
@@ -715,14 +714,14 @@ export function App() {
             </div>
           </div>
 
-          {/* 상단 중앙: 홈 체크인 또는 큐(세트 전환 시 스토리 카드로 전환) */}
+          {/* 상단 중앙: 홈 체크인 또는 큐(고정 높이 슬롯으로 스토리/체크인 전환 시 키보드 밀림 방지) */}
           <div
             style={
               state.isHomeCheckinActive || state.isSetBreakActive
                 ? undefined
                 : practiceFontStyle
             }
-            className="relative z-20 flex items-center justify-center"
+            className="relative z-20 h-32 shrink-0 flex items-center justify-center"
           >
             {state.isHomeCheckinActive ? (
               <HomeCheckinOverlay

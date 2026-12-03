@@ -45,7 +45,6 @@ export interface StatsBarProps {
   onOpenProfiles: () => void;
   onOpenThemes?: () => void;
   onToggleMute: () => void;
-  onRestart: () => void;
   onDropdownOpenChange?: (open: boolean) => void;
 }
 
@@ -68,7 +67,6 @@ export function StatsBar({
   onOpenProfiles,
   onOpenThemes,
   onToggleMute,
-  onRestart,
   onDropdownOpenChange,
 }: StatsBarProps) {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
@@ -152,7 +150,7 @@ export function StatsBar({
     <header className="flex items-center justify-between gap-3 px-5 py-2.5 bg-white/90 backdrop-blur-sm border-b border-slate-200/80 select-none">
       {/* 좌측: 로고 + 4대 영역 탭형 단계 드롭다운 (C안) */}
       <div className="relative flex items-center gap-2" ref={dropdownRef}>
-        <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold shrink-0">
+        <span className="text-sm font-black tracking-tight text-amber-600 shrink-0 pl-0.5 pr-1">
           꼬마 타자
         </span>
         <button
@@ -163,7 +161,7 @@ export function StatsBar({
           }}
           aria-expanded={isDropdownOpen}
           aria-label="학습 단계 선택"
-          className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl hover:bg-amber-50 border border-transparent hover:border-amber-200 text-sm sm:text-base font-bold text-slate-800 transition-colors cursor-pointer"
+          className="h-8 flex items-center gap-1.5 px-2.5 rounded-lg hover:bg-amber-50 border border-transparent hover:border-amber-200 text-sm sm:text-base font-bold text-slate-800 transition-colors cursor-pointer"
         >
           <span
             className={[
@@ -393,7 +391,7 @@ export function StatsBar({
         ))}
       </div>
 
-      {/* 우측: 학생 프로필, 도토리 주머니, 사운드/재시작 (방향 A) */}
+      {/* 우측: 학생 프로필, 도토리 주머니, 사운드 */}
       <div className="flex items-center gap-2 text-xs sm:text-sm font-bold shrink-0">
         <button
           type="button"
@@ -403,13 +401,36 @@ export function StatsBar({
               ? '클릭해서 내 이름으로 바꿀 수 있어요'
               : '사용자 변경 및 이름 관리'
           }
-          className="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition-colors cursor-pointer inline-flex items-center gap-1.5"
+          className="h-8 px-2.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition-colors cursor-pointer inline-flex items-center gap-1.5"
         >
-          <span>👤 {studentName}</span>
+          <svg
+            className="w-3.5 h-3.5 text-slate-500 shrink-0"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+            <circle cx="12" cy="7" r="4" />
+          </svg>
+          <span>{studentName}</span>
           {studentName === '기본 학생' && (
-            <span className="text-[11px] font-bold text-amber-700/80">
-              ✎
-            </span>
+            <svg
+              className="w-3 h-3 text-slate-400 shrink-0"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 20h9" />
+              <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z" />
+            </svg>
           )}
           {isSheetConnected && (
             <span
@@ -427,7 +448,7 @@ export function StatsBar({
           title="도토리 상점"
           aria-label={`모은 도토리 ${acornCount}개 · 도토리 상점 열기`}
           className={[
-            'group relative px-3 py-1 rounded-full bg-amber-100 hover:bg-amber-200/90 border border-amber-300 text-amber-900 flex items-center gap-1 shadow-2xs tabular-nums transition-colors cursor-pointer',
+            'group relative h-8 px-2.5 rounded-lg bg-amber-100 hover:bg-amber-200/90 border border-amber-300 text-amber-900 flex items-center gap-1 shadow-2xs tabular-nums transition-colors cursor-pointer',
             pouchBounceKey > 0 ? 'animate-pouch-bounce' : '',
           ].join(' ')}
         >
@@ -443,17 +464,41 @@ export function StatsBar({
         <button
           type="button"
           onClick={onToggleMute}
-          className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer"
+          className="w-8 h-8 rounded-lg flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors cursor-pointer"
           aria-label={isMuted ? '소리 켜기' : '소리 끄기'}
+          title={isMuted ? '소리 켜기' : '소리 끄기'}
         >
-          {isMuted ? '🔇' : '🔊'}
-        </button>
-        <button
-          type="button"
-          onClick={onRestart}
-          className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer"
-        >
-          다시하기
+          {isMuted ? (
+            <svg
+              className="w-4 h-4 text-slate-400"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+              <line x1="22" y1="9" x2="16" y2="15" />
+              <line x1="16" y1="9" x2="22" y2="15" />
+            </svg>
+          ) : (
+            <svg
+              className="w-4 h-4"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+            </svg>
+          )}
         </button>
       </div>
     </header>
