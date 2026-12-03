@@ -6,6 +6,7 @@ import {
   type StageGroup,
 } from '../../constants/curriculum';
 import { type SyllableTarget } from '../../engine/TypingEngine';
+import { AcornIcon } from '../common/AcornIcon';
 
 function getStageStars(
   stageId: string,
@@ -430,7 +431,7 @@ export function StatsBar({
             pouchBounceKey > 0 ? 'animate-pouch-bounce' : '',
           ].join(' ')}
         >
-          <span aria-hidden="true">🌰</span>
+          <AcornIcon className="w-4 h-4" />
           <span>{acornCount}</span>
           <span
             aria-hidden="true"

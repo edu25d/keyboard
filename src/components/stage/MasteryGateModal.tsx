@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import acornIconImg from '../../assets/themes/acorn_icon.png';
 import {
   evaluateMasteryGate,
   type StageDefinition,
 } from '../../constants/curriculum';
 import { type StoryPanel } from '../../constants/stories';
 import { soundSynth } from '../../utils/soundSynth';
+import { AcornIcon } from '../common/AcornIcon';
 
 export interface AcornRewardBreakdown {
   total: number;
@@ -251,10 +253,11 @@ export function MasteryGateModal({
 
           srcEl.style.opacity = '0.25';
 
-          const flyer = document.createElement('span');
-          flyer.textContent = '🌰';
+          const flyer = document.createElement('img');
+          flyer.src = acornIconImg;
+          flyer.alt = '';
           flyer.className =
-            'absolute text-xl pointer-events-none drop-shadow-md select-none';
+            'absolute w-6 h-6 object-contain pointer-events-none drop-shadow-md select-none';
           flyer.style.left = `${startX}px`;
           flyer.style.top = `${startY}px`;
           flyer.style.transform = 'translate(-50%, -50%)';
@@ -422,8 +425,8 @@ export function MasteryGateModal({
               {displayAccuracy}%
             </div>
             {showAccStamp && reward.accBonus > 0 && (
-              <span className="animate-badge-stamp absolute -top-2 -right-2 px-2 py-0.5 rounded-full bg-amber-400 text-slate-900 text-[11px] font-extrabold shadow-sm">
-                +🌰1
+              <span className="animate-badge-stamp absolute -top-2 -right-2 px-2 py-0.5 rounded-full bg-amber-400 text-slate-900 text-[11px] font-extrabold shadow-sm inline-flex items-center gap-0.5">
+                +<AcornIcon className="w-3.5 h-3.5" />1
               </span>
             )}
           </div>
@@ -433,8 +436,8 @@ export function MasteryGateModal({
               {displayStreak}타
             </div>
             {showComboStamp && reward.comboBonus > 0 && (
-              <span className="animate-badge-stamp absolute -top-2 -right-2 px-2 py-0.5 rounded-full bg-amber-400 text-slate-900 text-[11px] font-extrabold shadow-sm">
-                +🌰1
+              <span className="animate-badge-stamp absolute -top-2 -right-2 px-2 py-0.5 rounded-full bg-amber-400 text-slate-900 text-[11px] font-extrabold shadow-sm inline-flex items-center gap-0.5">
+                +<AcornIcon className="w-3.5 h-3.5" />1
               </span>
             )}
           </div>
@@ -459,9 +462,9 @@ export function MasteryGateModal({
                     ref={(el) => {
                       acornRefs.current[i] = el;
                     }}
-                    className="inline-block text-lg transition-opacity duration-150"
+                    className="inline-flex items-center transition-opacity duration-150"
                   >
-                    🌰
+                    <AcornIcon className="w-5 h-5" />
                   </span>
                 ))}
               </div>

@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>클럽 비트(Club Beat) 배경 애니메이션 5종 프로토타입</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;700;800;900&display=swap');
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+      background: #0b0914;
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .topbar {
+      background: #17122b;
+      border-bottom: 1px solid #2e2452;
+      padding: 13px 22px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      z-index: 20;
+    }
+    .topbar h1 { font-size: 15px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+    .badge {
+      font-size: 11px; font-weight: 800; padding: 3px 9px; border-radius: 999px;
+      background: linear-gradient(135deg, #f472b6, #a855f7); color: #fff;
+    }
+
+    .tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tab-btn {
+      background: #0f0b1d; color: #cbd5e1; border: 1px solid #33275c;
+      padding: 7px 12px; border-radius: 9px; font-size: 12px; font-weight: 700;
+      cursor: pointer; transition: all 0.15s;
+    }
+    .tab-btn:hover { border-color: #f472b6; color: #fff; }
+    .tab-btn.active { background: linear-gradient(135deg, #ec4899, #8b5cf6); border-color: #f472b6; color: #fff; }
+
+    .controls {
+      background: #120e22;
+      border-bottom: 1px solid #261e45;
+      padding: 10px 22px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      z-index: 20;
+    }
+    .desc { font-size: 12.5px; color: #cbd5e1; line-height: 1.4; }
+    .desc strong { color: #f472b6; }
+    .btn-group { display: flex; gap: 8px; align-items: center; }
+    .action-btn {
+      background: #251c44; color: #f8fafc; border: 1px solid #4c3a85;
+      padding: 7px 13px; border-radius: 8px; font-size: 12px; font-weight: 800;
+      cursor: pointer; transition: transform 0.08s, background 0.15s;
+    }
+    .action-btn:hover { background: #342761; }
+    .action-btn:active { transform: scale(0.95); }
+    .action-btn.primary { background: #ec4899; border-color: #f472b6; }
+    .action-btn.primary:hover { background: #db2777; }
+    .action-btn.toggle-on { background: #10b981; border-color: #34d399; color: #06281e; }
+
+    /* Stage Preview Area */
+    .stage-wrap {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(180deg, #1f1638 0%, #3b1d52 58%, #2a183b 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      min-height: 520px;
+    }
+
+    .backdrop-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 1;
+    }
+
+    /* Mock UI Overlay (Problem Card + Keyboard Hint) */
+    .mock-stage-ui {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 22px;
+      width: 100%;
+      max-width: 560px;
+    }
+    .mock-card {
+      width: 240px;
+      padding: 20px 24px;
+      border-radius: 24px;
+      background: rgba(30, 20, 56, 0.78);
+      border: 2px solid rgba(244, 114, 182, 0.55);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.4), 0 0 24px rgba(244, 114, 182, 0.22);
+      backdrop-filter: blur(8px);
+      text-align: center;
+      transition: transform 0.1s ease-out;
+    }
+    .mock-card.bump { transform: scale(1.045); }
+    .mock-word { font-size: 46px; font-weight: 900; color: #fff; letter-spacing: 2px; }
+    .mock-sub { font-size: 12px; color: #e2d4f0; margin-top: 6px; font-weight: 600; }
+
+    .mock-keyboard {
+      width: 100%;
+      height: 125px;
+      border-radius: 20px;
+      background: rgba(20, 14, 38, 0.72);
+      border: 1.5px solid rgba(167, 139, 250, 0.3);
+      backdrop-filter: blur(6px);
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      gap: 6px;
+      padding: 14px;
+      align-items: center;
+    }
+    .mock-key {
+      height: 36px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      transition: background 0.1s, transform 0.1s;
+    }
+    .mock-key.lit {
+      background: rgba(244, 114, 182, 0.65);
+      border-color: #f9a8d4;
+      transform: translateY(2px);
+    }
+
+    /* ============================================================
+       시안 1: 미러볼 스포트라이트 & 글리터
+       ============================================================ */
+    .mirrorball-wrap {
+      position: absolute;
+      top: -12px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .mirrorball-cord {
+      width: 3px;
+      height: 36px;
+      background: linear-gradient(180deg, #94a3b8, #f472b6);
+    }
+    .mirrorball {
+      width: 74px;
+      height: 74px;
+      border-radius: 50%;
+      background:
+        repeating-linear-gradient(0deg, rgba(255,255,255,0.22) 0 6px, rgba(167,139,250,0.18) 6px 12px),
+        repeating-linear-gradient(90deg, rgba(244,114,182,0.35) 0 8px, rgba(56,189,248,0.28) 8px 16px),
+        radial-gradient(circle at 35% 30%, #ffffff, #a78bfa 55%, #3b1d52 100%);
+      box-shadow: 0 0 28px rgba(244, 114, 182, 0.6), 0 0 55px rgba(56, 189, 248, 0.35);
+      animation: spinBall 6s linear infinite;
+      transition: transform 0.12s;
+    }
+    .mirrorball.pulse { transform: scale(1.12); }
+    @keyframes spinBall {
+      0% { filter: hue-rotate(0deg); }
+      100% { filter: hue-rotate(360deg); }
+    }
+    .spotlight {
+      position: absolute;
+      top: 56px;
+      left: 50%;
+      width: 260px;
+      height: 640px;
+      transform-origin: top center;
+      clip-path: polygon(46% 0%, 54% 0%, 100% 100%, 0% 100%);
+      opacity: 0.22;
+      mix-blend-mode: screen;
+      transition: opacity 0.15s;
+    }
+    .spotlight.s1 {
+      background: linear-gradient(180deg, rgba(244, 114, 182, 0.85), transparent 85%);
+      animation: sweepLeft 5s ease-in-out infinite alternate;
+    }
+    .spotlight.s2 {
+      background: linear-gradient(180deg, rgba(56, 189, 248, 0.85), transparent 85%);
+      animation: sweepRight 4.2s ease-in-out infinite alternate;
+    }
+    .spotlight.s3 {
+      background: linear-gradient(180deg, rgba(192, 132, 252, 0.75), transparent 80%);
+      animation: sweepCenter 3.6s ease-in-out infinite alternate;
+    }
+    .spotlight.flash { opacity: 0.42; }
+    @keyframes sweepLeft { from { transform: translateX(-50%) rotate(-42deg); } to { transform: translateX(-50%) rotate(12deg); } }
+    @keyframes sweepRight { from { transform: translateX(-50%) rotate(42deg); } to { transform: translateX(-50%) rotate(-14deg); } }
+    @keyframes sweepCenter { from { transform: translateX(-50%) rotate(-20deg); } to { transform: translateX(-50%) rotate(22deg); } }
+
+    .glitter-dot {
+      position: absolute;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 0 8px #f472b6;
+      animation: twinkle 2.2s ease-in-out infinite;
+    }
+    @keyframes twinkle {
+      0%, 100% { opacity: 0.18; transform: scale(0.7); }
+      50% { opacity: 0.95; transform: scale(1.25); }
+    }
+
+    /* ============================================================
+       시안 2: 네온 턴테이블 & 베이스 리플
+       ============================================================ */
+    .turntable {
+      position: absolute;
+      bottom: -48px;
+      width: 220px;
+      height: 220px;
+      border-radius: 50%;
+      background:
+        repeating-radial-gradient(circle, #18102b 0 4px, #2b1a4d 4px 6px);
+      border: 4px solid rgba(244, 114, 182, 0.5);
+      box-shadow: 0 0 36px rgba(244, 114, 182, 0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      animation: spinVinyl 4s linear infinite;
+      transition: transform 0.1s ease-out;
+    }
+    .turntable.left { left: -36px; }
+    .turntable.right { right: -36px; border-color: rgba(56, 189, 248, 0.55); box-shadow: 0 0 36px rgba(56, 189, 248, 0.3); }
+    .turntable.thump { transform: scale(1.09); }
+    .turntable-core {
+      width: 66px;
+      height: 66px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #f472b6, #a855f7);
+      border: 3px solid #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+    }
+    @keyframes spinVinyl {
+      from { rotate: 0deg; }
+      to { rotate: 360deg; }
+    }
+    .bass-ripple {
+      position: absolute;
+      bottom: 62px;
+      width: 220px;
+      height: 220px;
+      border-radius: 50%;
+      border: 3px solid #f472b6;
+      opacity: 0;
+      transform: translateY(50%) scale(0.8);
+      animation: rippleOut 0.75s ease-out forwards;
+    }
+    @keyframes rippleOut {
+      0% { opacity: 0.75; transform: translateY(50%) scale(0.85); }
+      100% { opacity: 0; transform: translateY(50%) scale(2.1); }
+    }
+
+    /* ============================================================
+       시안 3: 듀얼 레이저 쇼 & 피크홀드 스펙트럼
+       ============================================================ */
+    .laser-beam {
+      position: absolute;
+      top: 0;
+      width: 4px;
+      height: 130%;
+      transform-origin: top center;
+      border-radius: 999px;
+      opacity: 0.55;
+      filter: blur(0.5px);
+      transition: opacity 0.12s, width 0.12s;
+    }
+    .laser-beam.l1 { left: 10%; background: linear-gradient(180deg, #22d3ee, transparent); box-shadow: 0 0 14px #22d3ee; animation: laserA 2.8s ease-in-out infinite alternate; }
+    .laser-beam.l2 { left: 22%; background: linear-gradient(180deg, #f472b6, transparent); box-shadow: 0 0 14px #f472b6; animation: laserB 3.3s ease-in-out infinite alternate; }
+    .laser-beam.l3 { right: 22%; background: linear-gradient(180deg, #a855f7, transparent); box-shadow: 0 0 14px #a855f7; animation: laserC 3.1s ease-in-out infinite alternate; }
+    .laser-beam.l4 { right: 10%; background: linear-gradient(180deg, #38bdf8, transparent); box-shadow: 0 0 14px #38bdf8; animation: laserD 2.5s ease-in-out infinite alternate; }
+    .laser-beam.boost { opacity: 0.95; width: 6px; }
+    @keyframes laserA { from { transform: rotate(-18deg); } to { transform: rotate(36deg); } }
+    @keyframes laserB { from { transform: rotate(8deg); } to { transform: rotate(45deg); } }
+    @keyframes laserC { from { transform: rotate(-8deg); } to { transform: rotate(-45deg); } }
+    @keyframes laserD { from { transform: rotate(18deg); } to { transform: rotate(-36deg); } }
+
+    .spectrum-row {
+      position: absolute;
+      bottom: 8px;
+      left: 8%;
+      right: 8%;
+      height: 110px;
+      display: flex;
+      align-items: flex-end;
+      gap: 6px;
+    }
+    .spec-col {
+      flex: 1;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: stretch;
+      gap: 3px;
+    }
+    .spec-cap {
+      height: 4px;
+      border-radius: 2px;
+      background: #f9a8d4;
+      box-shadow: 0 0 8px #f472b6;
+      transition: transform 0.25s ease-out;
+    }
+    .spec-bar {
+      width: 100%;
+      border-radius: 4px 4px 0 0;
+      background: linear-gradient(180deg, #38bdf8 0%, #f472b6 55%, #7e22ce 100%);
+      transition: height 0.14s ease-out;
+    }
+
+    /* ============================================================
+       시안 4: 바운싱 DJ 다람쥐 & 음표 폭죽
+       ============================================================ */
+    .dj-booth {
+      position: absolute;
+      bottom: 12px;
+      right: 28px;
+      width: 170px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .dj-char {
+      font-size: 56px;
+      line-height: 1;
+      filter: drop-shadow(0 0 14px rgba(244, 114, 182, 0.7));
+      animation: djBob 0.55s ease-in-out infinite alternate;
+    }
+    .dj-char.jump { animation: none; transform: translateY(-14px) scale(1.12); transition: transform 0.1s; }
+    @keyframes djBob {
+      from { transform: translateY(0) rotate(-3deg); }
+      to { transform: translateY(-6px) rotate(3deg); }
+    }
+    .dj-deck {
+      width: 156px;
+      height: 46px;
+      margin-top: -6px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #2e1d52, #1b1133);
+      border: 2px solid #f472b6;
+      box-shadow: 0 0 20px rgba(244, 114, 182, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      padding: 0 10px;
+    }
+    .dj-jog {
+      width: 26px; height: 26px; border-radius: 50%;
+      border: 2px dashed #38bdf8;
+      animation: spinVinyl 2.2s linear infinite;
+    }
+    .dj-meter {
+      display: flex; gap: 3px; align-items: flex-end; height: 22px;
+    }
+    .dj-meter span {
+      width: 4px; background: #34d399; border-radius: 2px;
+      transition: height 0.1s;
+    }
+    .floating-note {
+      position: absolute;
+      font-size: 24px;
+      font-weight: 900;
+      pointer-events: none;
+      animation: floatNote 1.2s ease-out forwards;
+    }
+    @keyframes floatNote {
+      0% { opacity: 0.95; transform: translate(0, 0) scale(0.8) rotate(-10deg); }
+      100% { opacity: 0; transform: translate(var(--nx), -140px) scale(1.35) rotate(18deg); }
+    }
+
+    /* ============================================================
+       시안 5: 3D 네온 댄스플로어 & 비트 아치
+       ============================================================ */
+    .dancefloor-wrap {
+      position: absolute;
+      bottom: -20px;
+      left: 50%;
+      transform: translateX(-50%) perspective(360px) rotateX(56deg);
+      width: 110%;
+      height: 220px;
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      grid-template-rows: repeat(4, 1fr);
+      gap: 6px;
+      padding: 10px;
+      opacity: 0.72;
+    }
+    .floor-tile {
+      border-radius: 6px;
+      background: rgba(139, 92, 246, 0.14);
+      border: 1px solid rgba(192, 132, 252, 0.25);
+      transition: background 0.18s, box-shadow 0.18s;
+    }
+    .floor-tile.lit-pink {
+      background: rgba(244, 114, 182, 0.65);
+      box-shadow: 0 0 16px rgba(244, 114, 182, 0.8);
+    }
+    .floor-tile.lit-cyan {
+      background: rgba(56, 189, 248, 0.65);
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.8);
+    }
+    .neon-arch {
+      position: absolute;
+      bottom: 30px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-radius: 999px 999px 0 0;
+      border: 3px solid rgba(244, 114, 182, 0.35);
+      border-bottom: none;
+      transition: transform 0.12s, border-color 0.12s;
+    }
+    .neon-arch.a1 { width: 420px; height: 220px; }
+    .neon-arch.a2 { width: 560px; height: 290px; border-color: rgba(56, 189, 248, 0.28); }
+    .neon-arch.a3 { width: 700px; height: 360px; border-color: rgba(167, 139, 250, 0.22); }
+    .neon-arch.pulse { transform: translateX(-50%) scale(1.03); border-color: rgba(244, 114, 182, 0.85); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <h1><span class="badge">클럽 비트</span> 배경 애니메이션 효과 5종 프로토타입</h1>
+    <div class="tabs" id="tabs">
+      <button class="tab-btn active" data-tab="1">1. 미러볼 스포트라이트</button>
+      <button class="tab-btn" data-tab="2">2. 네온 턴테이블 &amp; 리플</button>
+      <button class="tab-btn" data-tab="3">3. 레이저 쇼 &amp; 스펙트럼</button>
+      <button class="tab-btn" data-tab="4">4. DJ 다람쥐 &amp; 음표 폭죽</button>
+      <button class="tab-btn" data-tab="5">5. 3D 댄스플로어 &amp; 아치</button>
+    </div>
+  </header>
+
+  <div class="controls">
+    <div class="desc" id="descText"></div>
+    <div class="btn-group">
+      <button class="action-btn" id="autoBeatBtn">자동 비트: OFF</button>
+      <button class="action-btn" id="strokeBtn">타자 1타! (아무 키)</button>
+      <button class="action-btn primary" id="completeBtn">글자 완성! (Enter)</button>
+    </div>
+  </div>
+
+  <main class="stage-wrap">
+    <div class="backdrop-layer" id="backdropLayer"></div>
+
+    <div class="mock-stage-ui">
+      <div class="mock-card" id="mockCard">
+        <div class="mock-word">코끼리</div>
+        <div class="mock-sub">키보드를 누르거나 상단 버튼을 눌러 반응을 확인해 보세요</div>
+      </div>
+      <div class="mock-keyboard" id="mockKeyboard"></div>
+    </div>
+  </main>
+
+  <script>
+    const DESCRIPTIONS = {
+      1: '<strong>시안 1 · 미러볼 스포트라이트:</strong> 상단 미러볼이 회전하며 부드러운 스포트라이트 빛줄기를 비추고, 타자할 때마다 빛이 강해지고 글리터가 반짝입니다.',
+      2: '<strong>시안 2 · 네온 턴테이블 &amp; 리플:</strong> 양쪽 모서리의 LP 턴테이블이 회전하고, 타자할 때마다 쿵! 하고 커지며 베이스 파동 링이 퍼져 나갑니다.',
+      3: '<strong>시안 3 · 레이저 쇼 &amp; 스펙트럼:</strong> 교차하는 클럽 레이저 빔과 피크홀드(잔상 캡)가 있는 2단 네온 스펙트럼 바가 타자 리듬에 맞춰 춤춥니다.',
+      4: '<strong>시안 4 · 바운싱 DJ 다람쥐 &amp; 음표 폭죽:</strong> 우측 하단 DJ 부스의 다람쥐가 비트에 맞춰 고개를 흔들고, 타자할 때마다 음표(♪ ♫)가 솟아오릅니다.',
+      5: '<strong>시안 5 · 3D 댄스플로어 &amp; 아치:</strong> 원근감 있는 바닥 타일이 타자마다 핑크·시안으로 번갈아 점등되고 네온 아치가 박자에 맞춰 맥동합니다.',
+    };
+
+    const backdrop = document.getElementById('backdropLayer');
+    const descText = document.getElementById('descText');
+    const mockCard = document.getElementById('mockCard');
+    const mockKeyboard = document.getElementById('mockKeyboard');
+    const autoBeatBtn = document.getElementById('autoBeatBtn');
+
+    // Mock 20 keys
+    const keys = [];
+    for (let i = 0; i < 20; i++) {
+      const k = document.createElement('div');
+      k.className = 'mock-key';
+      mockKeyboard.appendChild(k);
+      keys.push(k);
+    }
+
+    let currentTab = 1;
+    let autoBeatTimer = null;
+
+    function renderScene(tab) {
+      currentTab = tab;
+      descText.innerHTML = DESCRIPTIONS[tab];
+      backdrop.innerHTML = '';
+
+      if (tab === 1) {
+        backdrop.innerHTML = `
+          <div class="spotlight s1"></div>
+          <div class="spotlight s2"></div>
+          <div class="spotlight s3"></div>
+          <div class="mirrorball-wrap">
+            <div class="mirrorball-cord"></div>
+            <div class="mirrorball" id="mirrorball"></div>
+          </div>
+        `;
+        for (let i = 0; i < 18; i++) {
+          const dot = document.createElement('div');
+          dot.className = 'glitter-dot';
+          const size = 3 + (i % 4) * 2;
+          dot.style.width = size + 'px';
+          dot.style.height = size + 'px';
+          dot.style.left = (6 + (i * 19) % 88) + '%';
+          dot.style.top = (12 + (i * 23) % 76) + '%';
+          dot.style.animationDelay = (i * 0.22) + 's';
+          backdrop.appendChild(dot);
+        }
+      } else if (tab === 2) {
+        backdrop.innerHTML = `
+          <div class="turntable left" id="ttLeft"><div class="turntable-core">🎧</div></div>
+          <div class="turntable right" id="ttRight"><div class="turntable-core">🎵</div></div>
+        `;
+      } else if (tab === 3) {
+        let barsHtml = '';
+        for (let i = 0; i < 24; i++) {
+          const h = 18 + ((i * 13) % 45);
+          barsHtml += `
+            <div class="spec-col">
+              <div class="spec-cap" id="cap-${i}"></div>
+              <div class="spec-bar" id="bar-${i}" style="height:${h}px"></div>
+            </div>
+          `;
+        }
+        backdrop.innerHTML = `
+          <div class="laser-beam l1"></div>
+          <div class="laser-beam l2"></div>
+          <div class="laser-beam l3"></div>
+          <div class="laser-beam l4"></div>
+          <div class="spectrum-row">${barsHtml}</div>
+        `;
+      } else if (tab === 4) {
+        backdrop.innerHTML = `
+          <div class="dj-booth" id="djBooth">
+            <div class="dj-char" id="djChar">🐿️</div>
+            <div class="dj-deck">
+              <div class="dj-jog"></div>
+              <div class="dj-meter" id="djMeter">
+                <span style="height:10px"></span>
+                <span style="height:16px"></span>
+                <span style="height:8px"></span>
+                <span style="height:18px"></span>
+              </div>
+              <div class="dj-jog"></div>
+            </div>
+          </div>
+        `;
+      } else if (tab === 5) {
+        let tilesHtml = '';
+        for (let i = 0; i < 40; i++) {
+          tilesHtml += `<div class="floor-tile" id="tile-${i}"></div>`;
+        }
+        backdrop.innerHTML = `
+          <div class="neon-arch a3"></div>
+          <div class="neon-arch a2"></div>
+          <div class="neon-arch a1"></div>
+          <div class="dancefloor-wrap">${tilesHtml}</div>
+        `;
+      }
+    }
+
+    function triggerStroke(isComplete = false) {
+      // Mock UI feedback
+      mockCard.classList.add('bump');
+      setTimeout(() => mockCard.classList.remove('bump'), 100);
+      const rk = keys[Math.floor(Math.random() * keys.length)];
+      rk.classList.add('lit');
+      setTimeout(() => rk.classList.remove('lit'), 140);
+
+      if (currentTab === 1) {
+        const ball = document.getElementById('mirrorball');
+        const spots = backdrop.querySelectorAll('.spotlight');
+        if (ball) {
+          ball.classList.add('pulse');
+          setTimeout(() => ball.classList.remove('pulse'), 130);
+        }
+        spots.forEach(s => {
+          s.classList.add('flash');
+          setTimeout(() => s.classList.remove('flash'), isComplete ? 280 : 140);
+        });
+      } else if (currentTab === 2) {
+        const l = document.getElementById('ttLeft');
+        const r = document.getElementById('ttRight');
+        [l, r].forEach(el => {
+          if (!el) return;
+          el.classList.add('thump');
+          setTimeout(() => el.classList.remove('thump'), 120);
+        });
+        const ripple = document.createElement('div');
+        ripple.className = 'bass-ripple';
+        const isLeft = Math.random() > 0.5;
+        ripple.style[isLeft ? 'left' : 'right'] = '-36px';
+        ripple.style.borderColor = isLeft ? '#f472b6' : '#38bdf8';
+        backdrop.appendChild(ripple);
+        setTimeout(() => ripple.remove(), 780);
+      } else if (currentTab === 3) {
+        const beams = backdrop.querySelectorAll('.laser-beam');
+        beams.forEach(b => {
+          b.classList.add('boost');
+          setTimeout(() => b.classList.remove('boost'), isComplete ? 280 : 140);
+        });
+        for (let i = 0; i < 24; i++) {
+          const bar = document.getElementById(`bar-${i}`);
+          if (bar) {
+            const h = Math.round((isComplete ? 35 : 15) + Math.random() * 70);
+            bar.style.height = h + 'px';
+          }
+        }
+      } else if (currentTab === 4) {
+        const dj = document.getElementById('djChar');
+        if (dj) {
+          dj.classList.add('jump');
+          setTimeout(() => dj.classList.remove('jump'), 130);
+        }
+        const spans = backdrop.querySelectorAll('#djMeter span');
+        spans.forEach(sp => {
+          sp.style.height = (6 + Math.random() * 16) + 'px';
+        });
+        const count = isComplete ? 5 : 2;
+        const symbols = ['♪', '♫', '♬', '✦'];
+        const colors = ['#f472b6', '#38bdf8', '#c084fc', '#fde047'];
+        for (let i = 0; i < count; i++) {
+          const note = document.createElement('div');
+          note.className = 'floating-note';
+          note.textContent = symbols[Math.floor(Math.random() * symbols.length)];
+          note.style.color = colors[Math.floor(Math.random() * colors.length)];
+          note.style.right = (55 + Math.random() * 80) + 'px';
+          note.style.bottom = '72px';
+          note.style.setProperty('--nx', (Math.random() * 90 - 45) + 'px');
+          backdrop.appendChild(note);
+          setTimeout(() => note.remove(), 1200);
+        }
+      } else if (currentTab === 5) {
+        const arches = backdrop.querySelectorAll('.neon-arch');
+        arches.forEach(a => {
+          a.classList.add('pulse');
+          setTimeout(() => a.classList.remove('pulse'), 140);
+        });
+        const litCount = isComplete ? 10 : 4;
+        for (let i = 0; i < litCount; i++) {
+          const idx = Math.floor(Math.random() * 40);
+          const tile = document.getElementById(`tile-${idx}`);
+          if (tile) {
+            const cls = Math.random() > 0.5 ? 'lit-pink' : 'lit-cyan';
+            tile.classList.add(cls);
+            setTimeout(() => tile.classList.remove(cls), 260);
+          }
+        }
+      }
+    }
+
+    document.getElementById('tabs').addEventListener('click', (e) => {
+      const btn = e.target.closest('.tab-btn');
+      if (!btn) return;
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderScene(Number(btn.dataset.tab));
+    });
+
+    document.getElementById('strokeBtn').addEventListener('click', () => triggerStroke(false));
+    document.getElementById('completeBtn').addEventListener('click', () => triggerStroke(true));
+
+    autoBeatBtn.addEventListener('click', () => {
+      if (autoBeatTimer) {
+        clearInterval(autoBeatTimer);
+        autoBeatTimer = null;
+        autoBeatBtn.textContent = '자동 비트: OFF';
+        autoBeatBtn.classList.remove('toggle-on');
+      } else {
+        let step = 0;
+        autoBeatTimer = setInterval(() => {
+          step++;
+          triggerStroke(step % 4 === 0);
+        }, 420);
+        autoBeatBtn.textContent = '자동 비트: ON';
+        autoBeatBtn.classList.add('toggle-on');
+      }
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        triggerStroke(true);
+      } else if (!e.metaKey && !e.ctrlKey && !e.altKey) {
+        triggerStroke(false);
+      }
+    });
+
+    renderScene(1);
+  </script>
+</body>
+</html>

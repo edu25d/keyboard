@@ -42,7 +42,7 @@ export const STAGE_THEMES: Readonly<Record<StageThemeId, StageThemeConfig>> = {
   },
   cozy: {
     id: 'cozy',
-    name: '코지 서재 & 만년필',
+    name: '코지 서재',
     emoji: '📜',
     description: '한지 책상과 레터프레스 종이 카드, 금빛 잉크 방울이 어우러져요.',
     acornCost: 15,
@@ -54,9 +54,9 @@ export const STAGE_THEMES: Readonly<Record<StageThemeId, StageThemeConfig>> = {
   },
   cyber: {
     id: 'cyber',
-    name: '네온 사이버 그리드',
+    name: '네온 워프',
     emoji: '⚡',
-    description: '네온 그리드와 다크 글래스 카드, 시안·마젠타 스파크가 터져요.',
+    description: '타자에 맞춰 가속하는 네온 워프와 다크 글래스 카드가 어우러져요.',
     acornCost: 20,
     isDark: true,
     handRimLightColor: 'rgba(34, 211, 238, 0.45)',
@@ -68,9 +68,9 @@ export const STAGE_THEMES: Readonly<Record<StageThemeId, StageThemeConfig>> = {
   },
   lofi: {
     id: 'lofi',
-    name: 'Lo-Fi 야경 & 비트',
+    name: '클럽 비트',
     emoji: '🎧',
-    description: '야경 위 이퀄라이저와 비트 패드 카드, 음표 멜로디가 춤춰요.',
+    description: '클럽 조명과 이퀄라이저, 음표 멜로디가 리듬에 맞춰 춤춰요.',
     acornCost: 25,
     isDark: true,
     handRimLightColor: 'rgba(244, 114, 182, 0.45)',
