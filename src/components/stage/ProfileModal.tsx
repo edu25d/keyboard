@@ -42,10 +42,6 @@ export function ProfileModal({
   if (!visible) return null;
 
   const canDelete = progress.profiles.length > 1;
-  const activeProfile = progress.profiles.find(
-    (p) => p.id === progress.activeProfileId,
-  );
-  const isDefaultActiveUser = activeProfile?.name === '기본 학생';
 
   const resetAndClose = () => {
     setIsManageMode(false);
@@ -130,25 +126,28 @@ export function ProfileModal({
               className={
                 isManageMode
                   ? 'px-2.5 py-1 rounded-lg text-xs font-extrabold bg-slate-900 text-white cursor-pointer transition-colors'
-                  : 'w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer transition-colors'
+                  : 'px-2 h-7 rounded-lg flex items-center gap-1 text-xs font-bold text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer transition-colors'
               }
             >
               {isManageMode ? (
                 '완료'
               ) : (
-                <svg
-                  className="w-4 h-4"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M12 20h9" />
-                  <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z" />
-                </svg>
+                <>
+                  <span>수정</span>
+                  <svg
+                    className="w-4 h-4"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M12 20h9" />
+                    <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z" />
+                  </svg>
+                </>
               )}
             </button>
             <button
@@ -164,14 +163,6 @@ export function ProfileModal({
 
         {/* 본문 */}
         <div className="p-5 space-y-3">
-          {!isManageMode && isDefaultActiveUser && (
-            <div className="rounded-xl bg-sky-50 border border-sky-200 px-3.5 py-2.5 text-xs font-semibold text-sky-900 leading-relaxed">
-              💡 지금 <strong>&apos;기본 학생&apos;</strong>으로 연습 중이에요!{' '}
-              <strong>기록을 그대로 두고 이름만 바꾸거나</strong>, 새로운 사용자를
-              추가할 수 있어요.
-            </div>
-          )}
-
           {/* 학생 목록 */}
           <div className="space-y-2 max-h-60 overflow-y-auto pr-0.5">
             {progress.profiles.map((profile, index) => {
@@ -279,19 +270,6 @@ export function ProfileModal({
                           시작 전
                         </span>
                       )}
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          startEdit(
-                            profile.id,
-                            profile.name === '기본 학생' ? '' : profile.name,
-                          );
-                        }}
-                        className="px-2 py-1 rounded-lg border border-slate-200 bg-white hover:border-amber-400 hover:bg-amber-50 text-slate-700 text-[11px] font-bold cursor-pointer transition-colors"
-                      >
-                        ✎ 이름 바꾸기
-                      </button>
                       {isActive ? (
                         <span
                           aria-label="현재 선택됨"
