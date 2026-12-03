@@ -408,29 +408,27 @@ export function StatsBar({
             />
           )}
         </button>
-        <div
+        <button
+          type="button"
           id="header-acorn-pouch"
           key={pouchBounceKey}
-          aria-label={`모은 도토리 ${acornCount}개`}
+          onClick={onOpenThemes}
+          title="도토리 상점"
+          aria-label={`모은 도토리 ${acornCount}개 · 도토리 상점 열기`}
           className={[
-            'px-3 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-900 flex items-center gap-1 shadow-2xs tabular-nums',
+            'group relative px-3 py-1 rounded-full bg-amber-100 hover:bg-amber-200/90 border border-amber-300 text-amber-900 flex items-center gap-1 shadow-2xs tabular-nums transition-colors cursor-pointer',
             pouchBounceKey > 0 ? 'animate-pouch-bounce' : '',
           ].join(' ')}
         >
           <span aria-hidden="true">🌰</span>
           <span>{acornCount}</span>
-        </div>
-        {onOpenThemes && (
-          <button
-            type="button"
-            onClick={onOpenThemes}
-            className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer"
-            aria-label="키보드 테마 바꾸기"
-            title="키보드 테마"
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-full left-1/2 -translate-x-1/2 mt-1.5 px-2.5 py-1 rounded-lg bg-slate-800 text-white text-[11px] font-bold whitespace-nowrap shadow-md opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-40"
           >
-            🎨 테마
-          </button>
-        )}
+            도토리 상점
+          </span>
+        </button>
         <button
           type="button"
           onClick={onToggleMute}
