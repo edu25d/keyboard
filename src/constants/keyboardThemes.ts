@@ -113,7 +113,7 @@ export const KEYBOARD_THEMES: Readonly<Record<KeyboardThemeId, KeyboardThemeConf
     name: '도토리 숲 원목',
     emoji: '🌰',
     description: '따뜻한 원목 프레임에 나뭇잎·도토리 색감의 키캡이에요.',
-    acornCost: 5,
+    acornCost: 4,
     opaqueKeyCaps: true,
     frameClass:
       'rounded-3xl bg-amber-100 border-2 border-amber-700/40 shadow-[0_10px_24px_rgba(120,53,15,0.2)]',
@@ -173,7 +173,7 @@ export const KEYBOARD_THEMES: Readonly<Record<KeyboardThemeId, KeyboardThemeConf
     name: '반짝 밤하늘',
     emoji: '🌙',
     description: '어두운 밤하늘 위에 화사한 네온 키캡이 반짝여요.',
-    acornCost: 10,
+    acornCost: 45,
     isDark: true,
     isNeon: true,
     frameClass:
@@ -228,7 +228,7 @@ export const KEYBOARD_THEMES: Readonly<Record<KeyboardThemeId, KeyboardThemeConf
     name: '딸기우유 젤리',
     emoji: '🍓',
     description: '말랑말랑 둥근 젤리 키캡과 상큼한 크림 프레임이에요.',
-    acornCost: 15,
+    acornCost: 18,
     frameClass:
       'rounded-[28px] bg-gradient-to-b from-rose-50 via-pink-50/95 to-rose-100/90 border-2 border-rose-200 shadow-[0_10px_24px_rgba(244,63,94,0.14)]',
     keyCapExtraClass:
@@ -280,8 +280,8 @@ export const KEYBOARD_THEMES: Readonly<Record<KeyboardThemeId, KeyboardThemeConf
 export const KEYBOARD_THEME_LIST: readonly KeyboardThemeConfig[] = [
   KEYBOARD_THEMES.macaron,
   KEYBOARD_THEMES['acorn-forest'],
-  KEYBOARD_THEMES['starry-night'],
   KEYBOARD_THEMES['strawberry-jelly'],
+  KEYBOARD_THEMES['starry-night'],
 ];
 
 const THEME_STORAGE_KEY = 'komataja_keyboard_theme_v1';
@@ -336,7 +336,7 @@ export const APP_FONTS: Readonly<Record<AppFontId, AppFontConfig>> = {
     name: 'DX 싱글데이',
     emoji: '💝',
     description: '아기자기한 손글씨에 귀여운 하트 포인트가 있어요.',
-    acornCost: 10,
+    acornCost: 25,
     fontFamily: '"Single Day", "Nanum Gothic", ui-sans-serif, sans-serif',
     fontScale: 1.16,
     sampleText: '가나다라 다람쥐 🌰',
@@ -346,7 +346,7 @@ export const APP_FONTS: Readonly<Record<AppFontId, AppFontConfig>> = {
     name: 'OK단단체',
     emoji: '🧱',
     description: '단단하고 큼직한 블록 느낌의 개성 있는 글꼴이에요.',
-    acornCost: 8,
+    acornCost: 7,
     fontFamily: '"OkDanDan", "Nanum Gothic", ui-sans-serif, sans-serif',
     fontScale: 1.14,
     sampleText: '가나다라 다람쥐 🌰',
@@ -356,7 +356,7 @@ export const APP_FONTS: Readonly<Record<AppFontId, AppFontConfig>> = {
     name: '학교안심 받아쓰기',
     emoji: '📝',
     description: '공책에 또박또박 받아쓰기 하듯 반듯한 글꼴이에요.',
-    acornCost: 10,
+    acornCost: 15,
     fontFamily: '"Hakgyoansim Badasseugi", "Nanum Gothic", ui-sans-serif, sans-serif',
     fontScale: 1.12,
     sampleText: '가나다라 다람쥐 🌰',
@@ -365,9 +365,9 @@ export const APP_FONTS: Readonly<Record<AppFontId, AppFontConfig>> = {
 
 export const APP_FONT_LIST: readonly AppFontConfig[] = [
   APP_FONTS.nanum,
-  APP_FONTS.singleday,
   APP_FONTS.okdandan,
   APP_FONTS.badasseugi,
+  APP_FONTS.singleday,
 ];
 
 const FONT_STORAGE_KEY = 'komataja_app_font_v1';
