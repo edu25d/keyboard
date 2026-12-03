@@ -306,7 +306,7 @@ export function saveKeyboardThemeId(themeId: KeyboardThemeId): void {
   }
 }
 
-export type AppFontId = 'nanum' | 'jua' | 'jalnan' | 'gowun';
+export type AppFontId = 'nanum' | 'singleday' | 'jalnan' | 'badasseugi';
 
 export interface AppFontConfig {
   id: AppFontId;
@@ -331,14 +331,14 @@ export const APP_FONTS: Readonly<Record<AppFontId, AppFontConfig>> = {
     fontScale: 1,
     sampleText: '가나다라 다람쥐 🌰',
   },
-  jua: {
-    id: 'jua',
-    name: '동글 주아체',
-    emoji: '🧸',
-    description: '동글동글 귀엽고 굵직해서 자모가 잘 보여요.',
-    acornCost: 5,
-    fontFamily: '"Jua", "Nanum Gothic", ui-sans-serif, sans-serif',
-    fontScale: 1.15,
+  singleday: {
+    id: 'singleday',
+    name: 'DX 싱글데이',
+    emoji: '💝',
+    description: '아기자기한 손글씨에 귀여운 하트 포인트가 있어요.',
+    acornCost: 10,
+    fontFamily: '"Single Day", "Nanum Gothic", ui-sans-serif, sans-serif',
+    fontScale: 1.16,
     sampleText: '가나다라 다람쥐 🌰',
   },
   jalnan: {
@@ -351,23 +351,23 @@ export const APP_FONTS: Readonly<Record<AppFontId, AppFontConfig>> = {
     fontScale: 1.02,
     sampleText: '가나다라 다람쥐 🌰',
   },
-  gowun: {
-    id: 'gowun',
-    name: '고운돋움',
-    emoji: '🌿',
-    description: '차분하고 깔끔한 동화 느낌의 글꼴이에요.',
+  badasseugi: {
+    id: 'badasseugi',
+    name: '학교안심 받아쓰기',
+    emoji: '📝',
+    description: '공책에 또박또박 받아쓰기 하듯 반듯한 글꼴이에요.',
     acornCost: 10,
-    fontFamily: '"Gowun Dodum", "Nanum Gothic", ui-sans-serif, sans-serif',
-    fontScale: 1.1,
+    fontFamily: '"Hakgyoansim Badasseugi", "Nanum Gothic", ui-sans-serif, sans-serif',
+    fontScale: 1.12,
     sampleText: '가나다라 다람쥐 🌰',
   },
 };
 
 export const APP_FONT_LIST: readonly AppFontConfig[] = [
   APP_FONTS.nanum,
-  APP_FONTS.jua,
+  APP_FONTS.singleday,
   APP_FONTS.jalnan,
-  APP_FONTS.gowun,
+  APP_FONTS.badasseugi,
 ];
 
 const FONT_STORAGE_KEY = 'komataja_app_font_v1';
@@ -375,7 +375,9 @@ const FONT_STORAGE_KEY = 'komataja_app_font_v1';
 export function loadAppFontId(): AppFontId {
   try {
     const raw = window.localStorage.getItem(FONT_STORAGE_KEY);
+    if (raw === 'jua') return 'singleday';
     if (raw === 'gaegu' || raw === 'dohyeon') return 'jalnan';
+    if (raw === 'gowun') return 'badasseugi';
     if (raw && raw in APP_FONTS) {
       return raw as AppFontId;
     }
