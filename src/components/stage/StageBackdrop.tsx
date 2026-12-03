@@ -62,16 +62,19 @@ function CyberHyperdriveCanvas({
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const boostRef = useRef(0);
+  const lastBoostAtRef = useRef(0);
 
   useEffect(() => {
     if (strokeKey > 0) {
       boostRef.current = Math.min(2.4, boostRef.current + 0.9);
+      lastBoostAtRef.current = performance.now();
     }
   }, [strokeKey]);
 
   useEffect(() => {
     if (completeKey > 0) {
-      boostRef.current = Math.min(2.8, boostRef.current + 1.4);
+      boostRef.current = Math.min(2.8, boostRef.current + 0.42);
+      lastBoostAtRef.current = performance.now();
     }
   }, [completeKey]);
 
@@ -112,7 +115,9 @@ function CyberHyperdriveCanvas({
       ctx.fillRect(0, 0, w, h);
 
       const speed = 0.35 + boost * 1.4;
-      boostRef.current *= 0.965;
+      if (performance.now() - lastBoostAtRef.current >= 500) {
+        boostRef.current *= 0.9755;
+      }
 
       for (let i = 0; i < stars.length; i++) {
         const s = stars[i];
