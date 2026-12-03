@@ -306,7 +306,7 @@ export function saveKeyboardThemeId(themeId: KeyboardThemeId): void {
   }
 }
 
-export type AppFontId = 'nanum' | 'jua' | 'dohyeon' | 'gowun';
+export type AppFontId = 'nanum' | 'jua' | 'jalnan' | 'gowun';
 
 export interface AppFontConfig {
   id: AppFontId;
@@ -315,6 +315,8 @@ export interface AppFontConfig {
   description: string;
   acornCost: number;
   fontFamily: string;
+  /** 나눔고딕 대비 시각적 글자 크기 보정 배율 */
+  fontScale: number;
   sampleText: string;
 }
 
@@ -326,6 +328,7 @@ export const APP_FONTS: Readonly<Record<AppFontId, AppFontConfig>> = {
     description: '또박또박 읽기 쉬운 기본 고딕 글꼴이에요.',
     acornCost: 0,
     fontFamily: '"Nanum Gothic", ui-sans-serif, system-ui, sans-serif',
+    fontScale: 1,
     sampleText: '가나다라 다람쥐 🌰',
   },
   jua: {
@@ -335,15 +338,17 @@ export const APP_FONTS: Readonly<Record<AppFontId, AppFontConfig>> = {
     description: '동글동글 귀엽고 굵직해서 자모가 잘 보여요.',
     acornCost: 5,
     fontFamily: '"Jua", "Nanum Gothic", ui-sans-serif, sans-serif',
+    fontScale: 1.15,
     sampleText: '가나다라 다람쥐 🌰',
   },
-  dohyeon: {
-    id: 'dohyeon',
-    name: '네모 도현체',
-    emoji: '🧩',
-    description: '반듯하고 개성 있는 도형 느낌의 큼직한 글꼴이에요.',
+  jalnan: {
+    id: 'jalnan',
+    name: '여기어때 잘난체',
+    emoji: '✨',
+    description: '통통 튀고 큼직해서 자모가 한눈에 들어오는 글꼴이에요.',
     acornCost: 8,
-    fontFamily: '"Do Hyeon", "Nanum Gothic", ui-sans-serif, sans-serif',
+    fontFamily: '"yg-jalnan", "Nanum Gothic", ui-sans-serif, sans-serif',
+    fontScale: 1.02,
     sampleText: '가나다라 다람쥐 🌰',
   },
   gowun: {
@@ -353,6 +358,7 @@ export const APP_FONTS: Readonly<Record<AppFontId, AppFontConfig>> = {
     description: '차분하고 깔끔한 동화 느낌의 글꼴이에요.',
     acornCost: 10,
     fontFamily: '"Gowun Dodum", "Nanum Gothic", ui-sans-serif, sans-serif',
+    fontScale: 1.1,
     sampleText: '가나다라 다람쥐 🌰',
   },
 };
@@ -360,7 +366,7 @@ export const APP_FONTS: Readonly<Record<AppFontId, AppFontConfig>> = {
 export const APP_FONT_LIST: readonly AppFontConfig[] = [
   APP_FONTS.nanum,
   APP_FONTS.jua,
-  APP_FONTS.dohyeon,
+  APP_FONTS.jalnan,
   APP_FONTS.gowun,
 ];
 
@@ -369,7 +375,7 @@ const FONT_STORAGE_KEY = 'komataja_app_font_v1';
 export function loadAppFontId(): AppFontId {
   try {
     const raw = window.localStorage.getItem(FONT_STORAGE_KEY);
-    if (raw === 'gaegu') return 'dohyeon';
+    if (raw === 'gaegu' || raw === 'dohyeon') return 'jalnan';
     if (raw && raw in APP_FONTS) {
       return raw as AppFontId;
     }
@@ -387,9 +393,34 @@ export function saveAppFontId(fontId: AppFontId): void {
   }
 }
 
+const UI_TEXT_TOKENS_REM: ReadonlyArray<readonly [string, number]> = [
+  ['--text-xs', 0.75],
+  ['--text-sm', 0.875],
+  ['--text-base', 1],
+];
+
+const DISPLAY_TEXT_TOKENS_REM: ReadonlyArray<readonly [string, number]> = [
+  ['--text-lg', 1.125],
+  ['--text-xl', 1.25],
+  ['--text-2xl', 1.5],
+  ['--text-3xl', 1.875],
+  ['--text-4xl', 2.25],
+];
+
 export function applyAppFont(fontId: AppFontId): void {
   const font = APP_FONTS[fontId] ?? APP_FONTS.nanum;
-  if (typeof document !== 'undefined') {
-    document.documentElement.style.setProperty('--font-sans', font.fontFamily);
+  if (typeof document === 'undefined') return;
+  const rootStyle = document.documentElement.style;
+  rootStyle.setProperty('--font-sans', font.fontFamily);
+
+  const uiScale = 1 + (font.fontScale - 1) * 0.5;
+  for (const [token, baseRem] of UI_TEXT_TOKENS_REM) {
+    rootStyle.setProperty(token, `${(baseRem * uiScale).toFixed(4)}rem`);
+  }
+  for (const [token, baseRem] of DISPLAY_TEXT_TOKENS_REM) {
+    rootStyle.setProperty(
+      token,
+      `${(baseRem * font.fontScale).toFixed(4)}rem`,
+    );
   }
 }
