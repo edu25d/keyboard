@@ -397,9 +397,19 @@ export function StatsBar({
         <button
           type="button"
           onClick={onOpenProfiles}
+          title={
+            studentName === '기본 학생'
+              ? '클릭해서 내 이름으로 바꿀 수 있어요'
+              : '사용자 변경 및 이름 관리'
+          }
           className="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition-colors cursor-pointer inline-flex items-center gap-1.5"
         >
           <span>👤 {studentName}</span>
+          {studentName === '기본 학생' && (
+            <span className="text-[11px] font-bold text-amber-700/80">
+              ✎
+            </span>
+          )}
           {isSheetConnected && (
             <span
               className="w-2 h-2 rounded-full bg-emerald-500 shrink-0"

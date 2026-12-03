@@ -42,6 +42,10 @@ export function ProfileModal({
   if (!visible) return null;
 
   const canDelete = progress.profiles.length > 1;
+  const activeProfile = progress.profiles.find(
+    (p) => p.id === progress.activeProfileId,
+  );
+  const isDefaultActiveUser = activeProfile?.name === '기본 학생';
 
   const resetAndClose = () => {
     setIsManageMode(false);
@@ -160,6 +164,14 @@ export function ProfileModal({
 
         {/* 본문 */}
         <div className="p-5 space-y-3">
+          {!isManageMode && isDefaultActiveUser && (
+            <div className="rounded-xl bg-sky-50 border border-sky-200 px-3.5 py-2.5 text-xs font-semibold text-sky-900 leading-relaxed">
+              💡 지금 <strong>&apos;기본 학생&apos;</strong>으로 연습 중이에요!{' '}
+              <strong>기록을 그대로 두고 이름만 바꾸거나</strong>, 새로운 사용자를
+              추가할 수 있어요.
+            </div>
+          )}
+
           {/* 학생 목록 */}
           <div className="space-y-2 max-h-60 overflow-y-auto pr-0.5">
             {progress.profiles.map((profile, index) => {
@@ -182,7 +194,7 @@ export function ProfileModal({
                       type="text"
                       value={editingName}
                       onChange={(e) => setEditingName(e.target.value)}
-                      placeholder="이름 또는 별명 (예: 5번 민준)"
+                      placeholder="이름 또는 별명을 입력하세요."
                       maxLength={20}
                       autoFocus
                       className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-bold text-slate-800 focus:outline-none focus:border-amber-500"
@@ -204,6 +216,9 @@ export function ProfileModal({
                 );
               }
 
+              const isDefaultActive =
+                isActive && profile.name === '기본 학생';
+
               const avatarAndName = (
                 <div className="flex items-center gap-3 min-w-0">
                   <span
@@ -211,30 +226,50 @@ export function ProfileModal({
                   >
                     {getAvatarInitial(profile.name)}
                   </span>
-                  <span className="text-sm font-extrabold text-slate-900 truncate">
-                    {profile.name}
-                  </span>
+                  <div className="min-w-0">
+                    <div className="text-sm font-extrabold text-slate-900 truncate">
+                      {profile.name}
+                    </div>
+                    {!isManageMode && isDefaultActive && (
+                      <div className="text-[11px] font-semibold text-amber-700/85">
+                        눌러서 내 이름으로 바꾸기
+                      </div>
+                    )}
+                  </div>
                 </div>
               );
 
               if (!isManageMode) {
+                const handleCardActivate = () => {
+                  if (isDefaultActive) {
+                    startEdit(profile.id, '');
+                    return;
+                  }
+                  onSelectProfile(profile.id);
+                  resetAndClose();
+                };
+
                 return (
-                  <button
+                  <div
                     key={profile.id}
-                    type="button"
-                    onClick={() => {
-                      onSelectProfile(profile.id);
-                      resetAndClose();
+                    role="button"
+                    tabIndex={0}
+                    onClick={handleCardActivate}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleCardActivate();
+                      }
                     }}
                     className={[
-                      'w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border text-left transition-all cursor-pointer',
+                      'w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border text-left transition-all cursor-pointer',
                       isActive
                         ? 'bg-amber-50/90 border-amber-400 shadow-2xs'
                         : 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50/70',
                     ].join(' ')}
                   >
                     {avatarAndName}
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-1.5 shrink-0">
                       {clearedCount > 0 ? (
                         <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-xs font-bold">
                           {clearedCount}단계 완료
@@ -244,6 +279,19 @@ export function ProfileModal({
                           시작 전
                         </span>
                       )}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          startEdit(
+                            profile.id,
+                            profile.name === '기본 학생' ? '' : profile.name,
+                          );
+                        }}
+                        className="px-2 py-1 rounded-lg border border-slate-200 bg-white hover:border-amber-400 hover:bg-amber-50 text-slate-700 text-[11px] font-bold cursor-pointer transition-colors"
+                      >
+                        ✎ 이름 바꾸기
+                      </button>
                       {isActive ? (
                         <span
                           aria-label="현재 선택됨"
@@ -255,7 +303,7 @@ export function ProfileModal({
                         <span className="w-5 h-5 rounded-full border border-slate-300" />
                       )}
                     </div>
-                  </button>
+                  </div>
                 );
               }
 
@@ -323,7 +371,7 @@ export function ProfileModal({
                   onClick={() => setIsAddOpen(true)}
                   className="w-full py-2.5 rounded-xl border border-dashed border-slate-300 hover:border-amber-400 hover:bg-amber-50/50 text-slate-600 hover:text-slate-900 text-xs font-bold cursor-pointer transition-colors"
                 >
-                  + 내 이름이 없어요 (새 학생 추가)
+                  + 새로운 사용자 추가하기
                 </button>
               ) : (
                 <form onSubmit={handleCreate} className="flex items-center gap-2">
@@ -331,7 +379,7 @@ export function ProfileModal({
                     type="text"
                     value={newName}
                     onChange={(e) => setNewName(e.target.value)}
-                    placeholder="새 이름 또는 별명 (예: 5번 민준)"
+                    placeholder="이름 또는 별명을 입력하세요."
                     maxLength={20}
                     autoFocus
                     className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-amber-400"
