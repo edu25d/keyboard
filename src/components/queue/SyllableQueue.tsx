@@ -20,6 +20,7 @@ export interface SyllableQueueProps {
   isSessionCompleted: boolean;
   setMode?: 'syllable' | 'word' | 'item';
   storyBreak?: StoryBreakInfo;
+  fontFamily?: string;
 }
 
 function displayChar(ch: string): string {
@@ -37,6 +38,7 @@ function ActiveSyllableGlyph({
   isErrorState,
   textSizeClass,
   errorTextSizeClass,
+  fontFamily,
 }: {
   targetChar: string;
   morphingDisplayChar: string;
@@ -44,6 +46,7 @@ function ActiveSyllableGlyph({
   isErrorState: boolean;
   textSizeClass: string;
   errorTextSizeClass: string;
+  fontFamily?: string;
 }) {
   const isSpace = targetChar === ' ';
   const activeErrorChar = isErrorState ? errorJamo || '✕' : '';
@@ -84,6 +87,7 @@ function ActiveSyllableGlyph({
               composedError,
               prefixJamos,
               activeErrorChar,
+              fontFamily,
             )}
           >
             {composedError}
@@ -127,6 +131,7 @@ export function SyllableQueue({
   isSessionCompleted,
   setMode = 'syllable',
   storyBreak,
+  fontFamily,
 }: SyllableQueueProps) {
   if (storyBreak) {
     return (
@@ -240,6 +245,7 @@ export function SyllableQueue({
                             isErrorState={isErrorState}
                             textSizeClass="text-4xl"
                             errorTextSizeClass="text-2xl"
+                            fontFamily={fontFamily}
                           />
                         </div>
                       );
@@ -367,6 +373,7 @@ export function SyllableQueue({
                       isErrorState={isErrorState}
                       textSizeClass={glyphSizeClass}
                       errorTextSizeClass={errorSizeClass}
+                      fontFamily={fontFamily}
                     />
                   </div>
                 );
@@ -518,6 +525,7 @@ export function SyllableQueue({
                 isErrorState={isErrorState}
                 textSizeClass={isLongSentence ? 'text-2xl' : 'text-4xl'}
                 errorTextSizeClass="text-xl"
+                fontFamily={fontFamily}
               />
 
               {/* 타수 진행 도트 바 */}

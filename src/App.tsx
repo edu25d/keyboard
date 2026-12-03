@@ -23,7 +23,7 @@ import { type FingerId, KEYBOARD_SSOT } from './constants/keyboardLayout';
 import {
   APP_FONTS,
   type AppFontId,
-  applyAppFont,
+  getPracticeFontStyle,
   type KeyboardThemeId,
   loadAppFontId,
   loadKeyboardThemeId,
@@ -80,9 +80,10 @@ export function App() {
   const [appFontId, setAppFontId] = useState<AppFontId>(() => loadAppFontId());
   const [isStageMenuOpen, setIsStageMenuOpen] = useState(false);
 
-  useEffect(() => {
-    applyAppFont(appFontId);
-  }, [appFontId]);
+  const practiceFontStyle = useMemo(
+    () => getPracticeFontStyle(appFontId),
+    [appFontId],
+  );
 
   const activeProfile = useMemo(() => getActiveProfile(progress), [progress]);
   const unlockedStageIds = useMemo(
@@ -454,10 +455,7 @@ export function App() {
   };
 
   return (
-    <main
-      style={{ fontFamily: APP_FONTS[appFontId].fontFamily }}
-      className="h-dvh w-full overflow-hidden bg-amber-50/40 flex items-center justify-center p-2"
-    >
+    <main className="h-dvh w-full overflow-hidden bg-amber-50/40 flex items-center justify-center p-2">
       {/* 1376 x 768 (16:9) 일체형 반응형 스테이지: 일반 창에서도 세로 스크롤 없이 뷰포트 맞춤 */}
       <div
         ref={stageRef}
@@ -544,7 +542,14 @@ export function App() {
           </div>
 
           {/* 상단 중앙: 홈 체크인 또는 큐(세트 전환 시 스토리 카드로 전환) */}
-          <div className="relative z-20 flex items-center justify-center">
+          <div
+            style={
+              state.isHomeCheckinActive || state.isSetBreakActive
+                ? undefined
+                : practiceFontStyle
+            }
+            className="relative z-20 flex items-center justify-center"
+          >
             {state.isHomeCheckinActive ? (
               <HomeCheckinOverlay
                 visible={state.isHomeCheckinActive}
@@ -564,6 +569,7 @@ export function App() {
                 isErrorState={state.isErrorState}
                 isSessionCompleted={state.isSessionCompleted}
                 setMode={currentStage.sets.setMode ?? 'syllable'}
+                fontFamily={APP_FONTS[appFontId].fontFamily}
                 storyBreak={
                   state.isSetBreakActive
                     ? (() => {
@@ -590,7 +596,10 @@ export function App() {
           </div>
 
           {/* 하단 중앙: 두벌식 컬러 가상 키보드 (손목 앞 레이어 z-20) */}
-          <div className="relative z-20 flex justify-center">
+          <div
+            style={practiceFontStyle}
+            className="relative z-20 flex justify-center"
+          >
             <VirtualKeyboard
               themeId={keyboardThemeId}
               targetKeyCode={

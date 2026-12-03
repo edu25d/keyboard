@@ -411,20 +411,17 @@ const DISPLAY_TEXT_TOKENS_REM: ReadonlyArray<readonly [string, number]> = [
   ['--text-4xl', 2.25],
 ];
 
-export function applyAppFont(fontId: AppFontId): void {
+export function getPracticeFontStyle(fontId: AppFontId): CSSProperties {
   const font = APP_FONTS[fontId] ?? APP_FONTS.nanum;
-  if (typeof document === 'undefined') return;
-  const rootStyle = document.documentElement.style;
-  rootStyle.setProperty('--font-sans', font.fontFamily);
-
   const uiScale = 1 + (font.fontScale - 1) * 0.5;
+  const vars: Record<string, string> = {
+    fontFamily: font.fontFamily,
+  };
   for (const [token, baseRem] of UI_TEXT_TOKENS_REM) {
-    rootStyle.setProperty(token, `${(baseRem * uiScale).toFixed(4)}rem`);
+    vars[token] = `${(baseRem * uiScale).toFixed(4)}rem`;
   }
   for (const [token, baseRem] of DISPLAY_TEXT_TOKENS_REM) {
-    rootStyle.setProperty(
-      token,
-      `${(baseRem * font.fontScale).toFixed(4)}rem`,
-    );
+    vars[token] = `${(baseRem * font.fontScale).toFixed(4)}rem`;
   }
+  return vars as CSSProperties;
 }

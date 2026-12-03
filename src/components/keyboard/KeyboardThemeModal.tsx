@@ -61,10 +61,10 @@ export function KeyboardThemeModal({
               <span>🌰 보유 {acornCount}개</span>
             </div>
             <h2 className="text-lg font-extrabold text-slate-800">
-              키보드 테마 & 전체 글꼴 바꾸기
+              키보드 테마 & 글꼴 바꾸기
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              원하는 테마와 글꼴을 선택하면 연습 화면과 가상 키보드에 바로 적용돼요.
+              원하는 테마와 글꼴을 선택하면 가상 키보드와 문제 카드에 바로 적용돼요.
             </p>
           </div>
           <button
@@ -101,7 +101,7 @@ export function KeyboardThemeModal({
                 : 'text-slate-600 hover:text-slate-800',
             ].join(' ')}
           >
-            🔤 전체 글꼴 (폰트)
+            🔤 글꼴 (키보드 · 문제)
           </button>
         </div>
 
