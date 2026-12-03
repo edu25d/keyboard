@@ -10,6 +10,8 @@ export interface KeyboardThemeModalProps {
   isOpen: boolean;
   selectedThemeId: KeyboardThemeId;
   selectedFontId: AppFontId;
+  unlockedThemeIds: ReadonlySet<string>;
+  unlockedFontIds: ReadonlySet<string>;
   acornCount: number;
   onSelectTheme: (themeId: KeyboardThemeId) => void;
   onSelectFont: (fontId: AppFontId) => void;
@@ -20,15 +22,21 @@ export function KeyboardThemeModal({
   isOpen,
   selectedThemeId,
   selectedFontId,
+  unlockedThemeIds,
+  unlockedFontIds,
   acornCount,
   onSelectTheme,
   onSelectFont,
   onClose,
 }: KeyboardThemeModalProps) {
   const [activeTab, setActiveTab] = useState<'theme' | 'font'>('theme');
+  const [noticeMessage, setNoticeMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      setNoticeMessage(null);
+      return;
+    }
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -41,12 +49,44 @@ export function KeyboardThemeModal({
 
   if (!isOpen) return null;
 
+  const handleThemeClick = (themeId: KeyboardThemeId, cost: number, name: string) => {
+    const isUnlocked = cost === 0 || unlockedThemeIds.has(themeId);
+    if (isUnlocked) {
+      setNoticeMessage(null);
+      onSelectTheme(themeId);
+      return;
+    }
+    if (acornCount >= cost) {
+      setNoticeMessage(`🌰 ${cost}개로 '${name}' 테마를 열었어요!`);
+      onSelectTheme(themeId);
+      return;
+    }
+    const needed = cost - acornCount;
+    setNoticeMessage(`도토리가 ${needed}개 더 필요해요!`);
+  };
+
+  const handleFontClick = (fontId: AppFontId, cost: number, name: string) => {
+    const isUnlocked = cost === 0 || unlockedFontIds.has(fontId);
+    if (isUnlocked) {
+      setNoticeMessage(null);
+      onSelectFont(fontId);
+      return;
+    }
+    if (acornCount >= cost) {
+      setNoticeMessage(`🌰 ${cost}개로 '${name}' 글꼴을 열었어요!`);
+      onSelectFont(fontId);
+      return;
+    }
+    const needed = cost - acornCount;
+    setNoticeMessage(`도토리가 ${needed}개 더 필요해요!`);
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/35 backdrop-blur-[2px] p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="키보드 테마 및 글꼴 선택"
+      aria-label="도토리 상점"
       onClick={onClose}
     >
       <div
@@ -56,15 +96,13 @@ export function KeyboardThemeModal({
         <div className="flex items-start justify-between gap-3 mb-3">
           <div>
             <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-extrabold mb-1.5">
-              <span>🎨 키보드 꾸미기</span>
-              <span>·</span>
-              <span>🌰 보유 {acornCount}개</span>
+              <span>🌰 보유 도토리 {acornCount}개</span>
             </div>
             <h2 className="text-lg font-extrabold text-slate-800">
-              키보드 테마 & 글꼴 바꾸기
+              도토리 상점
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              원하는 테마와 글꼴을 선택하면 가상 키보드와 문제 카드에 바로 적용돼요.
+              모은 도토리로 테마와 글꼴을 구입하면 언제든 자유롭게 바꿔 쓸 수 있어요.
             </p>
           </div>
           <button
@@ -78,10 +116,13 @@ export function KeyboardThemeModal({
         </div>
 
         {/* 탭 전환 */}
-        <div className="flex items-center gap-1.5 p-1 rounded-xl bg-slate-100 mb-4">
+        <div className="flex items-center gap-1.5 p-1 rounded-xl bg-slate-100 mb-3">
           <button
             type="button"
-            onClick={() => setActiveTab('theme')}
+            onClick={() => {
+              setActiveTab('theme');
+              setNoticeMessage(null);
+            }}
             className={[
               'flex-1 py-1.5 px-3 rounded-lg text-xs sm:text-sm font-extrabold transition-all cursor-pointer',
               activeTab === 'theme'
@@ -93,7 +134,10 @@ export function KeyboardThemeModal({
           </button>
           <button
             type="button"
-            onClick={() => setActiveTab('font')}
+            onClick={() => {
+              setActiveTab('font');
+              setNoticeMessage(null);
+            }}
             className={[
               'flex-1 py-1.5 px-3 rounded-lg text-xs sm:text-sm font-extrabold transition-all cursor-pointer',
               activeTab === 'font'
@@ -105,20 +149,38 @@ export function KeyboardThemeModal({
           </button>
         </div>
 
+        {noticeMessage && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mb-3 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold text-center"
+          >
+            {noticeMessage}
+          </div>
+        )}
+
         {activeTab === 'theme' ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {KEYBOARD_THEME_LIST.map((theme) => {
               const isSelected = theme.id === selectedThemeId;
+              const isUnlocked =
+                theme.acornCost === 0 || unlockedThemeIds.has(theme.id);
+              const canAfford = acornCount >= theme.acornCost;
+
               return (
                 <button
                   key={theme.id}
                   type="button"
-                  onClick={() => onSelectTheme(theme.id)}
+                  onClick={() =>
+                    handleThemeClick(theme.id, theme.acornCost, theme.name)
+                  }
                   className={[
-                    'text-left p-3.5 rounded-2xl border-2 transition-all cursor-pointer flex flex-col gap-2',
+                    'text-left p-3.5 rounded-2xl border-2 transition-all flex flex-col gap-2',
                     isSelected
-                      ? 'border-amber-400 bg-amber-50/70 ring-2 ring-amber-200 shadow-sm'
-                      : 'border-slate-200 hover:border-amber-300 bg-white hover:bg-slate-50/70',
+                      ? 'border-amber-400 bg-amber-50/70 ring-2 ring-amber-200 shadow-sm cursor-pointer'
+                      : isUnlocked || canAfford
+                        ? 'border-slate-200 hover:border-amber-300 bg-white hover:bg-slate-50/70 cursor-pointer'
+                        : 'border-slate-200 bg-slate-50/60 opacity-65 cursor-not-allowed',
                   ].join(' ')}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -131,14 +193,22 @@ export function KeyboardThemeModal({
                         'px-2 py-0.5 rounded-full text-[11px] font-bold shrink-0',
                         isSelected
                           ? 'bg-amber-400 text-white'
-                          : 'bg-slate-100 text-slate-600',
+                          : isUnlocked
+                            ? 'bg-emerald-100 text-emerald-700'
+                            : canAfford
+                              ? 'bg-amber-100 text-amber-800'
+                              : 'bg-slate-100 text-slate-500',
                       ].join(' ')}
                     >
                       {isSelected
                         ? '적용 중'
                         : theme.acornCost === 0
                           ? '기본'
-                          : `🌰 ${theme.acornCost}`}
+                          : isUnlocked
+                            ? '보유 중'
+                            : canAfford
+                              ? `🌰 ${theme.acornCost}`
+                              : `🔒 🌰 ${theme.acornCost}`}
                     </span>
                   </div>
 
@@ -173,17 +243,25 @@ export function KeyboardThemeModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {APP_FONT_LIST.map((font) => {
               const isSelected = font.id === selectedFontId;
+              const isUnlocked =
+                font.acornCost === 0 || unlockedFontIds.has(font.id);
+              const canAfford = acornCount >= font.acornCost;
+
               return (
                 <button
                   key={font.id}
                   type="button"
-                  onClick={() => onSelectFont(font.id)}
+                  onClick={() =>
+                    handleFontClick(font.id, font.acornCost, font.name)
+                  }
                   style={{ fontFamily: font.fontFamily }}
                   className={[
-                    'text-left p-3.5 rounded-2xl border-2 transition-all cursor-pointer flex flex-col gap-2',
+                    'text-left p-3.5 rounded-2xl border-2 transition-all flex flex-col gap-2',
                     isSelected
-                      ? 'border-amber-400 bg-amber-50/70 ring-2 ring-amber-200 shadow-sm'
-                      : 'border-slate-200 hover:border-amber-300 bg-white hover:bg-slate-50/70',
+                      ? 'border-amber-400 bg-amber-50/70 ring-2 ring-amber-200 shadow-sm cursor-pointer'
+                      : isUnlocked || canAfford
+                        ? 'border-slate-200 hover:border-amber-300 bg-white hover:bg-slate-50/70 cursor-pointer'
+                        : 'border-slate-200 bg-slate-50/60 opacity-65 cursor-not-allowed',
                   ].join(' ')}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -196,14 +274,22 @@ export function KeyboardThemeModal({
                         'px-2 py-0.5 rounded-full text-[11px] font-bold shrink-0',
                         isSelected
                           ? 'bg-amber-400 text-white'
-                          : 'bg-slate-100 text-slate-600',
+                          : isUnlocked
+                            ? 'bg-emerald-100 text-emerald-700'
+                            : canAfford
+                              ? 'bg-amber-100 text-amber-800'
+                              : 'bg-slate-100 text-slate-500',
                       ].join(' ')}
                     >
                       {isSelected
                         ? '적용 중'
                         : font.acornCost === 0
                           ? '기본'
-                          : `🌰 ${font.acornCost}`}
+                          : isUnlocked
+                            ? '보유 중'
+                            : canAfford
+                              ? `🌰 ${font.acornCost}`
+                              : `🔒 🌰 ${font.acornCost}`}
                     </span>
                   </div>
 

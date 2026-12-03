@@ -24,11 +24,8 @@ import {
   APP_FONTS,
   type AppFontId,
   getPracticeFontStyle,
+  KEYBOARD_THEMES,
   type KeyboardThemeId,
-  loadAppFontId,
-  loadKeyboardThemeId,
-  saveAppFontId,
-  saveKeyboardThemeId,
 } from './constants/keyboardThemes';
 import { getStoryBreakPanel, getStoryForStage } from './constants/stories';
 import {
@@ -74,18 +71,95 @@ export function App() {
   const [currentStageId, setCurrentStageId] = useState('1');
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isThemeModalOpen, setIsThemeModalOpen] = useState(false);
-  const [keyboardThemeId, setKeyboardThemeId] = useState<KeyboardThemeId>(
-    () => loadKeyboardThemeId(),
-  );
-  const [appFontId, setAppFontId] = useState<AppFontId>(() => loadAppFontId());
   const [isStageMenuOpen, setIsStageMenuOpen] = useState(false);
+
+  const activeProfile = useMemo(() => getActiveProfile(progress), [progress]);
+
+  const unlockedThemeIds = useMemo(
+    () => new Set<string>(['macaron', ...(activeProfile.unlockedThemes ?? [])]),
+    [activeProfile.unlockedThemes],
+  );
+  const unlockedFontIds = useMemo(
+    () => new Set<string>(['nanum', ...(activeProfile.unlockedFonts ?? [])]),
+    [activeProfile.unlockedFonts],
+  );
+  const keyboardThemeId: KeyboardThemeId =
+    activeProfile.selectedThemeId &&
+    activeProfile.selectedThemeId in KEYBOARD_THEMES &&
+    unlockedThemeIds.has(activeProfile.selectedThemeId)
+      ? (activeProfile.selectedThemeId as KeyboardThemeId)
+      : 'macaron';
+  const appFontId: AppFontId =
+    activeProfile.selectedFontId &&
+    activeProfile.selectedFontId in APP_FONTS &&
+    unlockedFontIds.has(activeProfile.selectedFontId)
+      ? (activeProfile.selectedFontId as AppFontId)
+      : 'nanum';
 
   const practiceFontStyle = useMemo(
     () => getPracticeFontStyle(appFontId),
     [appFontId],
   );
 
-  const activeProfile = useMemo(() => getActiveProfile(progress), [progress]);
+  const handleSelectTheme = useCallback((themeId: KeyboardThemeId) => {
+    const cost = KEYBOARD_THEMES[themeId].acornCost;
+    setProgress((prev) => {
+      const target = getActiveProfile(prev);
+      const owned = new Set(['macaron', ...(target.unlockedThemes ?? [])]);
+      const isUnlocked = cost === 0 || owned.has(themeId);
+      const currentAcorns = target.acorns ?? 0;
+
+      if (!isUnlocked && currentAcorns < cost) {
+        return prev;
+      }
+
+      return {
+        ...prev,
+        profiles: prev.profiles.map((p) => {
+          if (p.id !== target.id) return p;
+          return {
+            ...p,
+            acorns: isUnlocked ? currentAcorns : currentAcorns - cost,
+            unlockedThemes: isUnlocked
+              ? Array.from(owned)
+              : Array.from(new Set([...owned, themeId])),
+            selectedThemeId: themeId,
+            updatedAt: new Date().toISOString(),
+          };
+        }),
+      };
+    });
+  }, []);
+
+  const handleSelectFont = useCallback((fontId: AppFontId) => {
+    const cost = APP_FONTS[fontId].acornCost;
+    setProgress((prev) => {
+      const target = getActiveProfile(prev);
+      const owned = new Set(['nanum', ...(target.unlockedFonts ?? [])]);
+      const isUnlocked = cost === 0 || owned.has(fontId);
+      const currentAcorns = target.acorns ?? 0;
+
+      if (!isUnlocked && currentAcorns < cost) {
+        return prev;
+      }
+
+      return {
+        ...prev,
+        profiles: prev.profiles.map((p) => {
+          if (p.id !== target.id) return p;
+          return {
+            ...p,
+            acorns: isUnlocked ? currentAcorns : currentAcorns - cost,
+            unlockedFonts: isUnlocked
+              ? Array.from(owned)
+              : Array.from(new Set([...owned, fontId])),
+            selectedFontId: fontId,
+            updatedAt: new Date().toISOString(),
+          };
+        }),
+      };
+    });
+  }, []);
   const unlockedStageIds = useMemo(
     () => new Set(activeProfile.unlockedStageIds),
     [activeProfile.unlockedStageIds],
@@ -741,20 +815,16 @@ export function App() {
           }}
         />
 
-        {/* 가상 키보드 테마 선택 모달 (프로토타입) */}
+        {/* 도토리 상점 모달 (키보드 테마 & 글꼴 구입/교체) */}
         <KeyboardThemeModal
           isOpen={isThemeModalOpen}
           selectedThemeId={keyboardThemeId}
           selectedFontId={appFontId}
+          unlockedThemeIds={unlockedThemeIds}
+          unlockedFontIds={unlockedFontIds}
           acornCount={activeProfile.acorns ?? 0}
-          onSelectTheme={(id) => {
-            setKeyboardThemeId(id);
-            saveKeyboardThemeId(id);
-          }}
-          onSelectFont={(fontId) => {
-            setAppFontId(fontId);
-            saveAppFontId(fontId);
-          }}
+          onSelectTheme={handleSelectTheme}
+          onSelectFont={handleSelectFont}
           onClose={() => {
             setIsThemeModalOpen(false);
             focusStage();

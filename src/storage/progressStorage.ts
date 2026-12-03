@@ -11,6 +11,10 @@ export interface StudentProfile {
   clearedStageIds: string[];
   bestAccuracyByStage: Record<string, number>;
   acorns?: number;
+  unlockedThemes?: string[];
+  unlockedFonts?: string[];
+  selectedThemeId?: string;
+  selectedFontId?: string;
   hasSeenBackspaceTip?: boolean;
   updatedAt: string;
 }

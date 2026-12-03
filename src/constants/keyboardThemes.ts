@@ -348,7 +348,7 @@ export const APP_FONTS: Readonly<Record<AppFontId, AppFontConfig>> = {
     description: '단단하고 큼직한 블록 느낌의 개성 있는 글꼴이에요.',
     acornCost: 8,
     fontFamily: '"OkDanDan", "Nanum Gothic", ui-sans-serif, sans-serif',
-    fontScale: 1.04,
+    fontScale: 1.14,
     sampleText: '가나다라 다람쥐 🌰',
   },
   badasseugi: {
