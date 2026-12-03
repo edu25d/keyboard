@@ -111,8 +111,8 @@ function CyberHyperdriveCanvas({
         boost > 0.4 ? 'rgba(7, 11, 24, 0.26)' : 'rgba(7, 11, 24, 0.38)';
       ctx.fillRect(0, 0, w, h);
 
-      const speed = 0.35 + boost * 2.8;
-      boostRef.current *= 0.93;
+      const speed = 0.35 + boost * 1.4;
+      boostRef.current *= 0.965;
 
       for (let i = 0; i < stars.length; i++) {
         const s = stars[i];
