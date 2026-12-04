@@ -42,6 +42,7 @@ import { type EngineSessionState } from './engine/TypingEngine';
 import { useTypingEngine } from './hooks/useTypingEngine';
 import {
   addStudentProfile,
+  claimCrownForActiveProfile,
   deleteStudentProfile,
   getActiveProfile,
   loadProgress,
@@ -602,6 +603,10 @@ export function App() {
     setIsEncyclopediaOpen(true);
   };
 
+  const handleClaimCrown = () => {
+    setProgress((prev) => claimCrownForActiveProfile(prev));
+  };
+
   const handleGoNextStage = () => {
     if (!nextStage) {
       setRechallengeQueue([]);
@@ -964,6 +969,7 @@ export function App() {
                 onAcornLanded={handleAcornLanded}
                 onSelectStage={handleSelectStage}
                 onStartRechallengeTrack={handleStartRechallengeTrack}
+                onClaimCrown={handleClaimCrown}
                 onRetry={handleRestart}
                 onClose={
                   showEncyclopediaDirectly

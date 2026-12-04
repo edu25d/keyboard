@@ -296,6 +296,42 @@ class WebAudioSoundSynth implements SoundPlayer {
     this.scheduleTone(ctx, 783.99, 'triangle', now + 0.36, 0.75, 0.12);
   }
 
+  /** 파도 수확 별 비행음: 5음계 상승 글로켄슈필/하프 틱 */
+  public playWaveStarTick(index: number): void {
+    if (this.muted) return;
+    const ctx = this.getContext();
+    if (!ctx) return;
+
+    const pentatonic = [
+      523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.5,
+    ];
+    const freq =
+      pentatonic[index % pentatonic.length] * (1 + Math.floor(index / 8) * 0.12);
+    const now = ctx.currentTime + 0.005;
+    this.scheduleTone(ctx, freq, 'triangle', now, 0.16, 0.08);
+  }
+
+  /** 왕관 황금 제련 완료: 오케스트라 팡파레 (도-미-솔-도 브라스 + 따뜻한 화음) */
+  public playCrownForgeFanfare(): void {
+    if (this.muted) return;
+    const ctx = this.getContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime + 0.01;
+    const notes = [
+      { f: 523.25, t: 0.0, d: 0.14 },
+      { f: 659.25, t: 0.1, d: 0.14 },
+      { f: 783.99, t: 0.2, d: 0.16 },
+      { f: 1046.5, t: 0.32, d: 0.75 },
+    ];
+    for (const n of notes) {
+      this.scheduleBrassNote(ctx, n.f, now + n.t, n.d, 0.11);
+    }
+    this.scheduleTone(ctx, 523.25, 'triangle', now + 0.32, 0.75, 0.12);
+    this.scheduleTone(ctx, 659.25, 'triangle', now + 0.32, 0.75, 0.1);
+    this.scheduleTone(ctx, 783.99, 'triangle', now + 0.32, 0.75, 0.1);
+  }
+
   /** 20단계 카드 360° 회전음: 파워업 줌 상승 신스 + 착지 화음 */
   public playPowerUpSpin(): void {
     if (this.muted) return;

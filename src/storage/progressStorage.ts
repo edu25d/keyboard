@@ -298,28 +298,12 @@ export function recordStageResult(
       [stageId]: Math.max(prevBest, accuracy),
     };
 
-    const wasAll20ThreeStars = Array.from({ length: 20 }, (_, i) =>
-      String(i + 1),
-    ).every((id) => (profile.bestAccuracyByStage[id] ?? 0) >= 90);
-    const isNowAll20ThreeStars = Array.from({ length: 20 }, (_, i) =>
-      String(i + 1),
-    ).every((id) => (updatedBest[id] ?? 0) >= 90);
-
-    const prevCrowns = profile.crowns ?? 0;
-    const nextCrowns =
-      !wasAll20ThreeStars && isNowAll20ThreeStars
-        ? prevCrowns + 1
-        : isNowAll20ThreeStars && prevCrowns === 0
-          ? 1
-          : prevCrowns;
-
     return {
       ...profile,
       unlockedStageIds: Array.from(unlocked),
       clearedStageIds: Array.from(cleared),
       bestAccuracyByStage: updatedBest,
       acorns: (profile.acorns ?? 0) + Math.max(0, acornsEarned),
-      crowns: nextCrowns,
       updatedAt: now,
     };
   });
@@ -327,6 +311,33 @@ export function recordStageResult(
   return {
     ...progress,
     profiles,
+    lastPlayedAt: now,
+  };
+}
+
+export function claimCrownForActiveProfile(
+  progress: UserProgressV1,
+): UserProgressV1 {
+  const active = getActiveProfile(progress);
+  const isAll20ThreeStars = Array.from({ length: 20 }, (_, i) =>
+    String(i + 1),
+  ).every((id) => (active.bestAccuracyByStage[id] ?? 0) >= 90);
+  if (!isAll20ThreeStars) return progress;
+
+  const now = new Date().toISOString();
+  return {
+    ...progress,
+    profiles: progress.profiles.map((profile) =>
+      profile.id === progress.activeProfileId
+        ? {
+            ...profile,
+            crowns: (profile.crowns ?? 0) + 1,
+            clearedStageIds: [],
+            bestAccuracyByStage: {},
+            updatedAt: now,
+          }
+        : profile,
+    ),
     lastPlayedAt: now,
   };
 }

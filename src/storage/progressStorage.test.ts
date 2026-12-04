@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addStudentProfile,
+  claimCrownForActiveProfile,
   createDefaultProgress,
   deleteStudentProfile,
   exportProgressBackup,
@@ -150,5 +151,29 @@ describe('progressStorage', () => {
     const second = createDefaultProgress('2026-11-30T00:00:00Z');
     expect(first.activeProfileId).not.toBe(second.activeProfileId);
     expect(first.activeProfileId.startsWith('student-')).toBe(true);
+  });
+
+  it('claims crown only when all 20 stages have 90%+ and resets round stars', () => {
+    let progress = createDefaultProgress('2026-11-30T00:00:00Z');
+    for (let i = 1; i <= 19; i++) {
+      progress = recordStageResult(
+        progress,
+        String(i),
+        95,
+        true,
+        String(i + 1),
+      );
+    }
+    expect(claimCrownForActiveProfile(progress)).toBe(progress);
+
+    progress = recordStageResult(progress, '20', 92, true);
+    expect(getActiveProfile(progress).crowns).toBe(0);
+
+    const claimed = claimCrownForActiveProfile(progress);
+    const active = getActiveProfile(claimed);
+    expect(active.crowns).toBe(1);
+    expect(active.clearedStageIds).toEqual([]);
+    expect(active.bestAccuracyByStage).toEqual({});
+    expect(active.unlockedStageIds).toContain('20');
   });
 });

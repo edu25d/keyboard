@@ -67,7 +67,8 @@ export interface Stage20CompletionModalProps {
   onAcornLanded?: () => void;
   onSelectStage: (stageId: string) => void;
   onStartRechallengeTrack: (stageIds: string[]) => void;
-  onRetry: () => void;
+  onClaimCrown?: () => void;
+  onRetry?: () => void;
   onClose?: () => void;
 }
 
@@ -85,7 +86,7 @@ export function Stage20CompletionModal({
   onAcornLanded,
   onSelectStage,
   onStartRechallengeTrack,
-  onRetry,
+  onClaimCrown,
   onClose,
 }: Stage20CompletionModalProps) {
   const evaluation = evaluateMasteryGate(accuracy, false);
@@ -95,13 +96,29 @@ export function Stage20CompletionModal({
   const [showCrownSide, setShowCrownSide] = useState(false);
   const [flippedStageId, setFlippedStageId] = useState<string | null>(null);
   const [promptName, setPromptName] = useState('');
+  const [claimState, setClaimState] = useState<'idle' | 'forging' | 'claimed'>(
+    'idle',
+  );
+  const [harvestedStageIds, setHarvestedStageIds] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const [forgeBurstKey, setForgeBurstKey] = useState(0);
+  const [claimedRoundCrownCount, setClaimedRoundCrownCount] = useState<
+    number | null
+  >(null);
 
   const overlayRef = useRef<HTMLDivElement>(null);
   const flyLayerRef = useRef<HTMLDivElement>(null);
   const confettiCanvasRef = useRef<HTMLCanvasElement>(null);
+  const dashboardShellRef = useRef<HTMLDivElement>(null);
+  const starFlyLayerRef = useRef<HTMLDivElement>(null);
+  const sparkCanvasRef = useRef<HTMLCanvasElement>(null);
+  const crownTargetRef = useRef<HTMLDivElement>(null);
+  const stageTileRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const acornRefs = useRef<Array<HTMLSpanElement | null>>([]);
   const timersRef = useRef<number[]>([]);
   const confettiRafRef = useRef<number | null>(null);
+  const sparkRafRef = useRef<number | null>(null);
 
   const clearScheduled = useCallback(() => {
     for (const id of timersRef.current) {
@@ -111,6 +128,10 @@ export function Stage20CompletionModal({
     if (confettiRafRef.current !== null) {
       window.cancelAnimationFrame(confettiRafRef.current);
       confettiRafRef.current = null;
+    }
+    if (sparkRafRef.current !== null) {
+      window.cancelAnimationFrame(sparkRafRef.current);
+      sparkRafRef.current = null;
     }
   }, []);
 
@@ -246,6 +267,10 @@ export function Stage20CompletionModal({
       setPhase('celebrate');
       setShowCrownSide(false);
       setFlippedStageId(null);
+      setClaimState('idle');
+      setHarvestedStageIds(new Set());
+      setForgeBurstKey(0);
+      setClaimedRoundCrownCount(null);
       return;
     }
 
@@ -254,12 +279,20 @@ export function Stage20CompletionModal({
       setShowCrownSide(true);
       setPhase('dashboard');
       setFlippedStageId(null);
+      setClaimState('idle');
+      setHarvestedStageIds(new Set());
+      setForgeBurstKey(0);
+      setClaimedRoundCrownCount(null);
       return;
     }
 
     setPhase('celebrate');
     setShowCrownSide(false);
     setFlippedStageId(null);
+    setClaimState('idle');
+    setHarvestedStageIds(new Set());
+    setForgeBurstKey(0);
+    setClaimedRoundCrownCount(null);
 
     const prefersReducedMotion =
       typeof window !== 'undefined' &&
@@ -395,25 +428,209 @@ export function Stage20CompletionModal({
     });
   }, [phase, reward.total, onAcornLanded, triggerSpinAndExpand]);
 
-  const handlePrimaryDashboardAction = useCallback(() => {
-    if (allThreeStars) {
-      if (initialDashboard && onClose) {
-        onClose();
-      } else {
-        onRetry();
+  const launchForgeSparks = useCallback(() => {
+    const canvas = sparkCanvasRef.current;
+    const shellEl = dashboardShellRef.current;
+    const crownEl = crownTargetRef.current;
+    if (!canvas || !shellEl || !crownEl) return;
+
+    const shellRect = shellEl.getBoundingClientRect();
+    const crownRect = crownEl.getBoundingClientRect();
+    canvas.width = shellEl.offsetWidth || 1190;
+    canvas.height = shellEl.offsetHeight || 568;
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const scaleX = canvas.width / Math.max(1, shellRect.width);
+    const scaleY = canvas.height / Math.max(1, shellRect.height);
+    const cx = (crownRect.left - shellRect.left + crownRect.width / 2) * scaleX;
+    const cy = (crownRect.top - shellRect.top + crownRect.height / 2) * scaleY;
+
+    const colors = ['#fbbf24', '#fde047', '#ffffff', '#f59e0b'];
+    const particles = Array.from({ length: 64 }, (_, i) => {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 2.5 + Math.random() * 7.5;
+      return {
+        x: cx,
+        y: cy,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 1.5,
+        r: 2.5 + Math.random() * 3,
+        color: colors[i % colors.length],
+        life: 1,
+      };
+    });
+
+    const tick = () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      let alive = false;
+      for (const p of particles) {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.2;
+        p.vx *= 0.985;
+        p.life -= 0.016;
+        if (p.life > 0) {
+          alive = true;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, p.life);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
       }
+      if (alive) {
+        sparkRafRef.current = window.requestAnimationFrame(tick);
+      } else {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        sparkRafRef.current = null;
+      }
+    };
+
+    sparkRafRef.current = window.requestAnimationFrame(tick);
+  }, []);
+
+  const handleClaimCrown = useCallback(() => {
+    if (claimState !== 'idle' || !allThreeStars) return;
+
+    setFlippedStageId(null);
+
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const shellEl = dashboardShellRef.current;
+    const flyLayerEl = starFlyLayerRef.current;
+    const targetEl = crownTargetRef.current;
+
+    const completeForge = () => {
+      soundSynth.playCrownForgeFanfare();
+      setForgeBurstKey((k) => k + 1);
+      if (!prefersReducedMotion) {
+        launchForgeSparks();
+      }
+      setClaimedRoundCrownCount(crowns + 1);
+      setClaimState('claimed');
+      onClaimCrown?.();
+    };
+
+    if (prefersReducedMotion || !shellEl || !flyLayerEl || !targetEl) {
+      setHarvestedStageIds(new Set(stageItems.map((item) => item.id)));
+      completeForge();
+      return;
+    }
+
+    setClaimState('forging');
+
+    const shellRect = shellEl.getBoundingClientRect();
+    const targetRect = targetEl.getBoundingClientRect();
+    const scaleX = (shellEl.offsetWidth || 1190) / Math.max(1, shellRect.width);
+    const scaleY = (shellEl.offsetHeight || 568) / Math.max(1, shellRect.height);
+    const toX = (targetRect.left - shellRect.left + targetRect.width / 2) * scaleX;
+    const toY = (targetRect.top - shellRect.top + targetRect.height / 2) * scaleY;
+
+    let landedCount = 0;
+
+    stageItems.forEach((item, idx) => {
+      const launchTimer = window.setTimeout(() => {
+        soundSynth.playWaveStarTick(idx);
+        setHarvestedStageIds((prev) => {
+          const next = new Set(prev);
+          next.add(item.id);
+          return next;
+        });
+
+        const tileEl = stageTileRefs.current[item.id];
+        if (!tileEl) {
+          landedCount += 1;
+          if (landedCount === stageItems.length) {
+            completeForge();
+          }
+          return;
+        }
+
+        const tileRect = tileEl.getBoundingClientRect();
+        const startX =
+          (tileRect.left - shellRect.left + tileRect.width / 2) * scaleX;
+        const startY =
+          (tileRect.top - shellRect.top + tileRect.height / 2) * scaleY;
+        const swirl = (idx % 2 === 0 ? -1 : 1) * 38;
+        const ctrlX = (startX + toX) / 2 + swirl;
+        const ctrlY = Math.min(startY, toY) - 85;
+
+        const star = document.createElement('span');
+        star.textContent = '★';
+        star.className =
+          'absolute text-[22px] text-amber-400 pointer-events-none select-none drop-shadow-[0_0_8px_rgba(251,191,36,0.95)]';
+        star.style.left = '0px';
+        star.style.top = '0px';
+        flyLayerEl.appendChild(star);
+
+        const durationMs = 540;
+        const startTime = performance.now();
+
+        const step = (now: number) => {
+          const t = Math.min(1, (now - startTime) / durationMs);
+          const ease = 1 - Math.pow(1 - t, 3);
+          const inv = 1 - ease;
+          const x =
+            inv * inv * startX + 2 * inv * ease * ctrlX + ease * ease * toX;
+          const y =
+            inv * inv * startY + 2 * inv * ease * ctrlY + ease * ease * toY;
+          const scale = 1.15 - ease * 0.35;
+
+          star.style.transform = `translate3d(${x - 11}px, ${y - 11}px, 0) scale(${scale}) rotate(${ease * 360}deg)`;
+          star.style.opacity = t > 0.88 ? String((1 - t) / 0.12) : '1';
+
+          if (t < 1) {
+            window.requestAnimationFrame(step);
+          } else {
+            star.remove();
+            landedCount += 1;
+            if (landedCount === stageItems.length) {
+              completeForge();
+            }
+          }
+        };
+
+        window.requestAnimationFrame(step);
+      }, idx * 42);
+
+      timersRef.current.push(launchTimer);
+    });
+  }, [
+    claimState,
+    allThreeStars,
+    crowns,
+    stageItems,
+    onClaimCrown,
+    launchForgeSparks,
+  ]);
+
+  const handlePrimaryDashboardAction = useCallback(() => {
+    if (claimState === 'forging') return;
+    if (claimState === 'claimed') {
+      onSelectStage('1');
+      return;
+    }
+    if (allThreeStars) {
+      handleClaimCrown();
     } else if (twoStarStageIds.length > 0) {
       onStartRechallengeTrack(twoStarStageIds);
     } else if (onClose) {
       onClose();
     }
   }, [
+    claimState,
     allThreeStars,
-    initialDashboard,
-    onClose,
-    onRetry,
+    handleClaimCrown,
+    onSelectStage,
     onStartRechallengeTrack,
     twoStarStageIds,
+    onClose,
   ]);
 
   useEffect(() => {
@@ -459,11 +676,24 @@ export function Stage20CompletionModal({
 
   const isSpinning = phase === 'spinning' || phase === 'dashboard';
   const isExpanded = phase === 'dashboard';
-  const clampedCrownIndex = Math.min(5, Math.max(0, crowns));
+  const displayCrowns =
+    claimState === 'claimed' && claimedRoundCrownCount !== null
+      ? claimedRoundCrownCount
+      : crowns;
+  const clampedCrownIndex = Math.min(5, Math.max(0, displayCrowns));
   const rankTitle = RANK_TITLES[clampedCrownIndex];
-  const praiseMessage = CROWN_PRAISES[clampedCrownIndex];
-  const gaugeLabel = crowns === 0 ? '👑 첫 번째 왕관까지' : '👑 다음 왕관까지';
-  const gaugePct = Math.round((threeStarCount / 20) * 100);
+  const praiseMessage =
+    claimState === 'claimed'
+      ? `축하해요! ${rankTitle}로 승급했어요! 다음 왕관을 향해 출발해볼까요?`
+      : CROWN_PRAISES[clampedCrownIndex];
+  const gaugeLabel =
+    displayCrowns === 0 ? '👑 첫 번째 왕관까지' : '👑 다음 왕관까지';
+  const visibleThreeStarCount =
+    claimState === 'claimed'
+      ? 0
+      : Math.max(0, threeStarCount - harvestedStageIds.size);
+  const gaugePct = Math.round((visibleThreeStarCount / 20) * 100);
+  const nextRoundNumber = displayCrowns + 1;
 
   return (
     <div
@@ -493,9 +723,26 @@ export function Stage20CompletionModal({
       />
 
       <div
-        className="relative flex items-center justify-center w-[1190px] h-[568px]"
+        ref={dashboardShellRef}
+        key={`shell-${forgeBurstKey}`}
+        className={[
+          'relative flex items-center justify-center w-[1190px] h-[568px]',
+          forgeBurstKey > 0 ? 'animate-forge-shake' : '',
+        ].join(' ')}
         style={{ transformStyle: 'preserve-3d' }}
       >
+        {/* 파도 수확 별 비행 & 황금 제련 불꽃 스파크 레이어 */}
+        <div
+          ref={starFlyLayerRef}
+          className="absolute inset-0 z-50 pointer-events-none overflow-hidden rounded-[30px]"
+        >
+          <canvas
+            ref={sparkCanvasRef}
+            width={1190}
+            height={568}
+            className="w-full h-full pointer-events-none"
+          />
+        </div>
         {/* 왼쪽 카드: 20단계 축하 -> 360도 회전 -> 꼬마 타자 마스터 왕관 */}
         <div
           className="relative w-[400px] h-[568px] z-10 transition-transform duration-700 ease-out"
@@ -631,7 +878,17 @@ export function Stage20CompletionModal({
               </div>
             ) : (
               /* Step 2: 왼쪽 카드 (박스 없는 칭호 + 부채꼴 왕관 + 다음/첫 왕관 게이지) */
-              <div className="h-full px-6 py-5 flex flex-col justify-between items-center text-center">
+              <div className="relative h-full px-6 py-5 flex flex-col justify-between items-center text-center overflow-hidden">
+                {forgeBurstKey > 0 && (
+                  <div
+                    key={`flash-${forgeBurstKey}`}
+                    className="animate-forge-flash absolute inset-0 pointer-events-none z-30"
+                    style={{
+                      background:
+                        'radial-gradient(circle at 50% 44%, #ffffff 0%, rgba(254, 240, 138, 0.85) 40%, transparent 75%)',
+                    }}
+                  />
+                )}
                 {/* 상단: 박스 없는 순수 칭호 + 축하 반짝이/빛 스윕 */}
                 <div className="relative flex items-center justify-center pt-2 pb-0.5 mt-1 w-full">
                   <span
@@ -659,8 +916,14 @@ export function Stage20CompletionModal({
                     ✨
                   </span>
                   <div
+                    key={`rank-${forgeBurstKey}`}
                     data-text={rankTitle}
-                    className="animate-rank-pop rank-title-shimmer relative text-[29px] font-black tracking-tight bg-gradient-to-b from-amber-700 via-amber-600 to-amber-900 bg-clip-text text-transparent drop-shadow-[0_2px_0_rgba(255,255,255,0.9)] z-10"
+                    className={[
+                      'rank-title-shimmer relative text-[29px] font-black tracking-tight bg-gradient-to-b from-amber-700 via-amber-600 to-amber-900 bg-clip-text text-transparent drop-shadow-[0_2px_0_rgba(255,255,255,0.9)] z-10',
+                      forgeBurstKey > 0
+                        ? 'animate-rank-flip-up'
+                        : 'animate-rank-pop',
+                    ].join(' ')}
                   >
                     {rankTitle}
                   </div>
@@ -668,7 +931,7 @@ export function Stage20CompletionModal({
 
                 {/* 중앙: 부채꼴 왕관 (80% 크기) + 칭찬 멘트 */}
                 <div className="relative w-full flex-1 flex flex-col items-center justify-center">
-                  {crowns > 0 && (
+                  {displayCrowns > 0 && (
                     <>
                       <div
                         className="animate-crown-sunburst absolute w-[250px] h-[250px] rounded-full pointer-events-none"
@@ -699,9 +962,25 @@ export function Stage20CompletionModal({
                     </>
                   )}
 
+                  {forgeBurstKey > 0 && (
+                    <div
+                      key={`shockwave-${forgeBurstKey}`}
+                      className="animate-forge-shockwave absolute w-[140px] h-[140px] rounded-full border-4 border-amber-400 pointer-events-none z-10"
+                    />
+                  )}
+
                   {/* 부채꼴 왕관 배치 */}
-                  <div className="animate-crown-float relative z-10 flex flex-col items-center justify-center">
-                    {crowns === 0 ? (
+                  <div
+                    ref={crownTargetRef}
+                    key={`crown-${forgeBurstKey}`}
+                    className={[
+                      'relative z-10 flex flex-col items-center justify-center',
+                      forgeBurstKey > 0
+                        ? 'animate-crown-forge-land'
+                        : 'animate-crown-float',
+                    ].join(' ')}
+                  >
+                    {displayCrowns === 0 ? (
                       <>
                         <img
                           src={royalCrownImg}
@@ -709,10 +988,12 @@ export function Stage20CompletionModal({
                           className="w-[150px] h-auto object-contain grayscale opacity-45 drop-shadow-md pointer-events-none"
                         />
                         <span className="mt-2 px-3.5 py-1 rounded-full bg-slate-500 text-slate-50 text-xs font-black">
-                          🔒 첫 왕관 도전 중
+                          {allThreeStars
+                            ? '✨ 왕관 제련 준비!'
+                            : '🔒 첫 왕관 도전 중'}
                         </span>
                       </>
-                    ) : crowns === 1 ? (
+                    ) : displayCrowns === 1 ? (
                       <img
                         src={royalCrownImg}
                         alt="꼬마 타자 마스터 왕관"
@@ -720,7 +1001,7 @@ export function Stage20CompletionModal({
                       />
                     ) : (
                       <div className="flex items-center justify-center">
-                        {Array.from({ length: Math.min(5, crowns) }).map(
+                        {Array.from({ length: Math.min(5, displayCrowns) }).map(
                           (_, i, arr) => {
                             const width = arr.length <= 3 ? 118 : 98;
                             const spread =
@@ -755,10 +1036,17 @@ export function Stage20CompletionModal({
                   </div>
 
                   <div className="mt-3.5 z-10 px-1.5">
-                    <div className="text-[19px] font-black text-amber-900 tracking-tight">
-                      {crowns > 0
-                        ? `꼬마 타자 마스터 왕관 ${crowns}개`
-                        : '꼬마 타자 마스터 왕관'}
+                    <div className="flex items-center justify-center gap-1.5 text-[19px] font-black text-amber-900 tracking-tight">
+                      <span>
+                        {displayCrowns > 0
+                          ? `꼬마 타자 마스터 왕관 ${displayCrowns}개`
+                          : '꼬마 타자 마스터 왕관'}
+                      </span>
+                      {claimState === 'claimed' && (
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-500 text-white text-[11px] font-black">
+                          +1 왕관!
+                        </span>
+                      )}
                     </div>
                     <div className="text-[12.5px] font-extrabold text-amber-800 mt-1.5 leading-snug">
                       {praiseMessage}
@@ -771,12 +1059,12 @@ export function Stage20CompletionModal({
                   <div className="flex items-center justify-between text-[12.5px] font-black text-amber-900 mb-2">
                     <span>{gaugeLabel}</span>
                     <span className="text-amber-600 tabular-nums">
-                      {threeStarCount} / 20
+                      {visibleThreeStarCount} / 20
                     </span>
                   </div>
                   <div className="w-full h-3 rounded-full bg-slate-200 overflow-hidden border border-slate-300">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-amber-400 to-amber-500 transition-all duration-500"
+                      className="h-full rounded-full bg-gradient-to-r from-amber-400 to-amber-500 transition-all duration-300"
                       style={{ width: `${gaugePct}%` }}
                     />
                   </div>
@@ -858,31 +1146,43 @@ export function Stage20CompletionModal({
                     <div className="grid grid-cols-6 gap-2.5 flex-1">
                       {groupItems.map((item) => {
                         const isFlipped = flippedStageId === item.id;
-                        const starsLabel = item.isThreeStars
+                        const isHarvested =
+                          claimState === 'claimed' ||
+                          harvestedStageIds.has(item.id);
+                        const effectiveAcc = isHarvested ? 0 : item.acc;
+                        const effectiveThreeStars =
+                          !isHarvested && item.isThreeStars;
+                        const starsLabel = effectiveThreeStars
                           ? '⭐⭐⭐'
-                          : item.acc >= 80
+                          : effectiveAcc >= 80
                             ? '⭐⭐'
-                            : item.acc > 0
+                            : effectiveAcc > 0
                               ? '⭐'
                               : '☆☆☆';
                         const accLabel =
-                          item.acc > 0
-                            ? `${item.acc}%`
-                            : item.isUnlocked
-                              ? '도전 전'
-                              : '잠김';
+                          effectiveAcc > 0
+                            ? `${effectiveAcc}%`
+                            : isHarvested
+                              ? '도전 대기'
+                              : item.isUnlocked
+                                ? '도전 전'
+                                : '잠김';
                         return (
                           <div
                             key={item.id}
+                            ref={(el) => {
+                              stageTileRefs.current[item.id] = el;
+                            }}
                             className={[
                               'h-[68px] group',
-                              item.isUnlocked
+                              item.isUnlocked && claimState !== 'forging'
                                 ? 'cursor-pointer'
                                 : 'opacity-45 cursor-not-allowed',
                             ].join(' ')}
                             style={{ perspective: '700px' }}
                             onClick={() => {
-                              if (!item.isUnlocked) return;
+                              if (!item.isUnlocked || claimState === 'forging')
+                                return;
                               setFlippedStageId((prev) =>
                                 prev === item.id ? null : item.id,
                               );
@@ -907,10 +1207,10 @@ export function Stage20CompletionModal({
                               {/* 앞면 */}
                               <div
                                 className={[
-                                  'absolute inset-0 rounded-[14px] flex flex-col items-center justify-center gap-0.5 px-1 py-1.5',
-                                  item.isThreeStars
+                                  'absolute inset-0 rounded-[14px] flex flex-col items-center justify-center gap-0.5 px-1 py-1.5 transition-colors duration-300',
+                                  effectiveThreeStars
                                     ? 'bg-gradient-to-b from-amber-50 to-amber-200 border-2 border-amber-500 shadow-[0_3px_0_#d97706]'
-                                    : item.acc > 0
+                                    : effectiveAcc > 0
                                       ? 'bg-gradient-to-b from-slate-50 to-slate-200 border-2 border-slate-400 shadow-[0_3px_0_#64748b]'
                                       : 'bg-slate-50 border-2 border-slate-200 shadow-[0_2px_0_#e2e8f0]',
                                 ].join(' ')}
@@ -919,9 +1219,9 @@ export function Stage20CompletionModal({
                                 <span
                                   className={[
                                     'text-sm font-black leading-none',
-                                    item.isThreeStars
+                                    effectiveThreeStars
                                       ? 'text-amber-900'
-                                      : item.acc > 0
+                                      : effectiveAcc > 0
                                         ? 'text-slate-800'
                                         : 'text-slate-400',
                                   ].join(' ')}
@@ -931,7 +1231,7 @@ export function Stage20CompletionModal({
                                 <span
                                   className={[
                                     'text-xs leading-none -tracking-widest',
-                                    item.acc === 0 ? 'text-slate-300' : '',
+                                    effectiveAcc === 0 ? 'text-slate-300' : '',
                                   ].join(' ')}
                                 >
                                   {starsLabel}
@@ -939,9 +1239,9 @@ export function Stage20CompletionModal({
                                 <span
                                   className={[
                                     'text-[10.5px] font-extrabold tabular-nums',
-                                    item.isThreeStars
+                                    effectiveThreeStars
                                       ? 'text-amber-700'
-                                      : item.acc > 0
+                                      : effectiveAcc > 0
                                         ? 'text-slate-600'
                                         : 'text-slate-400',
                                   ].join(' ')}
@@ -985,20 +1285,28 @@ export function Stage20CompletionModal({
             <div className="flex items-center justify-end pt-0.5">
               <button
                 type="button"
+                disabled={claimState === 'forging'}
                 onClick={handlePrimaryDashboardAction}
-                className="py-3 px-7 rounded-[18px] border-2 border-emerald-300 bg-gradient-to-b from-emerald-400 via-emerald-500 to-emerald-600 hover:brightness-105 text-white font-black shadow-[0_5px_0_#047857,0_12px_24px_rgba(16,185,129,0.35)] flex items-center justify-center gap-3 cursor-pointer active:translate-y-0.5 transition-all"
+                className={[
+                  'py-3 px-7 rounded-[18px] border-2 hover:brightness-105 disabled:opacity-65 disabled:cursor-not-allowed text-white font-black flex items-center justify-center gap-3 cursor-pointer active:translate-y-0.5 transition-all',
+                  claimState !== 'claimed' && allThreeStars
+                    ? 'border-amber-200 bg-gradient-to-b from-amber-400 via-amber-500 to-orange-600 shadow-[0_5px_0_#c2410c,0_12px_24px_rgba(234,88,12,0.35)]'
+                    : 'border-emerald-300 bg-gradient-to-b from-emerald-400 via-emerald-500 to-emerald-600 shadow-[0_5px_0_#047857,0_12px_24px_rgba(16,185,129,0.35)]',
+                ].join(' ')}
               >
                 <span className="text-base">
-                  {allThreeStars
-                    ? initialDashboard && onClose
-                      ? '계속 연습하기 →'
-                      : '20단계 다시 연습 →'
-                    : twoStarStageIds.length > 0
-                      ? '별 2개인 단계 재도전 →'
-                      : '닫기'}
+                  {claimState === 'forging'
+                    ? '왕관 만드는 중…'
+                    : claimState === 'claimed'
+                      ? `${nextRoundNumber}회차 시작(1단계 →)`
+                      : allThreeStars
+                        ? '꼬마 타자 마스터 왕관 받기'
+                        : twoStarStageIds.length > 0
+                          ? '별 2개인 단계 재도전 →'
+                          : '닫기'}
                 </span>
                 <span className="text-xs font-black px-2.5 py-1 rounded-lg bg-white/25 border border-white/40">
-                  스페이스 바
+                  스페이스바
                 </span>
               </button>
             </div>
