@@ -719,7 +719,7 @@ export function Stage20CompletionModal({
       }, 500);
 
       timersRef.current.push(bounceTimer, finishTimer);
-    }, 520);
+    }, 580);
 
     timersRef.current.push(suckTimer);
   }, [onClose, claimState, phase, clearScheduled, onCrownButtonBounce]);
@@ -728,12 +728,14 @@ export function Stage20CompletionModal({
     if (claimState === 'forging') return;
     if (claimState === 'claimed') {
       onSelectStage('1');
+      handleCloseWithAnimation();
       return;
     }
     if (allThreeStars) {
       handleClaimCrown();
     } else if (twoStarStageIds.length > 0) {
       onStartRechallengeTrack(twoStarStageIds);
+      handleCloseWithAnimation();
     } else if (onClose) {
       handleCloseWithAnimation();
     }
@@ -793,6 +795,7 @@ export function Stage20CompletionModal({
   const isSpinning =
     phase === 'spinning' || phase === 'dashboard' || phase === 'closing_collapse';
   const isExpanded = phase === 'dashboard';
+  const isClosingCollapse = phase === 'closing_collapse';
   const isClosingSuck = phase === 'closing_suck';
   const displayCrowns =
     claimState === 'claimed' && claimedRoundCrownCount !== null
@@ -886,7 +889,9 @@ export function Stage20CompletionModal({
             transformStyle: 'preserve-3d',
             transition: isClosingSuck
               ? 'transform 480ms cubic-bezier(0.45, 0, 0.25, 1), opacity 380ms ease'
-              : 'transform 700ms ease-out',
+              : isClosingCollapse
+                ? 'transform 550ms ease-out'
+                : 'transform 700ms ease-out',
             transform:
               isClosingSuck && closeTargetOffset
                 ? `translate3d(${395 + closeTargetOffset.dx}px, ${closeTargetOffset.dy}px, 0) scale(0.06)`
@@ -901,7 +906,6 @@ export function Stage20CompletionModal({
           <div
             className={[
               'relative w-full h-full border-[3px] border-amber-400 bg-gradient-to-b from-[#fffdf4] via-amber-100 to-amber-200 overflow-hidden transition-all',
-              isClosingSuck ? 'duration-450' : 'duration-750',
               isExpanded
                 ? 'rounded-l-[30px] rounded-r-none border-r-2 border-r-amber-500 shadow-[-12px_26px_55px_rgba(0,0,0,0.28)]'
                 : 'rounded-[30px] shadow-[0_26px_65px_rgba(0,0,0,0.38)]',
@@ -909,6 +913,7 @@ export function Stage20CompletionModal({
             style={{
               transformStyle: 'preserve-3d',
               transform: isSpinning ? 'rotateY(360deg)' : 'rotateY(0deg)',
+              transitionDuration: isClosingSuck ? '480ms' : '750ms',
               transitionTimingFunction: isClosingSuck
                 ? 'cubic-bezier(0.4, 0, 0.2, 1)'
                 : 'cubic-bezier(0.34, 1.18, 0.64, 1)',
@@ -1239,8 +1244,11 @@ export function Stage20CompletionModal({
           ].join(' ')}
         >
           <div
+            style={{
+              transitionDuration: isClosingCollapse ? '550ms' : '700ms',
+            }}
             className={[
-              'w-[790px] h-[568px] bg-gradient-to-b from-white to-slate-50 border-[3px] border-amber-400 border-l-0 rounded-r-[30px] px-6 py-4 flex flex-col justify-between gap-3 shadow-[20px_26px_65px_rgba(0,0,0,0.3)] transition-all duration-700 ease-out',
+              'w-[790px] h-[568px] bg-gradient-to-b from-white to-slate-50 border-[3px] border-amber-400 border-l-0 rounded-r-[30px] px-6 py-4 flex flex-col justify-between gap-3 shadow-[20px_26px_65px_rgba(0,0,0,0.3)] transition-all ease-out',
               isExpanded
                 ? 'translate-x-0 opacity-100'
                 : '-translate-x-full opacity-0',
@@ -1441,6 +1449,7 @@ export function Stage20CompletionModal({
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     onSelectStage(item.id);
+                                    handleCloseWithAnimation();
                                   }}
                                   className="w-full rounded-[9px] py-1.5 px-1 bg-gradient-to-b from-emerald-400 to-emerald-500 hover:brightness-105 text-white text-[11.5px] font-black shadow-[0_2px_0_#047857] cursor-pointer active:translate-y-0.5"
                                 >

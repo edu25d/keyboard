@@ -619,14 +619,28 @@ export function App() {
     focusStage();
   };
 
-  const handleStartRechallengeTrack = (stageIds: string[]) => {
+  const handlePrepareStageFromEncyclopedia = (stageId: string) => {
+    if (!unlockedStageIds.has(stageId)) return;
+    setIsSetJustCompleted(false);
+    setRechallengeQueue([]);
+    setPendingHarvestAcorns(0);
+    if (stageId === currentStageId) {
+      restartSession();
+    } else {
+      setCurrentStageId(stageId);
+    }
+  };
+
+  const handlePrepareRechallengeFromEncyclopedia = (stageIds: string[]) => {
     if (stageIds.length === 0) return;
-    setIsEncyclopediaOpen(false);
     setIsSetJustCompleted(false);
     setPendingHarvestAcorns(0);
     setRechallengeQueue(stageIds);
-    setCurrentStageId(stageIds[0]);
-    focusStage();
+    if (stageIds[0] === currentStageId) {
+      restartSession();
+    } else {
+      setCurrentStageId(stageIds[0]);
+    }
   };
 
   const handleCompleteRechallenge = () => {
@@ -999,8 +1013,8 @@ export function App() {
             handleRenameProfile(activeProfile.id, name)
           }
           onAcornLanded={handleAcornLanded}
-          onSelectStage={handleSelectStage}
-          onStartRechallengeTrack={handleStartRechallengeTrack}
+          onSelectStage={handlePrepareStageFromEncyclopedia}
+          onStartRechallengeTrack={handlePrepareRechallengeFromEncyclopedia}
           onClaimCrown={handleClaimCrown}
           onCrownButtonBounce={() => setCrownBounceKey((k) => k + 1)}
           onClose={() => {
