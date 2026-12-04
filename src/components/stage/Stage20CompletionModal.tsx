@@ -685,9 +685,21 @@ export function Stage20CompletionModal({
   const praiseMessage =
     claimState === 'claimed'
       ? `축하해요! ${rankTitle}로 승급했어요! 다음 왕관을 향해 출발해볼까요?`
-      : CROWN_PRAISES[clampedCrownIndex];
+      : allThreeStars
+        ? displayCrowns === 0
+          ? '1~20단계 별 3개를 모두 모았어요! 오른쪽 버튼을 눌러 첫 번째 왕관을 받아보세요!'
+          : `1~20단계 별 3개를 모두 모았어요! 오른쪽 버튼을 눌러 ${displayCrowns + 1}번째 왕관을 받아보세요!`
+        : displayCrowns === 0 && initialDashboard
+          ? '1~20단계 별 3개를 모두 모아 첫 번째 왕관에 도전해보세요!'
+          : CROWN_PRAISES[clampedCrownIndex];
   const gaugeLabel =
-    displayCrowns === 0 ? '👑 첫 번째 왕관까지' : '👑 다음 왕관까지';
+    claimState === 'forging'
+      ? '✨ 별을 왕관으로 모으는 중…'
+      : allThreeStars && claimState !== 'claimed'
+        ? '👑 새 왕관 제련 준비!'
+        : displayCrowns === 0
+          ? '👑 첫 번째 왕관까지'
+          : '👑 다음 왕관까지';
   const visibleThreeStarCount =
     claimState === 'claimed'
       ? 0
@@ -1162,11 +1174,9 @@ export function Stage20CompletionModal({
                         const accLabel =
                           effectiveAcc > 0
                             ? `${effectiveAcc}%`
-                            : isHarvested
-                              ? '도전 대기'
-                              : item.isUnlocked
-                                ? '도전 전'
-                                : '잠김';
+                            : item.isUnlocked
+                              ? null
+                              : '잠김';
                         return (
                           <div
                             key={item.id}
@@ -1236,18 +1246,20 @@ export function Stage20CompletionModal({
                                 >
                                   {starsLabel}
                                 </span>
-                                <span
-                                  className={[
-                                    'text-[10.5px] font-extrabold tabular-nums',
-                                    effectiveThreeStars
-                                      ? 'text-amber-700'
-                                      : effectiveAcc > 0
-                                        ? 'text-slate-600'
-                                        : 'text-slate-400',
-                                  ].join(' ')}
-                                >
-                                  {accLabel}
-                                </span>
+                                {accLabel && (
+                                  <span
+                                    className={[
+                                      'text-[10.5px] font-extrabold tabular-nums',
+                                      effectiveThreeStars
+                                        ? 'text-amber-700'
+                                        : effectiveAcc > 0
+                                          ? 'text-slate-600'
+                                          : 'text-slate-400',
+                                    ].join(' ')}
+                                  >
+                                    {accLabel}
+                                  </span>
+                                )}
                               </div>
 
                               {/* 뒷면: 라벨 + '연습하기' 버튼 분리 */}
