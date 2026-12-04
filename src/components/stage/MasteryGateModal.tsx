@@ -45,12 +45,14 @@ export interface MasteryGateModalProps {
   accuracy: number;
   streakMax: number;
   nextStage?: StageDefinition;
+  isRechallengeTrackEnd?: boolean;
   storyPanel?: StoryPanel;
   needsNamePrompt?: boolean;
   onSubmitStudentName?: (name: string) => void;
   onAcornLanded?: () => void;
   onRetry: () => void;
   onNextStage: () => void;
+  onCompleteRechallenge?: () => void;
 }
 
 export function MasteryGateModal({
@@ -58,17 +60,26 @@ export function MasteryGateModal({
   accuracy,
   streakMax,
   nextStage,
+  isRechallengeTrackEnd = false,
   storyPanel,
   needsNamePrompt = false,
   onSubmitStudentName,
   onAcornLanded,
   onRetry,
   onNextStage,
+  onCompleteRechallenge,
 }: MasteryGateModalProps) {
   const hasNextStage = Boolean(nextStage);
-  const evaluation = evaluateMasteryGate(accuracy, hasNextStage);
+  const canReturnToEncyclopedia = Boolean(
+    isRechallengeTrackEnd && !hasNextStage && onCompleteRechallenge,
+  );
+  const evaluation = evaluateMasteryGate(
+    accuracy,
+    hasNextStage || canReturnToEncyclopedia,
+  );
   const reward = calculateAcornReward(accuracy, streakMax, evaluation.passed);
-  const canAdvance = visible && evaluation.passed && hasNextStage;
+  const canAdvance =
+    visible && evaluation.passed && (hasNextStage || canReturnToEncyclopedia);
 
   const [revealedStars, setRevealedStars] = useState(0);
   const [displayAccuracy, setDisplayAccuracy] = useState(0);
@@ -324,7 +335,11 @@ export function MasteryGateModal({
         if (e.code === 'Enter') {
           startHarvestAndRun(onRetry);
         } else if (e.code === 'Space' && canAdvance) {
-          startHarvestAndRun(onNextStage);
+          if (nextStage) {
+            startHarvestAndRun(onNextStage);
+          } else if (onCompleteRechallenge) {
+            startHarvestAndRun(onCompleteRechallenge);
+          }
         }
       }
     };
@@ -334,11 +349,13 @@ export function MasteryGateModal({
   }, [
     visible,
     canAdvance,
+    nextStage,
     isRevealComplete,
     isHarvesting,
     startHarvestAndRun,
     onRetry,
     onNextStage,
+    onCompleteRechallenge,
   ]);
 
   if (!visible) return null;
@@ -522,16 +539,24 @@ export function MasteryGateModal({
             </span>
           </button>
 
-          {/* 다음 단계 진행 (마지막 단계가 아닐 때만 노출) */}
-          {evaluation.passed && nextStage && (
+          {/* 다음 단계 진행 또는 재도전 트랙 완주 후 도감 복귀 */}
+          {evaluation.passed && (nextStage || canReturnToEncyclopedia) && (
             <button
               type="button"
               disabled={!isRevealComplete || isHarvesting}
-              onClick={() => startHarvestAndRun(onNextStage)}
+              onClick={() =>
+                startHarvestAndRun(
+                  nextStage
+                    ? onNextStage
+                    : (onCompleteRechallenge as () => void),
+                )
+              }
               className="inline-flex flex-col items-center justify-center gap-0.5 min-w-[140px] px-5 py-2 rounded-2xl bg-emerald-500 hover:bg-emerald-600 disabled:opacity-45 disabled:cursor-not-allowed text-white shadow-md transition-all cursor-pointer"
             >
               <span className="text-sm font-bold leading-tight">
-                다음 단계 ({nextStage.shortLabel}) →
+                {nextStage
+                  ? `다음 단계 (${nextStage.shortLabel}) →`
+                  : '타자 도감으로 →'}
               </span>
               <span className="text-[11px] font-semibold text-emerald-100 leading-none">
                 스페이스

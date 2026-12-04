@@ -1,0 +1,1219 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>꼬마 타자 · 방향 3(수동 수령) + 방향 1(별→왕관 합체) 프로토타입</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@500;700;800;900&display=swap');
+
+    :root {
+      --bg-dark: #090e1a;
+      --bar-bg: #131c2e;
+      --bar-border: #24324a;
+      --amber-400: #fbbf24;
+      --amber-500: #f59e0b;
+      --amber-600: #d97706;
+      --emerald-500: #10b981;
+      --emerald-600: #059669;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg-dark);
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    /* ───── 상단 프로토타입 제어 바 ───── */
+    .proto-bar {
+      background: var(--bar-bg);
+      border-bottom: 1px solid var(--bar-border);
+      padding: 10px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      z-index: 100;
+    }
+
+    .proto-title-wrap { display: flex; align-items: center; gap: 10px; }
+    .proto-badge {
+      font-size: 11px; font-weight: 900; padding: 3px 10px; border-radius: 999px;
+      background: linear-gradient(135deg, #fbbf24, #f59e0b); color: #1e1b4b;
+    }
+    .proto-title { font-size: 13.5px; font-weight: 800; color: #f8fafc; }
+
+    .proto-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+    .ctrl-group {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 3px;
+      background: #0b1120; padding: 3px 4px; border-radius: 9px; border: 1px solid #24324a;
+    }
+    .ctrl-label { font-size: 11px; font-weight: 700; color: #94a3b8; padding: 0 6px; }
+
+    .pill-btn {
+      border: none; background: transparent; color: #cbd5e1;
+      font-family: inherit; font-size: 11.5px; font-weight: 700;
+      padding: 4px 9px; border-radius: 6px; cursor: pointer; transition: all 0.15s;
+    }
+    .pill-btn:hover { color: #fff; background: rgba(255,255,255,0.08); }
+    .pill-btn.active {
+      background: #f59e0b; color: #0f172a; font-weight: 800;
+      box-shadow: 0 2px 8px rgba(245, 158, 11, 0.35);
+    }
+    .pill-btn.emerald.active { background: #10b981; color: #052e16; font-weight: 800; }
+    .pill-btn.sky.active { background: #38bdf8; color: #0c4a6e; font-weight: 800; }
+    .pill-btn.violet.active { background: #a78bfa; color: #1e1b4b; font-weight: 800; }
+
+    .reset-btn {
+      border: 1px solid #38bdf8; background: #0284c7; color: #fff;
+      font-family: inherit; font-size: 12px; font-weight: 800;
+      padding: 5px 12px; border-radius: 8px; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 5px;
+      transition: background 0.15s;
+    }
+    .reset-btn:hover { background: #0ea5e9; }
+
+    /* ───── 스테이지 뷰포트 ───── */
+    .viewport-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 14px 20px 18px;
+      gap: 10px;
+    }
+
+    .stage-scaler {
+      position: relative;
+      width: 1240px;
+      height: 690px;
+      border-radius: 24px;
+      overflow: hidden;
+      box-shadow: 0 25px 60px rgba(0,0,0,0.65);
+      background: radial-gradient(circle at 50% 25%, #1e293b 0%, #0f172a 55%, #070b14 100%);
+      border: 1px solid rgba(255,255,255,0.08);
+      transform-origin: top center;
+    }
+
+    /* 배경 미니 게임 헤더 (타자 도감 버튼 제안 반영) */
+    .mock-game-header {
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 54px;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(15, 23, 42, 0.72);
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      z-index: 2;
+    }
+    .mock-brand {
+      display: flex; align-items: center; gap: 10px;
+      font-size: 15px; font-weight: 800; color: #e2e8f0;
+    }
+    .mock-header-actions {
+      display: flex; align-items: center; gap: 8px;
+    }
+    .header-dex-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 13px; border-radius: 999px;
+      background: linear-gradient(135deg, rgba(251,191,36,0.22), rgba(245,158,11,0.14));
+      border: 1px solid rgba(251,191,36,0.55);
+      color: #fde68a; font-size: 12.5px; font-weight: 800;
+      cursor: pointer;
+    }
+    .header-dex-btn .badge-pill {
+      background: #f59e0b; color: #1e1b4b;
+      padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 900;
+    }
+
+    /* 모달 백드롭 */
+    .modal-backdrop {
+      position: absolute;
+      inset: 54px 0 0 0;
+      background: rgba(8, 12, 24, 0.55);
+      backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 28px;
+      z-index: 10;
+    }
+
+    /* 메인 대시보드 카드 */
+    .dashboard-card {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      max-width: 1160px;
+      max-height: 590px;
+      background: #ffffff;
+      border-radius: 26px;
+      border: 3px solid #fde68a;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      display: grid;
+      grid-template-columns: 370px 1fr;
+      overflow: hidden;
+      color: #1e293b;
+    }
+
+    /* ───── 왼쪽 카드 (프로필 + 왕관 제련소) ───── */
+    .left-panel {
+      position: relative;
+      background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 55%, #fde68a 100%);
+      border-right: 2px solid #fde68a;
+      padding: 24px 24px 22px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      text-align: center;
+      overflow: hidden;
+    }
+
+    .left-panel.forging-flash::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 50% 45%, rgba(255,255,255,0.95), rgba(251,191,36,0.5) 45%, transparent 75%);
+      animation: forgeFlash 0.85s ease-out forwards;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    @keyframes forgeFlash {
+      0% { opacity: 0; transform: scale(0.6); }
+      25% { opacity: 1; transform: scale(1.15); }
+      100% { opacity: 0; transform: scale(1.5); }
+    }
+
+    .rank-header {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      z-index: 2;
+    }
+
+    .round-chip {
+      font-size: 11.5px;
+      font-weight: 800;
+      padding: 3px 11px;
+      border-radius: 999px;
+      background: rgba(217, 119, 6, 0.14);
+      color: #92400e;
+      border: 1px solid rgba(217, 119, 6, 0.25);
+    }
+
+    .rank-title {
+      font-size: 24px;
+      font-weight: 900;
+      color: #b45309;
+      letter-spacing: -0.02em;
+      transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .rank-title.level-up {
+      animation: popScale 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    /* 중앙 왕관 스테이지 */
+    .crown-stage {
+      position: relative;
+      width: 240px;
+      height: 220px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 3;
+    }
+
+    .crown-halo {
+      position: absolute;
+      width: 190px;
+      height: 190px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(251,191,36,0.45) 0%, rgba(251,191,36,0) 70%);
+      transition: all 0.4s ease;
+    }
+    .crown-stage.charging .crown-halo {
+      transform: scale(1.25);
+      background: radial-gradient(circle, rgba(251,191,36,0.85) 0%, rgba(245,158,11,0.2) 55%, transparent 75%);
+    }
+
+    /* 점선 왕관 슬롯 (변주 2: 슬롯 제련용) */
+    .crown-slot-ring {
+      position: absolute;
+      width: 158px;
+      height: 158px;
+      border-radius: 50%;
+      border: 3px dashed rgba(217, 119, 6, 0.38);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.3s ease;
+    }
+    .crown-slot-ring.visible { display: flex; }
+    .crown-slot-ring.filled {
+      border-style: solid;
+      border-color: #f59e0b;
+      box-shadow: 0 0 28px rgba(245, 158, 11, 0.45);
+    }
+
+    .crown-img {
+      width: 146px;
+      height: 146px;
+      object-fit: contain;
+      filter: drop-shadow(0 12px 20px rgba(180, 83, 9, 0.25));
+      transition: all 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+      z-index: 2;
+    }
+    .crown-img.ghost {
+      opacity: 0.28;
+      filter: grayscale(0.75) drop-shadow(0 4px 8px rgba(0,0,0,0.1));
+      transform: scale(0.9);
+    }
+    .crown-img.pop {
+      animation: crownPop 0.75s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes crownPop {
+      0% { transform: scale(0.55) rotate(-8deg); opacity: 0.4; }
+      55% { transform: scale(1.22) rotate(4deg); opacity: 1; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+    @keyframes popScale {
+      0% { transform: scale(0.8); }
+      50% { transform: scale(1.14); }
+      100% { transform: scale(1); }
+    }
+
+    /* 왕관 카운터 배지 */
+    .crown-count-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      margin-top: 6px;
+      z-index: 2;
+    }
+    .crown-count-text {
+      font-size: 19px;
+      font-weight: 900;
+      color: #78350f;
+    }
+    .crown-delta-badge {
+      font-size: 12px;
+      font-weight: 900;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #10b981;
+      color: #fff;
+      opacity: 0;
+      transform: translateY(6px);
+      transition: all 0.35s ease;
+    }
+    .crown-delta-badge.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .praise-desc {
+      font-size: 13px;
+      font-weight: 700;
+      color: #92400e;
+      line-height: 1.45;
+      margin-top: 4px;
+      min-height: 38px;
+      z-index: 2;
+    }
+
+    /* 왼쪽 카드 내부 수동 수령 버튼 (변주 3: 왼쪽 의식형) */
+    .left-claim-btn {
+      width: 100%;
+      padding: 13px 16px;
+      border-radius: 16px;
+      border: none;
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      color: #fff;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(234, 88, 12, 0.35);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      animation: pulseGlow 1.8s infinite;
+      z-index: 4;
+    }
+    .left-claim-btn.visible { display: inline-flex; }
+    .left-claim-btn:disabled {
+      opacity: 0.65;
+      cursor: default;
+      animation: none;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { transform: translateY(0); box-shadow: 0 8px 20px rgba(234, 88, 12, 0.35); }
+      50% { transform: translateY(-2px); box-shadow: 0 12px 26px rgba(234, 88, 12, 0.55); }
+    }
+
+    /* 하단 게이지 박스 */
+    .gauge-box {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.85);
+      border: 1.5px solid #fde68a;
+      border-radius: 16px;
+      padding: 11px 14px;
+      z-index: 2;
+    }
+    .gauge-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #78350f;
+      margin-bottom: 7px;
+    }
+    .gauge-track {
+      width: 100%;
+      height: 11px;
+      border-radius: 999px;
+      background: #fef3c7;
+      overflow: hidden;
+      border: 1px solid #fde68a;
+    }
+    .gauge-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #fbbf24, #f59e0b);
+      transition: width 0.25s ease-out;
+    }
+
+    /* ───── 오른쪽 카드 (1~20단계 타자 도감) ───── */
+    .right-panel {
+      padding: 22px 26px 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: #ffffff;
+    }
+
+    .right-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .dex-title {
+      font-size: 20px;
+      font-weight: 900;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .dex-round-tag {
+      font-size: 11.5px;
+      font-weight: 800;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: #fef3c7;
+      color: #b45309;
+      border: 1px solid #fde68a;
+    }
+    .dex-sub {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #64748b;
+      margin-top: 3px;
+    }
+
+    .legend-pills {
+      display: flex;
+      gap: 6px;
+    }
+    .legend-pill {
+      font-size: 11.5px;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .legend-pill.two { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
+    .legend-pill.three { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+
+    /* 선반 목록 */
+    .shelves {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      margin: 10px 0;
+    }
+
+    .shelf-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 12px;
+      border-radius: 16px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+    }
+
+    .shelf-tag {
+      width: 96px;
+      flex-shrink: 0;
+      padding: 7px 6px;
+      border-radius: 11px;
+      font-size: 11.5px;
+      font-weight: 800;
+      line-height: 1.3;
+      text-align: center;
+      white-space: pre-line;
+    }
+    .tag-basic { background: #e0f2fe; color: #0369a1; }
+    .tag-inter { background: #fef3c7; color: #92400e; }
+    .tag-adv { background: #ffe4e6; color: #be123c; }
+    .tag-prac { background: #d1fae5; color: #047857; }
+
+    .stage-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 8px;
+      flex: 1;
+    }
+
+    .stage-tile {
+      position: relative;
+      height: 76px;
+      border-radius: 13px;
+      padding: 6px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      border: 2px solid #fbbf24;
+      background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+      box-shadow: 0 3px 0 #f59e0b;
+      transition: all 0.3s ease;
+      cursor: pointer;
+    }
+    .stage-tile:hover { transform: translateY(-2px); }
+
+    .stage-tile.harvested {
+      border-color: #cbd5e1;
+      background: #ffffff;
+      box-shadow: 0 2px 0 #e2e8f0;
+    }
+
+    /* 변주 4: 이전 회차 각인 배지 */
+    .stage-tile.harvested.with-ribbon {
+      border-color: #fde68a;
+      background: linear-gradient(180deg, #ffffff 0%, #fffbeb 100%);
+      box-shadow: 0 2px 0 #fcd34d;
+    }
+    .ribbon-mark {
+      position: absolute;
+      top: 4px;
+      right: 5px;
+      font-size: 10px;
+      display: none;
+    }
+    .stage-tile.harvested.with-ribbon .ribbon-mark {
+      display: block;
+    }
+
+    .tile-num {
+      font-size: 13px;
+      font-weight: 900;
+      color: #78350f;
+    }
+    .stage-tile.harvested .tile-num {
+      color: #64748b;
+    }
+
+    .tile-stars {
+      font-size: 13px;
+      letter-spacing: 1px;
+      color: #f59e0b;
+      transition: transform 0.25s ease, opacity 0.25s ease;
+    }
+    .stage-tile.harvested .tile-stars {
+      color: #cbd5e1;
+    }
+
+    .tile-acc {
+      font-size: 11px;
+      font-weight: 800;
+      color: #92400e;
+    }
+    .stage-tile.harvested .tile-acc {
+      color: #94a3b8;
+    }
+
+    /* 하단 액션 바 */
+    .right-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 4px;
+    }
+
+    .footer-hint {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #64748b;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .cta-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .sub-cta-btn {
+      padding: 11px 16px;
+      border-radius: 14px;
+      border: 1.5px solid #cbd5e1;
+      background: #f8fafc;
+      color: #334155;
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .sub-cta-btn:hover { background: #e2e8f0; }
+
+    .main-cta-btn {
+      padding: 12px 22px;
+      border-radius: 15px;
+      border: none;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 900;
+      color: #ffffff;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      transition: all 0.2s;
+    }
+    .main-cta-btn.claim-mode {
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      box-shadow: 0 5px 0 #c2410c, 0 10px 22px rgba(234, 88, 12, 0.35);
+      animation: pulseGlow 1.8s infinite;
+    }
+    .main-cta-btn.next-set-mode {
+      background: linear-gradient(135deg, #10b981, #059669);
+      box-shadow: 0 5px 0 #047857, 0 10px 22px rgba(16, 185, 129, 0.32);
+    }
+    .main-cta-btn:disabled {
+      opacity: 0.65;
+      cursor: default;
+      animation: none;
+    }
+    .key-badge {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 7px;
+      background: rgba(255,255,255,0.22);
+    }
+
+    /* ───── 비행 레이어 & 꽃가루 캔버스 ───── */
+    .fx-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 40;
+      overflow: hidden;
+    }
+
+    .flying-star {
+      position: absolute;
+      font-size: 22px;
+      filter: drop-shadow(0 0 8px rgba(251, 191, 36, 0.9));
+      will-change: transform, opacity;
+      user-select: none;
+    }
+
+    /* 하단 설명 바 */
+    .guide-strip {
+      max-width: 1240px;
+      width: 100%;
+      background: rgba(19, 28, 46, 0.9);
+      border: 1px solid #24324a;
+      border-radius: 12px;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 12.5px;
+      color: #cbd5e1;
+    }
+    .guide-strip strong { color: #fbbf24; }
+  </style>
+</head>
+<body>
+  <!-- 상단 프로토타입 변주 컨트롤 바 -->
+  <div class="proto-bar">
+    <div class="proto-title-wrap">
+      <span class="proto-badge">방향 3 + 방향 1 결합</span>
+      <span class="proto-title">수동 왕관 수령 버튼 × 별→왕관 합체 연출 프로토타입</span>
+    </div>
+
+    <div class="proto-controls">
+      <!-- 변주 1: 별 비행 패턴 -->
+      <div class="ctrl-group" id="ctrl-flight">
+        <span class="ctrl-label">별 비행</span>
+        <button class="pill-btn active" data-val="wave">1. 파도 수확</button>
+        <button class="pill-btn" data-val="burst">2. 동시 소용돌이</button>
+        <button class="pill-btn" data-val="shelf">3. 선반별 합체</button>
+      </div>
+
+      <!-- 변주 2: 왼쪽 왕관 연출 -->
+      <div class="ctrl-group" id="ctrl-crown">
+        <span class="ctrl-label">왕관 연출</span>
+        <button class="pill-btn emerald active" data-val="forge">1. 게이지 제련</button>
+        <button class="pill-btn emerald" data-val="slot">2. 슬롯 완성</button>
+        <button class="pill-btn emerald" data-val="rankup">3. 왕관+칭호 승급</button>
+      </div>
+
+      <!-- 변주 3: 수동 버튼 위치 -->
+      <div class="ctrl-group" id="ctrl-cta">
+        <span class="ctrl-label">수령 버튼</span>
+        <button class="pill-btn sky active" data-val="footer">하단 메인 CTA</button>
+        <button class="pill-btn sky" data-val="left">왼쪽 카드 내부</button>
+      </div>
+
+      <!-- 변주 4: 새 세트 도감 처리 -->
+      <div class="ctrl-group" id="ctrl-reset">
+        <span class="ctrl-label">새 판 전환</span>
+        <button class="pill-btn violet active" data-val="clean">깔끔 리셋</button>
+        <button class="pill-btn violet" data-val="ribbon">클리어 리본 유지</button>
+      </div>
+
+      <button class="reset-btn" id="btn-reset-demo">↺ 20/20 상태로 되돌리기</button>
+    </div>
+  </div>
+
+  <!-- 메인 1240×690 스테이지 -->
+  <div class="viewport-wrap">
+    <div class="stage-scaler" id="stage-scaler">
+      <!-- 게임 헤더 (타자 도감 버튼 제안 예시) -->
+      <div class="mock-game-header">
+        <div class="mock-brand">🐿️ 꼬마 타자 · 20단계 완료 (또는 재도전 트랙 완주!)</div>
+        <div class="mock-header-actions">
+          <button class="header-dex-btn" title="언제든 도감에 접근할 수 있는 헤더 버튼">
+            📖 타자 도감
+            <span class="badge-pill" id="header-dex-badge">👑 0 · ★ 20/20</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="modal-backdrop">
+        <div class="dashboard-card" id="dashboard-card">
+          <!-- 왼쪽 카드 -->
+          <div class="left-panel" id="left-panel">
+            <div class="rank-header">
+              <span class="round-chip" id="round-chip">1회차 · 왕관 제련 준비!</span>
+              <div class="rank-title" id="rank-title">도전자 다람쥐</div>
+            </div>
+
+            <div class="crown-stage" id="crown-stage">
+              <div class="crown-halo"></div>
+              <div class="crown-slot-ring" id="crown-slot-ring"></div>
+              <img src="assets/royal-crown.png" alt="마스터 왕관" class="crown-img ghost" id="crown-img" />
+            </div>
+
+            <div style="width:100%; z-index:3;">
+              <div class="crown-count-row">
+                <span class="crown-count-text" id="crown-count-text">꼬마 타자 마스터 왕관 0개</span>
+                <span class="crown-delta-badge" id="crown-delta-badge">+1 왕관!</span>
+              </div>
+              <p class="praise-desc" id="praise-desc">
+                1~20단계 별 3개를 모두 모았어요!<br />아래 버튼을 눌러 별을 왕관으로 만들어보세요.
+              </p>
+            </div>
+
+            <!-- 변주 3: 왼쪽 카드 내부 수동 버튼 -->
+            <button class="left-claim-btn" id="left-claim-btn">
+              ✨ 별 20개로 왕관 만들기!
+            </button>
+
+            <div class="gauge-box">
+              <div class="gauge-top">
+                <span id="gauge-label">👑 첫 왕관 재료</span>
+                <span id="gauge-value">20 / 20</span>
+              </div>
+              <div class="gauge-track">
+                <div class="gauge-fill" id="gauge-fill" style="width: 100%;"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 오른쪽 도감 -->
+          <div class="right-panel">
+            <div class="right-header">
+              <div>
+                <div class="dex-title">
+                  1~20단계 나의 타자 도감
+                  <span class="dex-round-tag" id="dex-round-tag">1회차 완성!</span>
+                </div>
+                <div class="dex-sub" id="dex-sub">
+                  모은 별 20개를 왕관으로 바꾸고 새로운 세트를 시작할 수 있어요
+                </div>
+              </div>
+              <div class="legend-pills">
+                <span class="legend-pill two">★★ 80~89%</span>
+                <span class="legend-pill three">★★★ 90%↑</span>
+              </div>
+            </div>
+
+            <div class="shelves" id="shelves-container"></div>
+
+            <div class="right-footer">
+              <div class="footer-hint" id="footer-hint">
+                💡 카드를 눌러 원하는 단계만 다시 연습할 수도 있어요
+              </div>
+              <div class="cta-row">
+                <button class="sub-cta-btn" id="sub-cta-btn">자유 연습하기</button>
+                <button class="main-cta-btn claim-mode" id="main-cta-btn">
+                  <span id="main-cta-label">👑 왕관 받고 새 세트 시작하기</span>
+                  <span class="key-badge">스페이스 바</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 비행 별 & 꽃가루 레이어 -->
+          <div class="fx-layer" id="fx-layer">
+            <canvas id="confetti-canvas" style="width:100%;height:100%;"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="guide-strip">
+      <span>
+        <strong>체험 방법:</strong> 상단 컨트롤 바에서 4가지 변주를 조합한 뒤,
+        <strong id="guide-action-target">오른쪽 하단 [👑 왕관 받고 새 세트 시작하기]</strong> 버튼을 눌러보세요.
+      </span>
+      <span id="status-readout">현재 상태: 20/20 달성 (수령 대기)</span>
+    </div>
+  </div>
+
+  <script>
+    const SHELVES = [
+      { label: '기초 자음\n1~6단계', cls: 'tag-basic', ids: [1, 2, 3, 4, 5, 6] },
+      { label: '기초 모음\n7~12단계', cls: 'tag-inter', ids: [7, 8, 9, 10, 11, 12] },
+      { label: '쌍자음\n13~16단계', cls: 'tag-adv', ids: [13, 14, 15, 16] },
+      { label: '실전 문장\n17~20단계', cls: 'tag-prac', ids: [17, 18, 19, 20] },
+    ];
+
+    const SAMPLE_ACC = [
+      100, 100, 100, 100, 100, 96,
+      100, 100, 97, 91, 94, 95,
+      100, 97, 100, 98,
+      98, 99, 96, 99,
+    ];
+
+    const config = {
+      flight: 'wave',   // wave | burst | shelf
+      crown: 'forge',   // forge | slot | rankup
+      cta: 'footer',    // footer | left
+      reset: 'clean',   // clean | ribbon
+    };
+
+    let state = 'ready_to_claim'; // ready_to_claim | animating | claimed
+    let crowns = 0;
+
+    const shelvesEl = document.getElementById('shelves-container');
+    const fxLayer = document.getElementById('fx-layer');
+    const dashboardCard = document.getElementById('dashboard-card');
+    const leftPanel = document.getElementById('left-panel');
+    const crownStage = document.getElementById('crown-stage');
+    const crownSlotRing = document.getElementById('crown-slot-ring');
+    const crownImg = document.getElementById('crown-img');
+    const crownCountText = document.getElementById('crown-count-text');
+    const crownDeltaBadge = document.getElementById('crown-delta-badge');
+    const rankTitle = document.getElementById('rank-title');
+    const roundChip = document.getElementById('round-chip');
+    const praiseDesc = document.getElementById('praise-desc');
+    const gaugeLabel = document.getElementById('gauge-label');
+    const gaugeValue = document.getElementById('gauge-value');
+    const gaugeFill = document.getElementById('gauge-fill');
+    const dexRoundTag = document.getElementById('dex-round-tag');
+    const dexSub = document.getElementById('dex-sub');
+    const leftClaimBtn = document.getElementById('left-claim-btn');
+    const mainCtaBtn = document.getElementById('main-cta-btn');
+    const mainCtaLabel = document.getElementById('main-cta-label');
+    const subCtaBtn = document.getElementById('sub-cta-btn');
+    const headerDexBadge = document.getElementById('header-dex-badge');
+    const statusReadout = document.getElementById('status-readout');
+    const guideActionTarget = document.getElementById('guide-action-target');
+
+    function buildShelves() {
+      shelvesEl.innerHTML = '';
+      SHELVES.forEach((shelf, sIdx) => {
+        const row = document.createElement('div');
+        row.className = 'shelf-row';
+
+        const tag = document.createElement('div');
+        tag.className = `shelf-tag ${shelf.cls}`;
+        tag.textContent = shelf.label;
+        row.appendChild(tag);
+
+        const grid = document.createElement('div');
+        grid.className = 'stage-grid';
+
+        shelf.ids.forEach((id) => {
+          const tile = document.createElement('div');
+          tile.className = 'stage-tile';
+          tile.dataset.stageId = String(id);
+          tile.dataset.shelfIdx = String(sIdx);
+          tile.innerHTML = `
+            <span class="ribbon-mark" title="이전 회차 왕관 달성">🏅</span>
+            <span class="tile-num">${id}</span>
+            <span class="tile-stars">★★★</span>
+            <span class="tile-acc">${SAMPLE_ACC[id - 1]}%</span>
+          `;
+          grid.appendChild(tile);
+        });
+
+        row.appendChild(grid);
+        shelvesEl.appendChild(row);
+      });
+    }
+
+    function applyConfigUI() {
+      // 슬롯 링 표시 여부
+      crownSlotRing.classList.toggle('visible', config.crown === 'slot');
+
+      if (state === 'ready_to_claim') {
+        crownImg.classList.toggle('ghost', config.crown === 'slot' || crowns === 0);
+        crownSlotRing.classList.remove('filled');
+
+        if (config.cta === 'left') {
+          leftClaimBtn.classList.add('visible');
+          mainCtaBtn.style.display = 'none';
+          subCtaBtn.textContent = '도감에서 단계 골라 연습';
+          guideActionTarget.textContent = '왼쪽 카드 [✨ 별 20개로 왕관 만들기!]';
+        } else {
+          leftClaimBtn.classList.remove('visible');
+          mainCtaBtn.style.display = 'inline-flex';
+          mainCtaBtn.className = 'main-cta-btn claim-mode';
+          mainCtaLabel.textContent = '👑 왕관 받고 새 세트 시작하기';
+          subCtaBtn.textContent = '자유 연습하기';
+          guideActionTarget.textContent = '오른쪽 하단 [👑 왕관 받고 새 세트 시작하기]';
+        }
+      } else if (state === 'claimed') {
+        leftClaimBtn.classList.remove('visible');
+        mainCtaBtn.style.display = 'inline-flex';
+        mainCtaBtn.className = 'main-cta-btn next-set-mode';
+        mainCtaLabel.textContent = '2번째 왕관 세트 시작 (1단계 →)';
+        subCtaBtn.textContent = '1단계부터 천천히';
+      }
+
+      // 리본 클래스 동기화
+      document.querySelectorAll('.stage-tile.harvested').forEach((tile) => {
+        tile.classList.toggle('with-ribbon', config.reset === 'ribbon');
+      });
+    }
+
+    function resetDemo() {
+      state = 'ready_to_claim';
+      crowns = 0;
+      fxLayer.querySelectorAll('.flying-star').forEach((el) => el.remove());
+
+      crownImg.classList.remove('pop');
+      crownImg.classList.add('ghost');
+      crownStage.classList.remove('charging');
+      leftPanel.classList.remove('forging-flash');
+      crownDeltaBadge.classList.remove('show');
+      rankTitle.classList.remove('level-up');
+
+      roundChip.textContent = '1회차 · 왕관 제련 준비!';
+      rankTitle.textContent = '도전자 다람쥐';
+      crownCountText.textContent = '꼬마 타자 마스터 왕관 0개';
+      praiseDesc.innerHTML = '1~20단계 별 3개를 모두 모았어요!<br />아래 버튼을 눌러 별을 왕관으로 만들어보세요.';
+      gaugeLabel.textContent = '👑 첫 왕관 재료';
+      gaugeValue.textContent = '20 / 20';
+      gaugeFill.style.width = '100%';
+
+      dexRoundTag.textContent = '1회차 완성!';
+      dexSub.textContent = '모은 별 20개를 왕관으로 바꾸고 새로운 세트를 시작할 수 있어요';
+      headerDexBadge.textContent = '👑 0 · ★ 20/20';
+      statusReadout.textContent = '현재 상태: 20/20 달성 (수령 대기)';
+
+      leftClaimBtn.disabled = false;
+      mainCtaBtn.disabled = false;
+
+      buildShelves();
+      applyConfigUI();
+    }
+
+    function launchConfetti() {
+      const canvas = document.getElementById('confetti-canvas');
+      const rect = dashboardCard.getBoundingClientRect();
+      canvas.width = rect.width;
+      canvas.height = rect.height;
+      const ctx = canvas.getContext('2d');
+      const colors = ['#fbbf24', '#f59e0b', '#10b981', '#38bdf8', '#f43f5e', '#fde047'];
+      const targetX = leftPanel.offsetWidth / 2;
+      const targetY = crownStage.offsetTop + crownStage.offsetHeight / 2;
+
+      const particles = Array.from({ length: 72 }, () => {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 3 + Math.random() * 8;
+        return {
+          x: targetX,
+          y: targetY,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 2.5,
+          w: 6 + Math.random() * 6,
+          h: 4 + Math.random() * 5,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          rot: Math.random() * 360,
+          vRot: (Math.random() - 0.5) * 14,
+          life: 1,
+        };
+      });
+
+      function tick() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        let alive = false;
+        particles.forEach((p) => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.22;
+          p.vx *= 0.985;
+          p.rot += p.vRot;
+          p.life -= 0.016;
+          if (p.life > 0) {
+            alive = true;
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, p.life);
+            ctx.translate(p.x, p.y);
+            ctx.rotate((p.rot * Math.PI) / 180);
+            ctx.fillStyle = p.color;
+            ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+            ctx.restore();
+          }
+        });
+        if (alive) requestAnimationFrame(tick);
+        else ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+      requestAnimationFrame(tick);
+    }
+
+    function flyStar(fromEl, toX, toY, delayMs, durationMs, swirlOffset) {
+      return new Promise((resolve) => {
+        setTimeout(() => {
+          const cardRect = dashboardCard.getBoundingClientRect();
+          const elRect = fromEl.getBoundingClientRect();
+          const scaleX = dashboardCard.offsetWidth / cardRect.width;
+          const scaleY = dashboardCard.offsetHeight / cardRect.height;
+
+          const startX = (elRect.left - cardRect.left + elRect.width / 2) * scaleX - 11;
+          const startY = (elRect.top - cardRect.top + elRect.height / 2) * scaleY - 11;
+
+          // 타일 별 수확 처리
+          fromEl.classList.add('harvested');
+          if (config.reset === 'ribbon') fromEl.classList.add('with-ribbon');
+          fromEl.querySelector('.tile-stars').textContent = '☆☆☆';
+          fromEl.querySelector('.tile-acc').textContent = '도전 대기';
+
+          const star = document.createElement('div');
+          star.className = 'flying-star';
+          star.textContent = '★';
+          star.style.color = '#fbbf24';
+          star.style.left = '0px';
+          star.style.top = '0px';
+          fxLayer.appendChild(star);
+
+          const startTime = performance.now();
+          const ctrlX = (startX + toX) / 2 + swirlOffset;
+          const ctrlY = Math.min(startY, toY) - 90 - Math.abs(swirlOffset) * 0.35;
+
+          function step(now) {
+            const t = Math.min(1, (now - startTime) / durationMs);
+            const ease = 1 - Math.pow(1 - t, 3);
+            const inv = 1 - ease;
+            const x = inv * inv * startX + 2 * inv * ease * ctrlX + ease * ease * toX;
+            const y = inv * inv * startY + 2 * inv * ease * ctrlY + ease * ease * toY;
+            const scale = 1.15 - ease * 0.35;
+            const rot = ease * 360;
+            star.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${scale}) rotate(${rot}deg)`;
+            star.style.opacity = t > 0.88 ? String((1 - t) / 0.12) : '1';
+
+            if (t < 1) {
+              requestAnimationFrame(step);
+            } else {
+              star.remove();
+              resolve();
+            }
+          }
+          requestAnimationFrame(step);
+        }, delayMs);
+      });
+    }
+
+    async function runClaimSequence() {
+      if (state !== 'ready_to_claim') return;
+      state = 'animating';
+      leftClaimBtn.disabled = true;
+      mainCtaBtn.disabled = true;
+      statusReadout.textContent = '현재 상태: 별 20개 → 왕관 제련 연출 중...';
+
+      crownStage.classList.add('charging');
+
+      const tiles = Array.from(document.querySelectorAll('.stage-tile'));
+      const cardRect = dashboardCard.getBoundingClientRect();
+      const targetRect =
+        config.crown === 'forge'
+          ? gaugeFill.getBoundingClientRect()
+          : crownImg.getBoundingClientRect();
+
+      const scaleX = dashboardCard.offsetWidth / cardRect.width;
+      const scaleY = dashboardCard.offsetHeight / cardRect.height;
+      const toX = (targetRect.left - cardRect.left + targetRect.width / 2) * scaleX - 11;
+      const toY = (targetRect.top - cardRect.top + targetRect.height / 2) * scaleY - 11;
+
+      let landed = 0;
+      const promises = tiles.map((tile, idx) => {
+        let delay = 0;
+        let swirl = 0;
+        if (config.flight === 'wave') {
+          delay = idx * 45;
+          swirl = (idx % 2 === 0 ? -1 : 1) * 40;
+        } else if (config.flight === 'burst') {
+          delay = (idx % 4) * 50;
+          swirl = (idx - 10) * 18;
+        } else if (config.flight === 'shelf') {
+          const shelfIdx = Number(tile.dataset.shelfIdx);
+          delay = shelfIdx * 240 + (idx % 6) * 28;
+          swirl = -55;
+        }
+
+        return flyStar(tile, toX, toY, delay, 620, swirl).then(() => {
+          landed += 1;
+          const remain = 20 - landed;
+          gaugeValue.textContent = `${remain} / 20`;
+          gaugeFill.style.width = `${(remain / 20) * 100}%`;
+          headerDexBadge.textContent = `👑 ${crowns} · ★ ${remain}/20`;
+        });
+      });
+
+      await Promise.all(promises);
+
+      // 제련 폭발!
+      crowns += 1;
+      leftPanel.classList.add('forging-flash');
+      crownStage.classList.remove('charging');
+      crownImg.classList.remove('ghost');
+      crownImg.classList.add('pop');
+      crownSlotRing.classList.add('filled');
+      crownDeltaBadge.classList.add('show');
+      launchConfetti();
+
+      crownCountText.textContent = `꼬마 타자 마스터 왕관 ${crowns}개`;
+      roundChip.textContent = '2회차 준비 완료 · 새 여정';
+
+      if (config.crown === 'rankup') {
+        rankTitle.textContent = '꼬마 타자 루키';
+        rankTitle.classList.add('level-up');
+        praiseDesc.innerHTML = '축하해요! <strong>꼬마 타자 루키</strong>로 승급했어요!<br />이제 2번째 왕관을 향해 출발해볼까요?';
+      } else {
+        praiseDesc.innerHTML = '대단해요! 별 20개가 모여 <strong>첫 번째 왕관</strong>이 되었어요!<br />이제 2번째 왕관 세트를 시작할 수 있어요.';
+      }
+
+      setTimeout(() => {
+        gaugeLabel.textContent = '👑 다음 왕관까지';
+        gaugeValue.textContent = '0 / 20';
+        gaugeFill.style.width = '0%';
+        dexRoundTag.textContent = '2회차 도전';
+        dexSub.textContent = '왕관 1개 보관 완료! 1단계부터 다시 별을 모아 2번째 왕관에 도전하세요';
+        headerDexBadge.textContent = `👑 ${crowns} · ★ 0/20`;
+        statusReadout.textContent = '현재 상태: 왕관 제련 완료! 새 세트 출발 대기';
+        state = 'claimed';
+        mainCtaBtn.disabled = false;
+        applyConfigUI();
+      }, 420);
+    }
+
+    // 컨트롤 바 이벤트 연결
+    function bindGroup(groupId, key) {
+      const group = document.getElementById(groupId);
+      group.querySelectorAll('.pill-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          group.querySelectorAll('.pill-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          config[key] = btn.dataset.val;
+          applyConfigUI();
+        });
+      });
+    }
+
+    bindGroup('ctrl-flight', 'flight');
+    bindGroup('ctrl-crown', 'crown');
+    bindGroup('ctrl-cta', 'cta');
+    bindGroup('ctrl-reset', 'reset');
+
+    leftClaimBtn.addEventListener('click', runClaimSequence);
+    mainCtaBtn.addEventListener('click', () => {
+      if (state === 'ready_to_claim') {
+        runClaimSequence();
+      } else if (state === 'claimed') {
+        statusReadout.textContent = '🚀 2회차 1단계로 이동합니다! (프로토타입 시뮬레이션)';
+      }
+    });
+    document.getElementById('btn-reset-demo').addEventListener('click', resetDemo);
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' && state === 'ready_to_claim') {
+        e.preventDefault();
+        runClaimSequence();
+      }
+    });
+
+    // 뷰포트 반응형 스케일링
+    function fitStage() {
+      const scaler = document.getElementById('stage-scaler');
+      const availW = window.innerWidth - 40;
+      const availH = window.innerHeight - 135;
+      const scale = Math.min(1, availW / 1240, availH / 690);
+      scaler.style.transform = `scale(${scale})`;
+      scaler.style.marginBottom = `${-(690 * (1 - scale))}px`;
+    }
+    window.addEventListener('resize', fitStage);
+
+    resetDemo();
+    fitStage();
+  </script>
+</body>
+</html>

@@ -58,7 +58,9 @@ export interface Stage20CompletionModalProps {
   accuracy: number;
   streakMax: number;
   bestAccuracyByStage: Readonly<Record<string, number>>;
+  unlockedStageIds?: ReadonlySet<string>;
   crowns: number;
+  initialDashboard?: boolean;
   storyPanel?: StoryPanel;
   needsNamePrompt?: boolean;
   onSubmitStudentName?: (name: string) => void;
@@ -66,6 +68,7 @@ export interface Stage20CompletionModalProps {
   onSelectStage: (stageId: string) => void;
   onStartRechallengeTrack: (stageIds: string[]) => void;
   onRetry: () => void;
+  onClose?: () => void;
 }
 
 export function Stage20CompletionModal({
@@ -73,7 +76,9 @@ export function Stage20CompletionModal({
   accuracy,
   streakMax,
   bestAccuracyByStage,
+  unlockedStageIds,
   crowns,
+  initialDashboard = false,
   storyPanel,
   needsNamePrompt = false,
   onSubmitStudentName,
@@ -81,6 +86,7 @@ export function Stage20CompletionModal({
   onSelectStage,
   onStartRechallengeTrack,
   onRetry,
+  onClose,
 }: Stage20CompletionModalProps) {
   const evaluation = evaluateMasteryGate(accuracy, false);
   const reward = calculateAcornReward(accuracy, streakMax, evaluation.passed);
@@ -111,24 +117,29 @@ export function Stage20CompletionModal({
   const stageItems = useMemo(() => {
     return CURRICULUM_STAGES.map((stage) => {
       const acc =
-        stage.id === '20'
+        stage.id === '20' && !initialDashboard
           ? Math.max(bestAccuracyByStage[stage.id] ?? 0, accuracy)
           : (bestAccuracyByStage[stage.id] ?? 0);
       const isThreeStars = acc >= 90;
+      const isUnlocked = !unlockedStageIds || unlockedStageIds.has(stage.id);
       return {
         ...stage,
         acc,
         isThreeStars,
+        isUnlocked,
       };
     });
-  }, [bestAccuracyByStage, accuracy]);
+  }, [bestAccuracyByStage, accuracy, initialDashboard, unlockedStageIds]);
 
   const twoStarStageIds = useMemo(
-    () => stageItems.filter((item) => !item.isThreeStars).map((i) => i.id),
+    () =>
+      stageItems
+        .filter((item) => !item.isThreeStars && item.isUnlocked)
+        .map((i) => i.id),
     [stageItems],
   );
-  const threeStarCount = stageItems.length - twoStarStageIds.length;
-  const allThreeStars = twoStarStageIds.length === 0;
+  const threeStarCount = stageItems.filter((item) => item.isThreeStars).length;
+  const allThreeStars = threeStarCount === stageItems.length;
 
   // 좌우 테두리 중간 지점에서 15° 상향, 85% 속도로 쏘아올리는 꽃가루 캐논
   const launchSideConfetti = useCallback(() => {
@@ -238,6 +249,14 @@ export function Stage20CompletionModal({
       return;
     }
 
+    if (initialDashboard) {
+      clearScheduled();
+      setShowCrownSide(true);
+      setPhase('dashboard');
+      setFlippedStageId(null);
+      return;
+    }
+
     setPhase('celebrate');
     setShowCrownSide(false);
     setFlippedStageId(null);
@@ -252,7 +271,7 @@ export function Stage20CompletionModal({
     }
 
     return () => clearScheduled();
-  }, [visible, clearScheduled, launchSideConfetti]);
+  }, [visible, initialDashboard, clearScheduled, launchSideConfetti]);
 
   const triggerSpinAndExpand = useCallback(() => {
     const prefersReducedMotion =
@@ -378,11 +397,24 @@ export function Stage20CompletionModal({
 
   const handlePrimaryDashboardAction = useCallback(() => {
     if (allThreeStars) {
-      onRetry();
-    } else {
+      if (initialDashboard && onClose) {
+        onClose();
+      } else {
+        onRetry();
+      }
+    } else if (twoStarStageIds.length > 0) {
       onStartRechallengeTrack(twoStarStageIds);
+    } else if (onClose) {
+      onClose();
     }
-  }, [allThreeStars, onRetry, onStartRechallengeTrack, twoStarStageIds]);
+  }, [
+    allThreeStars,
+    initialDashboard,
+    onClose,
+    onRetry,
+    onStartRechallengeTrack,
+    twoStarStageIds,
+  ]);
 
   useEffect(() => {
     if (!visible) return;
@@ -403,8 +435,12 @@ export function Stage20CompletionModal({
         } else if (phase === 'dashboard') {
           handlePrimaryDashboardAction();
         }
-      } else if (e.code === 'Escape' && flippedStageId) {
-        setFlippedStageId(null);
+      } else if (e.code === 'Escape') {
+        if (flippedStageId) {
+          setFlippedStageId(null);
+        } else if (onClose) {
+          onClose();
+        }
       }
     };
 
@@ -416,6 +452,7 @@ export function Stage20CompletionModal({
     flippedStageId,
     handleOpenDashboard,
     handlePrimaryDashboardAction,
+    onClose,
   ]);
 
   if (!visible) return null;
@@ -433,6 +470,11 @@ export function Stage20CompletionModal({
       ref={overlayRef}
       role="dialog"
       aria-label="20단계 1회독 완주 축하"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && onClose) {
+          onClose();
+        }
+      }}
       className="absolute inset-0 z-40 flex items-center justify-center bg-slate-900/55 backdrop-blur-xs pointer-events-auto"
       style={{ perspective: '1500px' }}
     >
@@ -768,13 +810,24 @@ export function Stage20CompletionModal({
                   카드를 누르면 뒤집히며 연습 버튼이 나와요
                 </p>
               </div>
-              <div className="flex gap-1.5 text-[11.5px] font-extrabold">
+              <div className="flex items-center gap-1.5 text-[11.5px] font-extrabold">
                 <span className="px-2.5 py-1 rounded-lg bg-slate-200 text-slate-700">
                   ⭐⭐ 80~89%
                 </span>
                 <span className="px-2.5 py-1 rounded-lg bg-amber-200 text-amber-900">
                   ⭐⭐⭐ 90%↑
                 </span>
+                {onClose && (
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    aria-label="타자 도감 닫기"
+                    title="닫기 (Esc)"
+                    className="ml-1 w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center text-sm font-black cursor-pointer transition-colors"
+                  >
+                    ✕
+                  </button>
+                )}
               </div>
             </div>
 
@@ -805,21 +858,42 @@ export function Stage20CompletionModal({
                     <div className="grid grid-cols-6 gap-2.5 flex-1">
                       {groupItems.map((item) => {
                         const isFlipped = flippedStageId === item.id;
+                        const starsLabel = item.isThreeStars
+                          ? '⭐⭐⭐'
+                          : item.acc >= 80
+                            ? '⭐⭐'
+                            : item.acc > 0
+                              ? '⭐'
+                              : '☆☆☆';
+                        const accLabel =
+                          item.acc > 0
+                            ? `${item.acc}%`
+                            : item.isUnlocked
+                              ? '도전 전'
+                              : '잠김';
                         return (
                           <div
                             key={item.id}
-                            className="h-[68px] cursor-pointer group"
+                            className={[
+                              'h-[68px] group',
+                              item.isUnlocked
+                                ? 'cursor-pointer'
+                                : 'opacity-45 cursor-not-allowed',
+                            ].join(' ')}
                             style={{ perspective: '700px' }}
-                            onClick={() =>
+                            onClick={() => {
+                              if (!item.isUnlocked) return;
                               setFlippedStageId((prev) =>
                                 prev === item.id ? null : item.id,
-                              )
-                            }
+                              );
+                            }}
                           >
                             <div
                               className={[
                                 'relative w-full h-full transition-transform duration-500',
-                                !isFlipped ? 'group-hover:-translate-y-0.5' : '',
+                                item.isUnlocked && !isFlipped
+                                  ? 'group-hover:-translate-y-0.5'
+                                  : '',
                               ].join(' ')}
                               style={{
                                 transformStyle: 'preserve-3d',
@@ -836,7 +910,9 @@ export function Stage20CompletionModal({
                                   'absolute inset-0 rounded-[14px] flex flex-col items-center justify-center gap-0.5 px-1 py-1.5',
                                   item.isThreeStars
                                     ? 'bg-gradient-to-b from-amber-50 to-amber-200 border-2 border-amber-500 shadow-[0_3px_0_#d97706]'
-                                    : 'bg-gradient-to-b from-slate-50 to-slate-200 border-2 border-slate-400 shadow-[0_3px_0_#64748b]',
+                                    : item.acc > 0
+                                      ? 'bg-gradient-to-b from-slate-50 to-slate-200 border-2 border-slate-400 shadow-[0_3px_0_#64748b]'
+                                      : 'bg-slate-50 border-2 border-slate-200 shadow-[0_2px_0_#e2e8f0]',
                                 ].join(' ')}
                                 style={{ backfaceVisibility: 'hidden' }}
                               >
@@ -845,23 +921,32 @@ export function Stage20CompletionModal({
                                     'text-sm font-black leading-none',
                                     item.isThreeStars
                                       ? 'text-amber-900'
-                                      : 'text-slate-800',
+                                      : item.acc > 0
+                                        ? 'text-slate-800'
+                                        : 'text-slate-400',
                                   ].join(' ')}
                                 >
                                   {item.shortLabel}
                                 </span>
-                                <span className="text-xs leading-none -tracking-widest">
-                                  {item.isThreeStars ? '⭐⭐⭐' : '⭐⭐'}
+                                <span
+                                  className={[
+                                    'text-xs leading-none -tracking-widest',
+                                    item.acc === 0 ? 'text-slate-300' : '',
+                                  ].join(' ')}
+                                >
+                                  {starsLabel}
                                 </span>
                                 <span
                                   className={[
                                     'text-[10.5px] font-extrabold tabular-nums',
                                     item.isThreeStars
                                       ? 'text-amber-700'
-                                      : 'text-slate-600',
+                                      : item.acc > 0
+                                        ? 'text-slate-600'
+                                        : 'text-slate-400',
                                   ].join(' ')}
                                 >
-                                  {item.acc}%
+                                  {accLabel}
                                 </span>
                               </div>
 
@@ -905,8 +990,12 @@ export function Stage20CompletionModal({
               >
                 <span className="text-base">
                   {allThreeStars
-                    ? '20단계 다시 연습 →'
-                    : '별 2개인 단계 재도전 →'}
+                    ? initialDashboard && onClose
+                      ? '계속 연습하기 →'
+                      : '20단계 다시 연습 →'
+                    : twoStarStageIds.length > 0
+                      ? '별 2개인 단계 재도전 →'
+                      : '닫기'}
                 </span>
                 <span className="text-xs font-black px-2.5 py-1 rounded-lg bg-white/25 border border-white/40">
                   스페이스 바

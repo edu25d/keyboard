@@ -75,6 +75,7 @@ export function App() {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isThemeModalOpen, setIsThemeModalOpen] = useState(false);
   const [isStageMenuOpen, setIsStageMenuOpen] = useState(false);
+  const [isEncyclopediaOpen, setIsEncyclopediaOpen] = useState(false);
   const [rechallengeQueue, setRechallengeQueue] = useState<string[]>([]);
 
   const activeProfile = useMemo(() => getActiveProfile(progress), [progress]);
@@ -264,6 +265,9 @@ export function App() {
     }
     return getNextStage(currentStageId);
   }, [currentStageId, rechallengeQueue]);
+  const isRechallengeTrackEnd =
+    rechallengeQueue.length > 0 &&
+    rechallengeQueue.indexOf(currentStageId) === rechallengeQueue.length - 1;
   const stageAllowedKeyCodes = useMemo(
     () => new Set(currentStage.allowedKeyCodes),
     [currentStage.allowedKeyCodes],
@@ -576,6 +580,7 @@ export function App() {
 
   const handleSelectStage = (stageId: string) => {
     if (!unlockedStageIds.has(stageId)) return;
+    setIsEncyclopediaOpen(false);
     setRechallengeQueue([]);
     setPendingHarvestAcorns(0);
     setCurrentStageId(stageId);
@@ -584,10 +589,17 @@ export function App() {
 
   const handleStartRechallengeTrack = (stageIds: string[]) => {
     if (stageIds.length === 0) return;
+    setIsEncyclopediaOpen(false);
     setPendingHarvestAcorns(0);
     setRechallengeQueue(stageIds);
     setCurrentStageId(stageIds[0]);
     focusStage();
+  };
+
+  const handleCompleteRechallenge = () => {
+    setRechallengeQueue([]);
+    setPendingHarvestAcorns(0);
+    setIsEncyclopediaOpen(true);
   };
 
   const handleGoNextStage = () => {
@@ -650,7 +662,14 @@ export function App() {
         ref={stageRef}
         tabIndex={0}
         onKeyDown={(e) => {
-          if (isProfileOpen || isStageMenuOpen || isThemeModalOpen) return;
+          if (
+            isProfileOpen ||
+            isStageMenuOpen ||
+            isThemeModalOpen ||
+            isEncyclopediaOpen
+          ) {
+            return;
+          }
           if (state.isHomeCheckinActive && e.code === 'Space') {
             e.preventDefault();
             if (e.repeat) return;
@@ -671,7 +690,14 @@ export function App() {
           handleContainerKeyDown(e);
         }}
         onClick={() => {
-          if (!isProfileOpen && !isStageMenuOpen && !isThemeModalOpen) focusStage();
+          if (
+            !isProfileOpen &&
+            !isStageMenuOpen &&
+            !isThemeModalOpen &&
+            !isEncyclopediaOpen
+          ) {
+            focusStage();
+          }
         }}
         style={{
           width: 'min(100%, 1376px)',
@@ -692,6 +718,7 @@ export function App() {
               0,
               (activeProfile.acorns ?? 0) - pendingHarvestAcorns,
             )}
+            crownCount={activeProfile.crowns ?? 0}
             pouchBounceKey={pouchBounceKey}
             studentName={activeProfile.name}
             isSheetConnected={isSheetConnected}
@@ -702,6 +729,7 @@ export function App() {
             isMuted={isMuted}
             onSelectStage={handleSelectStage}
             onOpenProfiles={() => setIsProfileOpen(true)}
+            onOpenEncyclopedia={() => setIsEncyclopediaOpen(true)}
             onOpenThemes={() => setIsThemeModalOpen(true)}
             onToggleMute={handleToggleMute}
             onDropdownOpenChange={setIsStageMenuOpen}
@@ -914,14 +942,18 @@ export function App() {
             currentStage.id === '20' &&
             state.isSessionCompleted &&
             evaluateMasteryGate(state.accuracy, false).passed;
+          const showEncyclopediaDirectly =
+            isEncyclopediaOpen && !isStage20Passed;
           return (
             <>
               <Stage20CompletionModal
-                visible={isStage20Passed}
-                accuracy={state.accuracy}
-                streakMax={state.streakMax}
+                visible={isStage20Passed || showEncyclopediaDirectly}
+                accuracy={showEncyclopediaDirectly ? 0 : state.accuracy}
+                streakMax={showEncyclopediaDirectly ? 0 : state.streakMax}
                 bestAccuracyByStage={activeProfile.bestAccuracyByStage}
+                unlockedStageIds={unlockedStageIds}
                 crowns={activeProfile.crowns ?? 0}
+                initialDashboard={showEncyclopediaDirectly}
                 storyPanel={currentStory.panels[3]}
                 needsNamePrompt={
                   isSheetConnected && activeProfile.name === '기본 학생'
@@ -933,12 +965,25 @@ export function App() {
                 onSelectStage={handleSelectStage}
                 onStartRechallengeTrack={handleStartRechallengeTrack}
                 onRetry={handleRestart}
+                onClose={
+                  showEncyclopediaDirectly
+                    ? () => {
+                        setIsEncyclopediaOpen(false);
+                        focusStage();
+                      }
+                    : undefined
+                }
               />
               <MasteryGateModal
-                visible={state.isSessionCompleted && !isStage20Passed}
+                visible={
+                  state.isSessionCompleted &&
+                  !isStage20Passed &&
+                  !isEncyclopediaOpen
+                }
                 accuracy={state.accuracy}
                 streakMax={state.streakMax}
                 nextStage={nextStage}
+                isRechallengeTrackEnd={isRechallengeTrackEnd}
                 storyPanel={currentStory.panels[3]}
                 needsNamePrompt={
                   isSheetConnected && activeProfile.name === '기본 학생'
@@ -949,6 +994,7 @@ export function App() {
                 onAcornLanded={handleAcornLanded}
                 onRetry={handleRestart}
                 onNextStage={handleGoNextStage}
+                onCompleteRechallenge={handleCompleteRechallenge}
               />
             </>
           );

@@ -1,0 +1,1419 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>꼬마 타자 · 상용 게임 수준 왕관 연출 5종 & 효과음 프로토타입</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@500;700;800;900&display=swap');
+
+    :root {
+      --bg-dark: #090e1a;
+      --bar-bg: #11192b;
+      --bar-border: #24324a;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg-dark);
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    /* ───── 상단 프로토타입 제어 바 ───── */
+    .proto-bar {
+      background: var(--bar-bg);
+      border-bottom: 1px solid var(--bar-border);
+      padding: 10px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      z-index: 100;
+    }
+
+    .proto-title-wrap { display: flex; align-items: center; gap: 10px; }
+    .proto-badge {
+      font-size: 11px; font-weight: 900; padding: 3px 10px; border-radius: 999px;
+      background: linear-gradient(135deg, #fbbf24, #f59e0b); color: #1e1b4b;
+    }
+    .proto-title { font-size: 13.5px; font-weight: 800; color: #f8fafc; }
+
+    .proto-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+    .ctrl-group {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 3px;
+      background: #0b1120; padding: 3px 5px; border-radius: 9px; border: 1px solid #24324a;
+    }
+    .ctrl-label { font-size: 11px; font-weight: 700; color: #94a3b8; padding: 0 6px; }
+
+    .pill-btn {
+      border: none; background: transparent; color: #cbd5e1;
+      font-family: inherit; font-size: 11.5px; font-weight: 700;
+      padding: 4px 9px; border-radius: 6px; cursor: pointer; transition: all 0.15s;
+    }
+    .pill-btn:hover { color: #fff; background: rgba(255,255,255,0.08); }
+    .pill-btn.active {
+      background: #f59e0b; color: #0f172a; font-weight: 800;
+      box-shadow: 0 2px 8px rgba(245, 158, 11, 0.35);
+    }
+    .pill-btn.sfx.active {
+      background: #38bdf8; color: #082f49; font-weight: 800;
+      box-shadow: 0 2px 8px rgba(56, 189, 248, 0.35);
+    }
+
+    .action-mini-btn {
+      border: 1px solid #334155; background: #1e293b; color: #e2e8f0;
+      font-family: inherit; font-size: 11.5px; font-weight: 800;
+      padding: 5px 11px; border-radius: 8px; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 5px; transition: all 0.15s;
+    }
+    .action-mini-btn:hover { background: #334155; }
+    .action-mini-btn.primary {
+      border-color: #38bdf8; background: #0284c7; color: #fff;
+    }
+    .action-mini-btn.primary:hover { background: #0ea5e9; }
+
+    /* ───── 스테이지 뷰포트 ───── */
+    .viewport-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 20px 16px;
+      gap: 10px;
+    }
+
+    .stage-scaler {
+      position: relative;
+      width: 1240px;
+      height: 690px;
+      border-radius: 24px;
+      overflow: hidden;
+      box-shadow: 0 25px 60px rgba(0,0,0,0.65);
+      background: radial-gradient(circle at 50% 25%, #1e293b 0%, #0f172a 55%, #070b14 100%);
+      border: 1px solid rgba(255,255,255,0.08);
+      transform-origin: top center;
+    }
+
+    /* 배경 미니 게임 헤더 */
+    .mock-game-header {
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 54px;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(15, 23, 42, 0.72);
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      z-index: 2;
+    }
+    .mock-brand {
+      display: flex; align-items: center; gap: 10px;
+      font-size: 14.5px; font-weight: 800; color: #e2e8f0;
+    }
+    .header-dex-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 13px; border-radius: 999px;
+      background: linear-gradient(135deg, rgba(251,191,36,0.22), rgba(245,158,11,0.14));
+      border: 1px solid rgba(251,191,36,0.55);
+      color: #fde68a; font-size: 12.5px; font-weight: 800;
+    }
+    .header-dex-btn .badge-pill {
+      background: #f59e0b; color: #1e1b4b;
+      padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 900;
+    }
+
+    /* 모달 백드롭 */
+    .modal-backdrop {
+      position: absolute;
+      inset: 54px 0 0 0;
+      background: rgba(8, 12, 24, 0.55);
+      backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 28px;
+      z-index: 10;
+    }
+
+    /* 메인 대시보드 카드 */
+    .dashboard-card {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      max-width: 1160px;
+      max-height: 590px;
+      background: #ffffff;
+      border-radius: 26px;
+      border: 3px solid #fde68a;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      display: grid;
+      grid-template-columns: 370px 1fr;
+      overflow: hidden;
+      color: #1e293b;
+    }
+
+    .dashboard-card.shake {
+      animation: cardShake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+    }
+    @keyframes cardShake {
+      0%, 100% { transform: translate3d(0, 0, 0); }
+      15% { transform: translate3d(-6px, 4px, 0); }
+      30% { transform: translate3d(6px, -4px, 0); }
+      45% { transform: translate3d(-5px, -3px, 0); }
+      60% { transform: translate3d(4px, 3px, 0); }
+      75% { transform: translate3d(-2px, 1px, 0); }
+    }
+
+    /* ───── 왼쪽 카드 (프로필 + 왕관 승급 무대) ───── */
+    .left-panel {
+      position: relative;
+      background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 55%, #fde68a 100%);
+      border-right: 2px solid #fde68a;
+      padding: 24px 24px 22px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      text-align: center;
+      overflow: hidden;
+      perspective: 900px;
+    }
+
+    /* 2번 연출: 밤하늘 성좌 오로라 오버레이 */
+    .aurora-backdrop {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 50% 42%, #1e1b4b 0%, #0f172a 75%);
+      opacity: 0;
+      transition: opacity 0.45s ease;
+      pointer-events: none;
+      z-index: 1;
+    }
+    .aurora-backdrop.active { opacity: 0.92; }
+
+    /* 5번 연출: 무지개 프리즘 오라 */
+    .prism-aura {
+      position: absolute;
+      width: 280px;
+      height: 280px;
+      border-radius: 50%;
+      background: conic-gradient(from 0deg, #fbbf24, #f43f5e, #a855f7, #38bdf8, #10b981, #fbbf24);
+      opacity: 0;
+      filter: blur(18px);
+      pointer-events: none;
+      transition: opacity 0.4s ease;
+    }
+    .prism-aura.active {
+      opacity: 0.55;
+      animation: spinSlow 4s linear infinite;
+    }
+
+    /* 1번 연출: 황금 햇살 (God rays) */
+    .god-rays {
+      position: absolute;
+      width: 340px;
+      height: 340px;
+      border-radius: 50%;
+      background: repeating-conic-gradient(
+        from 0deg,
+        rgba(251, 191, 36, 0.34) 0deg 12deg,
+        transparent 12deg 28deg
+      );
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.4s ease;
+      mask-image: radial-gradient(circle, black 30%, transparent 72%);
+      -webkit-mask-image: radial-gradient(circle, black 30%, transparent 72%);
+    }
+    .god-rays.active {
+      opacity: 1;
+      animation: spinSlow 14s linear infinite;
+    }
+
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    /* 충격파 링 */
+    .shockwave-ring {
+      position: absolute;
+      width: 140px;
+      height: 140px;
+      border-radius: 50%;
+      border: 4px solid rgba(251, 191, 36, 0.95);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 5;
+    }
+    .shockwave-ring.fire {
+      animation: shockwaveExpand 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes shockwaveExpand {
+      0% { transform: scale(0.4); opacity: 1; border-width: 6px; }
+      100% { transform: scale(2.4); opacity: 0; border-width: 1px; }
+    }
+
+    /* 백금 섬광 */
+    .flash-overlay {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 50% 44%, #ffffff 0%, rgba(254, 240, 138, 0.85) 40%, transparent 75%);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 25;
+    }
+    .flash-overlay.fire {
+      animation: flashBurst 0.65s ease-out forwards;
+    }
+    @keyframes flashBurst {
+      0% { opacity: 0; }
+      18% { opacity: 1; }
+      100% { opacity: 0; }
+    }
+
+    .rank-header {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      z-index: 6;
+    }
+
+    .round-chip {
+      font-size: 11.5px;
+      font-weight: 800;
+      padding: 3px 11px;
+      border-radius: 999px;
+      background: rgba(217, 119, 6, 0.14);
+      color: #92400e;
+      border: 1px solid rgba(217, 119, 6, 0.25);
+      transition: all 0.3s;
+    }
+    .left-panel.dark-mode .round-chip {
+      background: rgba(251, 191, 36, 0.2);
+      color: #fde68a;
+      border-color: rgba(251, 191, 36, 0.45);
+    }
+
+    .rank-title-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px 16px;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .rank-title {
+      font-size: 25px;
+      font-weight: 900;
+      color: #b45309;
+      letter-spacing: -0.02em;
+      transition: color 0.3s;
+    }
+    .left-panel.dark-mode .rank-title {
+      color: #fde68a;
+    }
+
+    .rank-title.flip-up {
+      animation: rankFlipUp 0.72s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .rank-title.ribbon-unfurl {
+      animation: ribbonUnfurl 0.68s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .rank-title.shimmer {
+      background: linear-gradient(90deg, #b45309 0%, #fef08a 45%, #f59e0b 65%, #b45309 100%);
+      background-size: 200% auto;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      animation: shimmerSweep 1.2s ease-out;
+    }
+
+    @keyframes rankFlipUp {
+      0% { transform: rotateX(90deg) scale(0.75); opacity: 0; }
+      60% { transform: rotateX(-12deg) scale(1.16); opacity: 1; }
+      100% { transform: rotateX(0deg) scale(1); opacity: 1; }
+    }
+    @keyframes ribbonUnfurl {
+      0% { transform: scaleX(0.1); opacity: 0; }
+      65% { transform: scaleX(1.1); opacity: 1; }
+      100% { transform: scaleX(1); opacity: 1; }
+    }
+    @keyframes shimmerSweep {
+      0% { background-position: 150% center; transform: scale(0.9); }
+      50% { transform: scale(1.12); }
+      100% { background-position: -50% center; transform: scale(1); }
+    }
+
+    /* 중앙 왕관 스테이지 */
+    .crown-stage {
+      position: relative;
+      width: 240px;
+      height: 225px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 6;
+    }
+
+    .crown-halo {
+      position: absolute;
+      width: 190px;
+      height: 190px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(251,191,36,0.45) 0%, rgba(251,191,36,0) 70%);
+      transition: all 0.35s ease;
+    }
+    .crown-stage.charging .crown-halo {
+      transform: scale(1.25);
+      background: radial-gradient(circle, rgba(251,191,36,0.85) 0%, rgba(245,158,11,0.22) 55%, transparent 75%);
+    }
+
+    /* 성좌 SVG (2번 연출) */
+    .constellation-svg {
+      position: absolute;
+      width: 210px;
+      height: 210px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.3s;
+      z-index: 4;
+    }
+    .constellation-svg.visible { opacity: 1; }
+    .constellation-line {
+      stroke: #fde047;
+      stroke-width: 2.2;
+      stroke-dasharray: 240;
+      stroke-dashoffset: 240;
+      fill: none;
+      filter: drop-shadow(0 0 6px #fbbf24);
+      transition: stroke-dashoffset 0.9s ease-out;
+    }
+    .constellation-svg.draw .constellation-line {
+      stroke-dashoffset: 0;
+    }
+
+    .crown-img {
+      width: 152px;
+      height: 152px;
+      object-fit: contain;
+      filter: drop-shadow(0 12px 20px rgba(180, 83, 9, 0.28));
+      transition: opacity 0.35s ease, filter 0.35s ease, transform 0.35s ease;
+      z-index: 5;
+    }
+    .crown-img.ghost {
+      opacity: 0.24;
+      filter: grayscale(0.8) drop-shadow(0 4px 8px rgba(0,0,0,0.12));
+      transform: scale(0.88);
+    }
+
+    /* 5가지 왕관 등장 키프레임 */
+    .crown-img.anim-forge {
+      animation: crownForgeLand 0.78s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .crown-img.anim-constellation {
+      animation: crownStarMaterialize 0.85s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+    .crown-img.anim-jackpot {
+      animation: crownJackpotSpin 0.92s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .crown-img.anim-stamp {
+      animation: crownSealStamp 0.68s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .crown-img.anim-prism {
+      animation: crownPrismRise 0.88s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    @keyframes crownForgeLand {
+      0% { transform: scale(1.65) translateY(-28px); opacity: 0.2; filter: brightness(2.2) drop-shadow(0 0 30px #fff); }
+      45% { transform: scale(0.92) translateY(4px); opacity: 1; filter: brightness(1.3); }
+      72% { transform: scale(1.1) translateY(-2px); }
+      100% { transform: scale(1) translateY(0); opacity: 1; filter: brightness(1) drop-shadow(0 14px 24px rgba(180, 83, 9, 0.35)); }
+    }
+    @keyframes crownStarMaterialize {
+      0% { transform: scale(0.3) rotate(-18deg); opacity: 0; filter: brightness(2.5) drop-shadow(0 0 28px #fde047); }
+      60% { transform: scale(1.16) rotate(4deg); opacity: 1; filter: brightness(1.25); }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; filter: brightness(1) drop-shadow(0 12px 24px rgba(251, 191, 36, 0.45)); }
+    }
+    @keyframes crownJackpotSpin {
+      0% { transform: rotateY(0deg) scale(0.65); opacity: 0.35; }
+      55% { transform: rotateY(720deg) scale(1.28); opacity: 1; filter: brightness(1.35); }
+      80% { transform: rotateY(720deg) scale(0.95); }
+      100% { transform: rotateY(720deg) scale(1); opacity: 1; filter: brightness(1) drop-shadow(0 14px 24px rgba(180, 83, 9, 0.35)); }
+    }
+    @keyframes crownSealStamp {
+      0% { transform: scale(2.3) translateY(-45px); opacity: 0; }
+      40% { transform: scale(0.88) translateY(6px); opacity: 1; }
+      65% { transform: scale(1.06) translateY(-2px); }
+      100% { transform: scale(1) translateY(0); opacity: 1; filter: drop-shadow(0 14px 24px rgba(180, 83, 9, 0.35)); }
+    }
+    @keyframes crownPrismRise {
+      0% { transform: translateY(44px) scale(0.6); opacity: 0; filter: hue-rotate(90deg) brightness(1.8); }
+      55% { transform: translateY(-10px) scale(1.15); opacity: 1; filter: hue-rotate(0deg) brightness(1.2); }
+      100% { transform: translateY(0) scale(1); opacity: 1; filter: drop-shadow(0 14px 26px rgba(245, 158, 11, 0.4)); }
+    }
+
+    .crown-count-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      z-index: 6;
+    }
+    .crown-count-text {
+      font-size: 19px;
+      font-weight: 900;
+      color: #78350f;
+      transition: color 0.3s;
+    }
+    .left-panel.dark-mode .crown-count-text { color: #fef3c7; }
+
+    .crown-delta-badge {
+      font-size: 12px;
+      font-weight: 900;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: #10b981;
+      color: #fff;
+      opacity: 0;
+      transform: translateY(6px);
+      transition: all 0.35s ease;
+    }
+    .crown-delta-badge.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .praise-desc {
+      font-size: 13px;
+      font-weight: 700;
+      color: #92400e;
+      line-height: 1.48;
+      margin-top: 5px;
+      min-height: 40px;
+      z-index: 6;
+      transition: color 0.3s;
+    }
+    .left-panel.dark-mode .praise-desc { color: #e2e8f0; }
+
+    /* 하단 게이지 박스 */
+    .gauge-box {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.88);
+      border: 1.5px solid #fde68a;
+      border-radius: 16px;
+      padding: 11px 14px;
+      z-index: 6;
+    }
+    .gauge-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #78350f;
+      margin-bottom: 7px;
+    }
+    .gauge-track {
+      width: 100%;
+      height: 11px;
+      border-radius: 999px;
+      background: #fef3c7;
+      overflow: hidden;
+      border: 1px solid #fde68a;
+    }
+    .gauge-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #fbbf24, #f59e0b);
+      transition: width 0.2s ease-out;
+    }
+
+    /* ───── 오른쪽 카드 (1~20단계 타자 도감) ───── */
+    .right-panel {
+      padding: 22px 26px 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: #ffffff;
+    }
+
+    .right-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .dex-title {
+      font-size: 20px;
+      font-weight: 900;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .dex-round-tag {
+      font-size: 11.5px;
+      font-weight: 800;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: #fef3c7;
+      color: #b45309;
+      border: 1px solid #fde68a;
+    }
+    .dex-sub {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #64748b;
+      margin-top: 3px;
+    }
+
+    .legend-pills { display: flex; gap: 6px; }
+    .legend-pill {
+      font-size: 11.5px; font-weight: 800; padding: 4px 10px; border-radius: 999px;
+      display: inline-flex; align-items: center; gap: 4px;
+    }
+    .legend-pill.two { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
+    .legend-pill.three { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+
+    /* 선반 목록 */
+    .shelves {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      margin: 10px 0;
+    }
+
+    .shelf-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 12px;
+      border-radius: 16px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+    }
+
+    .shelf-tag {
+      width: 96px;
+      flex-shrink: 0;
+      padding: 7px 6px;
+      border-radius: 11px;
+      font-size: 11.5px;
+      font-weight: 800;
+      line-height: 1.3;
+      text-align: center;
+      white-space: pre-line;
+    }
+    .tag-basic { background: #e0f2fe; color: #0369a1; }
+    .tag-inter { background: #fef3c7; color: #92400e; }
+    .tag-adv { background: #ffe4e6; color: #be123c; }
+    .tag-prac { background: #d1fae5; color: #047857; }
+
+    .stage-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 8px;
+      flex: 1;
+    }
+
+    .stage-tile {
+      position: relative;
+      height: 76px;
+      border-radius: 13px;
+      padding: 6px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      border: 2px solid #fbbf24;
+      background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+      box-shadow: 0 3px 0 #f59e0b;
+      transition: all 0.28s ease;
+      cursor: pointer;
+    }
+    .stage-tile:hover { transform: translateY(-2px); }
+
+    .stage-tile.harvested {
+      border-color: #cbd5e1;
+      background: #ffffff;
+      box-shadow: 0 2px 0 #e2e8f0;
+    }
+    .tile-num { font-size: 13px; font-weight: 900; color: #78350f; }
+    .stage-tile.harvested .tile-num { color: #64748b; }
+    .tile-stars { font-size: 13px; letter-spacing: 1px; color: #f59e0b; }
+    .stage-tile.harvested .tile-stars { color: #cbd5e1; }
+    .tile-acc { font-size: 11px; font-weight: 800; color: #92400e; }
+    .stage-tile.harvested .tile-acc { color: #94a3b8; }
+
+    /* 하단 액션 바 (우측 정렬, 불필요한 버튼/문구 제거) */
+    .right-footer {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-top: 4px;
+    }
+
+    .main-cta-btn {
+      padding: 13px 24px;
+      border-radius: 16px;
+      border: none;
+      font-family: inherit;
+      font-size: 15.5px;
+      font-weight: 900;
+      color: #ffffff;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      transition: all 0.2s;
+    }
+    .main-cta-btn.claim-mode {
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      box-shadow: 0 5px 0 #c2410c, 0 10px 22px rgba(234, 88, 12, 0.35);
+      animation: pulseGlow 1.8s infinite;
+    }
+    .main-cta-btn.next-set-mode {
+      background: linear-gradient(135deg, #10b981, #059669);
+      box-shadow: 0 5px 0 #047857, 0 10px 22px rgba(16, 185, 129, 0.32);
+    }
+    .main-cta-btn:disabled {
+      opacity: 0.65;
+      cursor: default;
+      animation: none;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { transform: translateY(0); box-shadow: 0 5px 0 #c2410c, 0 10px 22px rgba(234, 88, 12, 0.35); }
+      50% { transform: translateY(-2px); box-shadow: 0 7px 0 #c2410c, 0 14px 28px rgba(234, 88, 12, 0.52); }
+    }
+    .key-badge {
+      font-size: 11.5px;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 8px;
+      background: rgba(255,255,255,0.24);
+    }
+
+    /* ───── 비행 레이어 & 파티클 ───── */
+    .fx-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 40;
+      overflow: hidden;
+    }
+
+    .flying-star {
+      position: absolute;
+      font-size: 22px;
+      filter: drop-shadow(0 0 8px rgba(251, 191, 36, 0.95));
+      will-change: transform, opacity;
+      user-select: none;
+    }
+
+    /* 하단 연출 설명 카드 */
+    .vfx-desc-bar {
+      max-width: 1240px;
+      width: 100%;
+      background: rgba(17, 25, 43, 0.92);
+      border: 1px solid #24324a;
+      border-radius: 12px;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      font-size: 12.5px;
+      color: #cbd5e1;
+    }
+    .vfx-desc-bar strong { color: #fbbf24; }
+    .sfx-tag { color: #38bdf8; font-weight: 800; }
+  </style>
+</head>
+<body>
+  <!-- 상단 프로토타입 제어 바 -->
+  <div class="proto-bar">
+    <div class="proto-title-wrap">
+      <span class="proto-badge">상용 게임 연출 5종</span>
+      <span class="proto-title">파도 수확 × 왕관·칭호 승급 연출 & 효과음 테스트</span>
+    </div>
+
+    <div class="proto-controls">
+      <!-- 5가지 왕관 등장 효과 연출 -->
+      <div class="ctrl-group" id="ctrl-vfx">
+        <span class="ctrl-label">왕관 연출</span>
+        <button class="pill-btn active" data-val="forge">1. 황금 제련</button>
+        <button class="pill-btn" data-val="constellation">2. 성좌 소환</button>
+        <button class="pill-btn" data-val="jackpot">3. 잭팟 3D 스핀</button>
+        <button class="pill-btn" data-val="stamp">4. 왕실 인장</button>
+        <button class="pill-btn" data-val="prism">5. 프리즘 승천</button>
+      </div>
+
+      <!-- 5가지 효과음 구성 -->
+      <div class="ctrl-group" id="ctrl-sfx">
+        <span class="ctrl-label">효과음</span>
+        <button class="pill-btn sfx active" data-val="fanfare">1. 오케스트라 팡파레</button>
+        <button class="pill-btn sfx" data-val="sparkle">2. 마법 별가루</button>
+        <button class="pill-btn sfx" data-val="arcade">3. 아케이드 레벨업</button>
+        <button class="pill-btn sfx" data-val="forge_sfx">4. 제련 임팩트</button>
+        <button class="pill-btn sfx" data-val="marimba">5. 마림바 토이</button>
+      </div>
+
+      <button class="action-mini-btn" id="btn-test-sfx">🔊 효과음 미리듣기</button>
+      <button class="action-mini-btn" id="btn-mute">🔔 소리 켜짐</button>
+      <button class="action-mini-btn primary" id="btn-replay">↺ 다시 보기</button>
+    </div>
+  </div>
+
+  <!-- 메인 1240×690 스테이지 -->
+  <div class="viewport-wrap">
+    <div class="stage-scaler" id="stage-scaler">
+      <div class="mock-game-header">
+        <div class="mock-brand">🐿️ 꼬마 타자 · 20/20 별 수집 완료!</div>
+        <button class="header-dex-btn">
+          📖 타자 도감
+          <span class="badge-pill" id="header-dex-badge">👑 0 · ★ 20/20</span>
+        </button>
+      </div>
+
+      <div class="modal-backdrop">
+        <div class="dashboard-card" id="dashboard-card">
+          <!-- 왼쪽 카드 -->
+          <div class="left-panel" id="left-panel">
+            <div class="aurora-backdrop" id="aurora-backdrop"></div>
+            <div class="flash-overlay" id="flash-overlay"></div>
+
+            <div class="rank-header">
+              <span class="round-chip" id="round-chip">1회차 · 왕관 제련 준비!</span>
+              <div class="rank-title-wrap">
+                <div class="rank-title" id="rank-title">도전자 다람쥐</div>
+              </div>
+            </div>
+
+            <div class="crown-stage" id="crown-stage">
+              <div class="god-rays" id="god-rays"></div>
+              <div class="prism-aura" id="prism-aura"></div>
+              <div class="crown-halo"></div>
+              <div class="shockwave-ring" id="shockwave-ring"></div>
+
+              <!-- 2번 연출: 성좌 SVG -->
+              <svg class="constellation-svg" id="constellation-svg" viewBox="0 0 210 210">
+                <path class="constellation-line" d="M35,140 L52,68 L105,102 L105,42 L158,102 L175,68 L175,140 Z" />
+                <circle cx="52" cy="68" r="4" fill="#fde047" />
+                <circle cx="105" cy="42" r="5" fill="#fde047" />
+                <circle cx="158" cy="102" r="4" fill="#fde047" />
+                <circle cx="175" cy="68" r="4" fill="#fde047" />
+                <circle cx="35" cy="140" r="4" fill="#fde047" />
+                <circle cx="175" cy="140" r="4" fill="#fde047" />
+              </svg>
+
+              <img src="assets/royal-crown.png" alt="마스터 왕관" class="crown-img ghost" id="crown-img" />
+            </div>
+
+            <div style="width:100%; z-index:6;">
+              <div class="crown-count-row">
+                <span class="crown-count-text" id="crown-count-text">꼬마 타자 마스터 왕관 0개</span>
+                <span class="crown-delta-badge" id="crown-delta-badge">+1 왕관!</span>
+              </div>
+              <p class="praise-desc" id="praise-desc">
+                1~20단계 별 3개를 모두 모았어요!<br />왕관을 받아 다음 회차로 승급해보세요.
+              </p>
+            </div>
+
+            <div class="gauge-box">
+              <div class="gauge-top">
+                <span id="gauge-label">👑 첫 왕관 재료</span>
+                <span id="gauge-value">20 / 20</span>
+              </div>
+              <div class="gauge-track">
+                <div class="gauge-fill" id="gauge-fill" style="width: 100%;"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 오른쪽 도감 -->
+          <div class="right-panel">
+            <div class="right-header">
+              <div>
+                <div class="dex-title">
+                  1~20단계 나의 타자 도감
+                  <span class="dex-round-tag" id="dex-round-tag">1회차 완성!</span>
+                </div>
+                <div class="dex-sub" id="dex-sub">
+                  모은 별 20개를 왕관으로 바꾸고 새로운 세트를 시작할 수 있어요
+                </div>
+              </div>
+              <div class="legend-pills">
+                <span class="legend-pill two">★★ 80~89%</span>
+                <span class="legend-pill three">★★★ 90%↑</span>
+              </div>
+            </div>
+
+            <div class="shelves" id="shelves-container"></div>
+
+            <!-- 깔끔한 단일 CTA 푸터 -->
+            <div class="right-footer">
+              <button class="main-cta-btn claim-mode" id="main-cta-btn">
+                <span id="main-cta-label">꼬마 타자 마스터 왕관 받기</span>
+                <span class="key-badge">스페이스바</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 비행 별 & 캔버스 파티클 레이어 -->
+          <div class="fx-layer" id="fx-layer">
+            <canvas id="fx-canvas" style="width:100%;height:100%;"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="vfx-desc-bar">
+      <span id="vfx-desc-text">
+        <strong>1. 황금 제련:</strong> 파도 수확 후 백금 섬광 + 화면 미세 진동 + 회전 황금 햇살 + 불꽃 스파크와 함께 왕관이 묵직하게 착지합니다.
+      </span>
+      <span class="sfx-tag" id="sfx-desc-text">🔊 오케스트라 팡파레</span>
+    </div>
+  </div>
+
+  <script>
+    const SHELVES = [
+      { label: '기초 자음\n1~6단계', cls: 'tag-basic', ids: [1, 2, 3, 4, 5, 6] },
+      { label: '기초 모음\n7~12단계', cls: 'tag-inter', ids: [7, 8, 9, 10, 11, 12] },
+      { label: '쌍자음\n13~16단계', cls: 'tag-adv', ids: [13, 14, 15, 16] },
+      { label: '실전 문장\n17~20단계', cls: 'tag-prac', ids: [17, 18, 19, 20] },
+    ];
+
+    const SAMPLE_ACC = [
+      100, 100, 100, 100, 100, 96,
+      100, 100, 97, 91, 94, 95,
+      100, 97, 100, 98,
+      98, 99, 96, 99,
+    ];
+
+    const VFX_INFO = {
+      forge: '<strong>1. 황금 제련:</strong> 백금 섬광 + 미세 화면 진동 + 회전 황금 햇살 + 불꽃 스파크로 묵직한 제련감을 줍니다.',
+      constellation: '<strong>2. 성좌 소환:</strong> 어두운 밤하늘이 열리며 별자리 선이 연결된 뒤, 성좌 속에서 왕관이 빛나며 실체화됩니다.',
+      jackpot: '<strong>3. 잭팟 3D 스핀:</strong> 왕관이 고속 3D 회전으로 도약한 뒤 양방향 꽃가루 캐논과 함께 터지는 경쾌한 잭팟 연출입니다.',
+      stamp: '<strong>4. 왕실 인장:</strong> 위에서 묵직하게 왕관 도장이 내려찍히며 충격파 링이 퍼지고 칭호 리본이 펼쳐집니다.',
+      prism: '<strong>5. 프리즘 승천:</strong> 무지개 별 잔상과 회전하는 프리즘 오라 속에서 왕관이 우아하게 솟아오르며 칭호가 금빛으로 빛납니다.',
+    };
+
+    const SFX_INFO = {
+      fanfare: '🔊 오케스트라 팡파레 (하프 상승 + 브라스 화음)',
+      sparkle: '🔊 마법 별가루 (크리스탈 차임 + 셀레스타)',
+      arcade: '🔊 아케이드 레벨업 (경쾌한 레트로 8-bit)',
+      forge_sfx: '🔊 제련 임팩트 (금속 타격 + 묵직한 베이스 종소리)',
+      marimba: '🔊 마림바 토이 (따뜻한 우드블록 + 실로폰)',
+    };
+
+    const config = {
+      vfx: 'forge',
+      sfx: 'fanfare',
+      muted: false,
+    };
+
+    let state = 'ready_to_claim';
+    let crowns = 0;
+
+    // ───── Web Audio API 효과음 신시사이저 ─────
+    let audioCtx = null;
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    function playTone(freq, type, startOffset, duration, gainVal, slideToFreq = null) {
+      if (config.muted) return;
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime + startOffset;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (slideToFreq) {
+        osc.frequency.exponentialRampToValueAtTime(slideToFreq, now + duration);
+      }
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(gainVal, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    }
+
+    function playStarTick(idx) {
+      const step = idx % 8;
+      const pentatonic = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.5];
+      const f = pentatonic[step] * (1 + Math.floor(idx / 8) * 0.12);
+
+      if (config.sfx === 'fanfare') {
+        playTone(f, 'triangle', 0, 0.16, 0.08);
+      } else if (config.sfx === 'sparkle') {
+        playTone(f * 1.5, 'sine', 0, 0.22, 0.07);
+        playTone(f * 2, 'sine', 0.03, 0.16, 0.04);
+      } else if (config.sfx === 'arcade') {
+        playTone(f * 0.9, 'square', 0, 0.08, 0.045, f * 1.25);
+      } else if (config.sfx === 'forge_sfx') {
+        playTone(f * 1.2, 'triangle', 0, 0.12, 0.07);
+        playTone(180 + idx * 14, 'sine', 0, 0.09, 0.05);
+      } else if (config.sfx === 'marimba') {
+        playTone(f * 0.75, 'sine', 0, 0.14, 0.11);
+      }
+    }
+
+    function playCrownRevealSfx() {
+      if (config.sfx === 'fanfare') {
+        // C5 - E5 - G5 - C6 브라스 팡파레
+        playTone(523.25, 'sawtooth', 0.0, 0.14, 0.07);
+        playTone(659.25, 'sawtooth', 0.1, 0.14, 0.07);
+        playTone(783.99, 'sawtooth', 0.2, 0.16, 0.08);
+        playTone(1046.5, 'sawtooth', 0.32, 0.75, 0.1);
+        playTone(523.25, 'triangle', 0.32, 0.75, 0.12);
+        playTone(783.99, 'triangle', 0.32, 0.75, 0.09);
+      } else if (config.sfx === 'sparkle') {
+        [783.99, 987.77, 1174.66, 1567.98, 1975.53, 2349.32].forEach((f, i) => {
+          playTone(f, 'sine', i * 0.065, 0.55, 0.08);
+        });
+      } else if (config.sfx === 'arcade') {
+        const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+        const times = [0, 0.08, 0.16, 0.24, 0.36, 0.46];
+        notes.forEach((f, i) => {
+          playTone(f, 'square', times[i], i === 5 ? 0.5 : 0.09, 0.065);
+        });
+      } else if (config.sfx === 'forge_sfx') {
+        // 묵직한 임팩트 + 맑은 종소리 화음
+        playTone(140, 'triangle', 0, 0.45, 0.22, 48);
+        playTone(523.25, 'sine', 0.03, 0.9, 0.12);
+        playTone(1046.5, 'sine', 0.05, 0.95, 0.09);
+        playTone(1567.98, 'triangle', 0.08, 0.7, 0.06);
+      } else if (config.sfx === 'marimba') {
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+          playTone(f, 'sine', i * 0.08, 0.35, 0.14);
+        });
+        playTone(1318.5, 'sine', 0.34, 0.5, 0.12);
+      }
+    }
+
+    // DOM 참조
+    const shelvesEl = document.getElementById('shelves-container');
+    const fxLayer = document.getElementById('fx-layer');
+    const dashboardCard = document.getElementById('dashboard-card');
+    const leftPanel = document.getElementById('left-panel');
+    const auroraBackdrop = document.getElementById('aurora-backdrop');
+    const flashOverlay = document.getElementById('flash-overlay');
+    const godRays = document.getElementById('god-rays');
+    const prismAura = document.getElementById('prism-aura');
+    const shockwaveRing = document.getElementById('shockwave-ring');
+    const constellationSvg = document.getElementById('constellation-svg');
+    const crownStage = document.getElementById('crown-stage');
+    const crownImg = document.getElementById('crown-img');
+    const crownCountText = document.getElementById('crown-count-text');
+    const crownDeltaBadge = document.getElementById('crown-delta-badge');
+    const rankTitle = document.getElementById('rank-title');
+    const roundChip = document.getElementById('round-chip');
+    const praiseDesc = document.getElementById('praise-desc');
+    const gaugeLabel = document.getElementById('gauge-label');
+    const gaugeValue = document.getElementById('gauge-value');
+    const gaugeFill = document.getElementById('gauge-fill');
+    const dexRoundTag = document.getElementById('dex-round-tag');
+    const dexSub = document.getElementById('dex-sub');
+    const mainCtaBtn = document.getElementById('main-cta-btn');
+    const mainCtaLabel = document.getElementById('main-cta-label');
+    const headerDexBadge = document.getElementById('header-dex-badge');
+
+    function buildShelves() {
+      shelvesEl.innerHTML = '';
+      SHELVES.forEach((shelf) => {
+        const row = document.createElement('div');
+        row.className = 'shelf-row';
+
+        const tag = document.createElement('div');
+        tag.className = `shelf-tag ${shelf.cls}`;
+        tag.textContent = shelf.label;
+        row.appendChild(tag);
+
+        const grid = document.createElement('div');
+        grid.className = 'stage-grid';
+
+        shelf.ids.forEach((id) => {
+          const tile = document.createElement('div');
+          tile.className = 'stage-tile';
+          tile.innerHTML = `
+            <span class="tile-num">${id}</span>
+            <span class="tile-stars">★★★</span>
+            <span class="tile-acc">${SAMPLE_ACC[id - 1]}%</span>
+          `;
+          grid.appendChild(tile);
+        });
+
+        row.appendChild(grid);
+        shelvesEl.appendChild(row);
+      });
+    }
+
+    function resetDemo() {
+      state = 'ready_to_claim';
+      crowns = 0;
+      fxLayer.querySelectorAll('.flying-star').forEach((el) => el.remove());
+
+      dashboardCard.classList.remove('shake');
+      leftPanel.classList.remove('dark-mode');
+      auroraBackdrop.classList.remove('active');
+      flashOverlay.classList.remove('fire');
+      godRays.classList.remove('active');
+      prismAura.classList.remove('active');
+      shockwaveRing.classList.remove('fire');
+      constellationSvg.classList.remove('visible', 'draw');
+      crownStage.classList.remove('charging');
+
+      crownImg.className = 'crown-img ghost';
+      rankTitle.className = 'rank-title';
+      rankTitle.textContent = '도전자 다람쥐';
+      roundChip.textContent = '1회차 · 왕관 제련 준비!';
+      crownCountText.textContent = '꼬마 타자 마스터 왕관 0개';
+      crownDeltaBadge.classList.remove('show');
+      praiseDesc.innerHTML = '1~20단계 별 3개를 모두 모았어요!<br />왕관을 받아 다음 회차로 승급해보세요.';
+
+      gaugeLabel.textContent = '👑 첫 왕관 재료';
+      gaugeValue.textContent = '20 / 20';
+      gaugeFill.style.width = '100%';
+
+      dexRoundTag.textContent = '1회차 완성!';
+      dexSub.textContent = '모은 별 20개를 왕관으로 바꾸고 새로운 세트를 시작할 수 있어요';
+      headerDexBadge.textContent = '👑 0 · ★ 20/20';
+
+      mainCtaBtn.disabled = false;
+      mainCtaBtn.className = 'main-cta-btn claim-mode';
+      mainCtaLabel.textContent = '꼬마 타자 마스터 왕관 받기';
+
+      buildShelves();
+    }
+
+    function launchParticles(mode) {
+      const canvas = document.getElementById('fx-canvas');
+      const rect = dashboardCard.getBoundingClientRect();
+      canvas.width = rect.width;
+      canvas.height = rect.height;
+      const ctx = canvas.getContext('2d');
+
+      const cx = leftPanel.offsetWidth / 2;
+      const cy = crownStage.offsetTop + crownStage.offsetHeight / 2;
+      const particles = [];
+
+      if (mode === 'jackpot') {
+        // 좌우 양방향 캐논 꽃가루
+        const colors = ['#fbbf24', '#10b981', '#38bdf8', '#f43f5e', '#a78bfa', '#fde047'];
+        for (let i = 0; i < 90; i++) {
+          const fromLeft = i % 2 === 0;
+          particles.push({
+            x: fromLeft ? 20 : canvas.width - 20,
+            y: canvas.height * 0.52,
+            vx: (fromLeft ? 1 : -1) * (5 + Math.random() * 9),
+            vy: -4 - Math.random() * 7,
+            w: 7 + Math.random() * 6,
+            h: 4 + Math.random() * 5,
+            color: colors[i % colors.length],
+            rot: Math.random() * 360,
+            vRot: (Math.random() - 0.5) * 16,
+            life: 1,
+            shape: 'rect',
+          });
+        }
+      } else {
+        // 왕관 중심 불꽃/별빛 스파크
+        const colors =
+          mode === 'prism'
+            ? ['#fbbf24', '#f43f5e', '#a855f7', '#38bdf8', '#10b981']
+            : ['#fbbf24', '#fde047', '#ffffff', '#f59e0b'];
+        for (let i = 0; i < 65; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = 2.5 + Math.random() * 7.5;
+          particles.push({
+            x: cx,
+            y: cy,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 1.5,
+            w: 4 + Math.random() * 5,
+            h: 4 + Math.random() * 5,
+            color: colors[i % colors.length],
+            rot: Math.random() * 360,
+            vRot: (Math.random() - 0.5) * 12,
+            life: 1,
+            shape: 'circle',
+          });
+        }
+      }
+
+      function tick() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        let alive = false;
+        particles.forEach((p) => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.2;
+          p.vx *= 0.985;
+          p.rot += p.vRot;
+          p.life -= 0.015;
+          if (p.life > 0) {
+            alive = true;
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, p.life);
+            ctx.translate(p.x, p.y);
+            ctx.rotate((p.rot * Math.PI) / 180);
+            ctx.fillStyle = p.color;
+            if (p.shape === 'circle') {
+              ctx.beginPath();
+              ctx.arc(0, 0, p.w * 0.6, 0, Math.PI * 2);
+              ctx.fill();
+            } else {
+              ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+            }
+            ctx.restore();
+          }
+        });
+        if (alive) requestAnimationFrame(tick);
+        else ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+      requestAnimationFrame(tick);
+    }
+
+    function flyWaveStar(fromEl, toX, toY, idx) {
+      return new Promise((resolve) => {
+        const delayMs = idx * 42;
+        const durationMs = 560;
+        const swirlOffset = (idx % 2 === 0 ? -1 : 1) * 38;
+
+        setTimeout(() => {
+          playStarTick(idx);
+          const cardRect = dashboardCard.getBoundingClientRect();
+          const elRect = fromEl.getBoundingClientRect();
+          const scaleX = dashboardCard.offsetWidth / cardRect.width;
+          const scaleY = dashboardCard.offsetHeight / cardRect.height;
+
+          const startX = (elRect.left - cardRect.left + elRect.width / 2) * scaleX - 11;
+          const startY = (elRect.top - cardRect.top + elRect.height / 2) * scaleY - 11;
+
+          fromEl.classList.add('harvested');
+          fromEl.querySelector('.tile-stars').textContent = '☆☆☆';
+          fromEl.querySelector('.tile-acc').textContent = '도전 대기';
+
+          const star = document.createElement('div');
+          star.className = 'flying-star';
+          star.textContent = '★';
+          if (config.vfx === 'prism') {
+            const prismColors = ['#fbbf24', '#f43f5e', '#a855f7', '#38bdf8', '#10b981'];
+            star.style.color = prismColors[idx % prismColors.length];
+          } else {
+            star.style.color = '#fbbf24';
+          }
+          fxLayer.appendChild(star);
+
+          const startTime = performance.now();
+          const ctrlX = (startX + toX) / 2 + swirlOffset;
+          const ctrlY = Math.min(startY, toY) - 85;
+
+          function step(now) {
+            const t = Math.min(1, (now - startTime) / durationMs);
+            const ease = 1 - Math.pow(1 - t, 3);
+            const inv = 1 - ease;
+            const x = inv * inv * startX + 2 * inv * ease * ctrlX + ease * ease * toX;
+            const y = inv * inv * startY + 2 * inv * ease * ctrlY + ease * ease * toY;
+            const scale = 1.15 - ease * 0.35;
+            star.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${scale}) rotate(${ease * 360}deg)`;
+            star.style.opacity = t > 0.88 ? String((1 - t) / 0.12) : '1';
+
+            if (t < 1) requestAnimationFrame(step);
+            else {
+              star.remove();
+              resolve();
+            }
+          }
+          requestAnimationFrame(step);
+        }, delayMs);
+      });
+    }
+
+    async function runSequence() {
+      if (state !== 'ready_to_claim') return;
+      state = 'animating';
+      mainCtaBtn.disabled = true;
+
+      crownStage.classList.add('charging');
+      if (config.vfx === 'constellation') {
+        leftPanel.classList.add('dark-mode');
+        auroraBackdrop.classList.add('active');
+        constellationSvg.classList.add('visible');
+        setTimeout(() => constellationSvg.classList.add('draw'), 120);
+      }
+
+      const tiles = Array.from(document.querySelectorAll('.stage-tile'));
+      const cardRect = dashboardCard.getBoundingClientRect();
+      const targetRect = crownImg.getBoundingClientRect();
+      const scaleX = dashboardCard.offsetWidth / cardRect.width;
+      const scaleY = dashboardCard.offsetHeight / cardRect.height;
+      const toX = (targetRect.left - cardRect.left + targetRect.width / 2) * scaleX - 11;
+      const toY = (targetRect.top - cardRect.top + targetRect.height / 2) * scaleY - 11;
+
+      let landed = 0;
+      await Promise.all(
+        tiles.map((tile, idx) =>
+          flyWaveStar(tile, toX, toY, idx).then(() => {
+            landed += 1;
+            const remain = 20 - landed;
+            gaugeValue.textContent = `${remain} / 20`;
+            gaugeFill.style.width = `${(remain / 20) * 100}%`;
+            headerDexBadge.textContent = `👑 ${crowns} · ★ ${remain}/20`;
+          }),
+        ),
+      );
+
+      // 왕관 등장 연출 분기
+      crowns += 1;
+      crownStage.classList.remove('charging');
+      crownImg.classList.remove('ghost');
+      playCrownRevealSfx();
+
+      if (config.vfx === 'forge') {
+        dashboardCard.classList.add('shake');
+        flashOverlay.classList.add('fire');
+        godRays.classList.add('active');
+        shockwaveRing.classList.add('fire');
+        crownImg.classList.add('anim-forge');
+        rankTitle.classList.add('flip-up');
+        launchParticles('forge');
+      } else if (config.vfx === 'constellation') {
+        flashOverlay.classList.add('fire');
+        crownImg.classList.add('anim-constellation');
+        rankTitle.classList.add('flip-up');
+        launchParticles('constellation');
+      } else if (config.vfx === 'jackpot') {
+        crownImg.classList.add('anim-jackpot');
+        rankTitle.classList.add('flip-up');
+        launchParticles('jackpot');
+      } else if (config.vfx === 'stamp') {
+        dashboardCard.classList.add('shake');
+        shockwaveRing.classList.add('fire');
+        crownImg.classList.add('anim-stamp');
+        rankTitle.classList.add('ribbon-unfurl');
+        launchParticles('stamp');
+      } else if (config.vfx === 'prism') {
+        prismAura.classList.add('active');
+        flashOverlay.classList.add('fire');
+        crownImg.classList.add('anim-prism');
+        rankTitle.classList.add('shimmer');
+        launchParticles('prism');
+      }
+
+      rankTitle.textContent = '꼬마 타자 루키';
+      roundChip.textContent = '2회차 준비 완료 · 칭호 승급!';
+      crownCountText.textContent = `꼬마 타자 마스터 왕관 ${crowns}개`;
+      crownDeltaBadge.classList.add('show');
+      praiseDesc.innerHTML = '축하해요! <strong>꼬마 타자 루키</strong>로 승급했어요!<br />이제 2번째 왕관을 향해 출발해볼까요?';
+
+      setTimeout(() => {
+        gaugeLabel.textContent = '👑 다음 왕관까지';
+        gaugeValue.textContent = '0 / 20';
+        gaugeFill.style.width = '0%';
+        dexRoundTag.textContent = '2회차 도전';
+        dexSub.textContent = '왕관 1개 보관 완료! 1단계부터 다시 별을 모아 2번째 왕관에 도전하세요';
+        headerDexBadge.textContent = `👑 ${crowns} · ★ 0/20`;
+
+        state = 'claimed';
+        mainCtaBtn.disabled = false;
+        mainCtaBtn.className = 'main-cta-btn next-set-mode';
+        mainCtaLabel.textContent = '2회차 시작(1단계 →)';
+      }, 500);
+    }
+
+    // 컨트롤 바 바인딩
+    document.querySelectorAll('#ctrl-vfx .pill-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#ctrl-vfx .pill-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        config.vfx = btn.dataset.val;
+        document.getElementById('vfx-desc-text').innerHTML = VFX_INFO[config.vfx];
+        resetDemo();
+      });
+    });
+
+    document.querySelectorAll('#ctrl-sfx .pill-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#ctrl-sfx .pill-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        config.sfx = btn.dataset.val;
+        document.getElementById('sfx-desc-text').textContent = SFX_INFO[config.sfx];
+        playCrownRevealSfx();
+      });
+    });
+
+    document.getElementById('btn-test-sfx').addEventListener('click', () => {
+      playCrownRevealSfx();
+    });
+
+    const muteBtn = document.getElementById('btn-mute');
+    muteBtn.addEventListener('click', () => {
+      config.muted = !config.muted;
+      muteBtn.textContent = config.muted ? '🔇 소리 꺼짐' : '🔔 소리 켜짐';
+    });
+
+    document.getElementById('btn-replay').addEventListener('click', () => {
+      resetDemo();
+      setTimeout(runSequence, 180);
+    });
+
+    mainCtaBtn.addEventListener('click', () => {
+      if (state === 'ready_to_claim') {
+        runSequence();
+      } else if (state === 'claimed') {
+        // 프로토타입에서 2회차 시작 클릭 시 리셋 안내
+        mainCtaLabel.textContent = '🚀 2회차 1단계로 이동! (다시 보기 클릭)';
+      }
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' && state === 'ready_to_claim') {
+        e.preventDefault();
+        runSequence();
+      }
+    });
+
+    function fitStage() {
+      const scaler = document.getElementById('stage-scaler');
+      const availW = window.innerWidth - 40;
+      const availH = window.innerHeight - 135;
+      const scale = Math.min(1, availW / 1240, availH / 690);
+      scaler.style.transform = `scale(${scale})`;
+      scaler.style.marginBottom = `${-(690 * (1 - scale))}px`;
+    }
+    window.addEventListener('resize', fitStage);
+
+    resetDemo();
+    fitStage();
+  </script>
+</body>
+</html>

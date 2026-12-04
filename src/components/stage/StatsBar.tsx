@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import royalCrownImg from '../../assets/themes/royal_crown.png';
 import {
   CURRICULUM_STAGES,
   evaluateMasteryGate,
@@ -33,6 +34,7 @@ export interface StatsBarProps {
   clearedStageIds: ReadonlySet<string>;
   bestAccuracyByStage?: Readonly<Record<string, number>>;
   acornCount?: number;
+  crownCount?: number;
   pouchBounceKey?: number;
   studentName: string;
   isSheetConnected?: boolean;
@@ -43,6 +45,7 @@ export interface StatsBarProps {
   isMuted: boolean;
   onSelectStage: (stageId: string) => void;
   onOpenProfiles: () => void;
+  onOpenEncyclopedia?: () => void;
   onOpenThemes?: () => void;
   onToggleMute: () => void;
   onDropdownOpenChange?: (open: boolean) => void;
@@ -55,6 +58,7 @@ export function StatsBar({
   clearedStageIds,
   bestAccuracyByStage = {},
   acornCount = 0,
+  crownCount = 0,
   pouchBounceKey = 0,
   studentName,
   isSheetConnected = false,
@@ -65,6 +69,7 @@ export function StatsBar({
   isMuted,
   onSelectStage,
   onOpenProfiles,
+  onOpenEncyclopedia,
   onOpenThemes,
   onToggleMute,
   onDropdownOpenChange,
@@ -439,6 +444,28 @@ export function StatsBar({
               aria-label="선생님 시트 연결됨"
             />
           )}
+        </button>
+        <button
+          type="button"
+          id="header-crown-encyclopedia"
+          onClick={onOpenEncyclopedia}
+          title="타자 도감"
+          aria-label={`보유 왕관 ${crownCount}개 · 타자 도감 열기`}
+          className="group relative h-8 px-2.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 flex items-center gap-1 shadow-2xs tabular-nums transition-colors cursor-pointer"
+        >
+          <img
+            src={royalCrownImg}
+            alt=""
+            aria-hidden="true"
+            className="w-4 h-4 object-contain"
+          />
+          <span>{crownCount}</span>
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-full left-1/2 -translate-x-1/2 mt-1.5 px-2.5 py-1 rounded-lg bg-slate-800 text-white text-[11px] font-bold whitespace-nowrap shadow-md opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-40"
+          >
+            타자 도감
+          </span>
         </button>
         <button
           type="button"
