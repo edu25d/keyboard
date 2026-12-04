@@ -128,10 +128,20 @@ function createProfile(id: string, name: string, now: string): StudentProfile {
   };
 }
 
+function generateStudentId(): string {
+  if (
+    typeof crypto !== 'undefined' &&
+    typeof crypto.randomUUID === 'function'
+  ) {
+    return `student-${crypto.randomUUID()}`;
+  }
+  return `student-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
 export function createDefaultProgress(
   now = new Date().toISOString(),
 ): UserProgressV1 {
-  const defaultProfile = createProfile('student-1', '기본 학생', now);
+  const defaultProfile = createProfile(generateStudentId(), '기본 학생', now);
   return {
     schemaVersion: 2,
     profiles: [defaultProfile],
@@ -193,7 +203,7 @@ export function addStudentProfile(
   if (!trimmed) return progress;
 
   const now = new Date().toISOString();
-  const id = `student-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  const id = generateStudentId();
   const profile = createProfile(id, trimmed, now);
 
   return {

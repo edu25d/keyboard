@@ -97,7 +97,7 @@ describe('progressStorage', () => {
     expect(getActiveProfile(reloaded).name).toBe('민수');
     expect(getActiveProfile(reloaded).unlockedStageIds).toContain('2');
 
-    const switched = setActiveProfile(reloaded, 'student-1');
+    const switched = setActiveProfile(reloaded, reloaded.profiles[0].id);
     expect(getActiveProfile(switched).name).toBe('기본 학생');
   });
 
@@ -126,12 +126,13 @@ describe('progressStorage', () => {
 
   it('renames and deletes student profiles while keeping at least one profile', () => {
     let progress = createDefaultProgress('2026-11-30T00:00:00Z');
+    const defaultId = progress.activeProfileId;
     // 마지막 1개 프로필은 삭제되지 않아야 함
-    expect(deleteStudentProfile(progress, 'student-1')).toBe(progress);
+    expect(deleteStudentProfile(progress, defaultId)).toBe(progress);
 
     // 이름 수정 (공백 무시)
-    expect(renameStudentProfile(progress, 'student-1', '   ')).toBe(progress);
-    progress = renameStudentProfile(progress, 'student-1', '5번 민준');
+    expect(renameStudentProfile(progress, defaultId, '   ')).toBe(progress);
+    progress = renameStudentProfile(progress, defaultId, '5번 민준');
     expect(getActiveProfile(progress).name).toBe('5번 민준');
 
     // 새 프로필 추가 후 활성 프로필 삭제 시 첫 번째 프로필로 자동 전환
@@ -141,6 +142,13 @@ describe('progressStorage', () => {
 
     progress = deleteStudentProfile(progress, addedId);
     expect(progress.profiles).toHaveLength(1);
-    expect(progress.activeProfileId).toBe('student-1');
+    expect(progress.activeProfileId).toBe(defaultId);
+  });
+
+  it('generates distinct profile IDs across separate default progress creations', () => {
+    const first = createDefaultProgress('2026-11-30T00:00:00Z');
+    const second = createDefaultProgress('2026-11-30T00:00:00Z');
+    expect(first.activeProfileId).not.toBe(second.activeProfileId);
+    expect(first.activeProfileId.startsWith('student-')).toBe(true);
   });
 });
