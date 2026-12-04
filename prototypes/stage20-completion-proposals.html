@@ -1,0 +1,1311 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>꼬마 타자 · 20단계 첫 완주 특별 이벤트 화면 프로토타입 (시안 A/B/C)</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800;900&display=swap');
+
+    :root {
+      --bg-dark: #0b1120;
+      --bar-bg: #162033;
+      --bar-border: #293548;
+      --gold-1: #fbbf24;
+      --gold-2: #f59e0b;
+      --gold-bg: #fffbeb;
+      --silver-1: #94a3b8;
+      --silver-bg: #f1f5f9;
+      --emerald: #10b981;
+      --emerald-dark: #059669;
+      --sky: #0ea5e9;
+      --ink: #1e293b;
+      --muted: #64748b;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg-dark);
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    /* ───── 프로토타입 컨트롤 상단 바 ───── */
+    .proto-bar {
+      background: var(--bar-bg);
+      border-bottom: 1px solid var(--bar-border);
+      padding: 10px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      z-index: 100;
+    }
+
+    .proto-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .proto-badge {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #f59e0b, #fbbf24);
+      color: #0f172a;
+      letter-spacing: -0.02em;
+    }
+
+    .proto-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: #f8fafc;
+    }
+
+    .proto-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #0f172a;
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid #293548;
+    }
+
+    .ctrl-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: #94a3b8;
+      padding: 0 6px;
+    }
+
+    .pill-btn {
+      border: none;
+      background: transparent;
+      color: #cbd5e1;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 11px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .pill-btn:hover { color: #fff; background: rgba(255,255,255,0.06); }
+    .pill-btn.active {
+      background: #f59e0b;
+      color: #0f172a;
+      font-weight: 800;
+      box-shadow: 0 2px 8px rgba(245, 158, 11, 0.35);
+    }
+    .pill-btn.state-btn.active {
+      background: #10b981;
+      color: #052e16;
+      box-shadow: 0 2px 8px rgba(16, 185, 129, 0.35);
+    }
+
+    .replay-btn {
+      border: 1px solid #475569;
+      background: #1e293b;
+      color: #e2e8f0;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s;
+    }
+    .replay-btn:hover { background: #334155; border-color: #64748b; }
+
+    /* ───── 1376×768 스테이지 뷰포트 래퍼 ───── */
+    .viewport-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 18px 20px 24px;
+      gap: 12px;
+    }
+
+    .stage-scaler {
+      position: relative;
+      width: 1376px;
+      height: 768px;
+      transform-origin: top center;
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.12);
+      background: linear-gradient(180deg, #e0f2fe 0%, #fefce8 60%, #fef3c7 100%);
+      user-select: none;
+    }
+
+    /* ───── 배경: 실제 꼬마 타자 1376×768 스테이지 모형 ───── */
+    .mock-app-bg {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      pointer-events: none;
+    }
+
+    .mock-header {
+      height: 52px;
+      background: rgba(255, 255, 255, 0.92);
+      border-bottom: 1px solid rgba(226, 232, 240, 0.9);
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: #1e293b;
+    }
+
+    .mock-header-left { display: flex; align-items: center; gap: 10px; }
+    .mock-logo { font-size: 15px; font-weight: 900; color: #d97706; }
+    .mock-stage-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 8px; background: #f8fafc; border: 1px solid #e2e8f0;
+      font-size: 14px; font-weight: 800; color: #1e293b;
+    }
+    .mock-group-tag {
+      font-size: 11px; font-weight: 800; padding: 2px 6px; border-radius: 5px;
+      background: #d1fae5; color: #047857;
+    }
+    .mock-dots { display: flex; gap: 8px; }
+    .mock-dot-group {
+      display: flex; gap: 5px; padding: 4px 10px; border-radius: 999px;
+      background: #f1f5f9; border: 1px solid #e2e8f0;
+    }
+    .mock-dot { width: 10px; height: 10px; border-radius: 50%; background: #10b981; }
+    .mock-header-right { display: flex; align-items: center; gap: 8px; }
+    .mock-chip {
+      height: 32px; padding: 0 11px; border-radius: 8px;
+      background: #f8fafc; border: 1px solid #e2e8f0;
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 13px; font-weight: 800; color: #334155;
+    }
+    .mock-chip.acorn { background: #fef3c7; border-color: #fcd34d; color: #78350f; }
+
+    .mock-stage-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 24px;
+      opacity: 0.45;
+      filter: blur(2px);
+    }
+    .mock-sentence-box {
+      padding: 24px 48px; border-radius: 24px; background: #fff;
+      border: 2px solid #cbd5e1; font-size: 34px; font-weight: 800; color: #1e293b;
+    }
+    .mock-kbd {
+      width: 820px; height: 240px; border-radius: 20px;
+      background: rgba(255,255,255,0.85); border: 2px solid #cbd5e1;
+      display: grid; grid-template-rows: repeat(4, 1fr); gap: 8px; padding: 14px;
+    }
+    .mock-kbd-row { display: flex; gap: 8px; justify-content: center; }
+    .mock-key {
+      flex: 1; max-width: 56px; border-radius: 10px;
+      background: #f8fafc; border: 1px solid #cbd5e1; box-shadow: 0 3px 0 #cbd5e1;
+    }
+
+    /* ───── 모달 오버레이 ───── */
+    .event-overlay {
+      position: absolute;
+      inset: 52px 0 0 0; /* 헤더 아래 영역 */
+      background: rgba(15, 23, 42, 0.46);
+      backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 28px;
+      z-index: 20;
+    }
+
+    /* ───── 콘페티 캔버스 ───── */
+    .confetti-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 35;
+    }
+    .confetti-piece {
+      position: absolute;
+      top: -20px;
+      width: 10px;
+      height: 16px;
+      border-radius: 3px;
+      opacity: 0.92;
+      animation: confettiFall linear forwards;
+    }
+    @keyframes confettiFall {
+      0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+      85% { opacity: 1; }
+      100% { transform: translateY(780px) rotate(540deg); opacity: 0; }
+    }
+
+    @keyframes popBounce {
+      0% { transform: scale(0.92); opacity: 0; }
+      65% { transform: scale(1.02); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-5px); }
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.35); }
+      50% { box-shadow: 0 0 0 8px rgba(245, 158, 11, 0); }
+    }
+
+    .anim-pop { animation: popBounce 0.36s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+
+    /* ───── 공통 컴포넌트 ───── */
+    .acorn-svg { width: 18px; height: 18px; display: inline-block; vertical-align: middle; }
+
+    .kbd-hint {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(255,255,255,0.22);
+      color: inherit;
+    }
+    .kbd-hint.dark {
+      background: rgba(15, 23, 42, 0.08);
+      color: #475569;
+    }
+
+    .btn-primary-cta {
+      border: none;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #fff;
+      font-family: inherit;
+      padding: 12px 24px;
+      cursor: pointer;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      box-shadow: 0 6px 18px rgba(16, 185, 129, 0.35), 0 3px 0 #047857;
+      transition: transform 0.12s, filter 0.12s;
+    }
+    .btn-primary-cta:hover { filter: brightness(1.05); transform: translateY(-1px); }
+    .btn-primary-cta:active { transform: translateY(2px); box-shadow: 0 2px 8px rgba(16,185,129,0.3); }
+    .btn-primary-cta.master-ready {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      box-shadow: 0 6px 20px rgba(245, 158, 11, 0.45), 0 3px 0 #b45309;
+    }
+
+    .btn-secondary {
+      border: 1.5px solid #cbd5e1;
+      border-radius: 14px;
+      background: #fff;
+      color: #334155;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 800;
+      padding: 10px 16px;
+      cursor: pointer;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      transition: all 0.12s;
+    }
+    .btn-secondary:hover { background: #f8fafc; border-color: #94a3b8; }
+    .btn-secondary.active-pick {
+      background: #eff6ff; border-color: #3b82f6; color: #1d4ed8;
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.18);
+    }
+
+    /* 20칸 도감 셀 공통 스타일 */
+    .stamp-cell {
+      position: relative;
+      border-radius: 14px;
+      padding: 8px 6px 7px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      border: 2px solid transparent;
+      background: #fff;
+    }
+    .stamp-cell:hover { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(15, 23, 42, 0.08); }
+    .stamp-cell.selected { border-color: #0ea5e9 !important; box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.22); }
+    .stamp-cell.silver {
+      background: linear-gradient(180deg, #f8fafc 0%, #eef2f6 100%);
+      border-color: #cbd5e1;
+    }
+    .stamp-cell.gold {
+      background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+      border-color: #fcd34d;
+    }
+    .stamp-cell.mastered {
+      background: linear-gradient(180deg, #fef9c3 0%, #fde68a 100%);
+      border-color: #f59e0b;
+    }
+    .stamp-cell.pick-highlight {
+      animation: pulseGlow 1.5s infinite;
+    }
+
+    .cell-num {
+      font-size: 13px;
+      font-weight: 900;
+      color: #1e293b;
+      line-height: 1;
+    }
+    .cell-stars {
+      font-size: 11px;
+      line-height: 1;
+      letter-spacing: -1px;
+    }
+    .cell-acc {
+      font-size: 10px;
+      font-weight: 800;
+      color: #64748b;
+      font-variant-numeric: tabular-nums;
+    }
+    .stamp-cell.gold .cell-acc, .stamp-cell.mastered .cell-acc { color: #b45309; }
+
+    .x2-badge {
+      position: absolute;
+      top: -6px;
+      right: -5px;
+      font-size: 10px;
+      font-weight: 900;
+      padding: 2px 5px;
+      border-radius: 999px;
+      background: #10b981;
+      color: #fff;
+      border: 2px solid #fff;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.15);
+      line-height: 1;
+    }
+    .need-badge {
+      position: absolute;
+      top: -6px;
+      right: -5px;
+      font-size: 9px;
+      font-weight: 900;
+      padding: 2px 5px;
+      border-radius: 999px;
+      background: #f43f5e;
+      color: #fff;
+      border: 2px solid #fff;
+      line-height: 1;
+    }
+
+    /* ───── 특별 스테이지 잠금/해금 카드 ───── */
+    .crown-card {
+      border-radius: 18px;
+      padding: 14px 16px;
+      border: 2px solid #e2e8f0;
+      background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+      position: relative;
+      overflow: hidden;
+    }
+    .crown-card.unlocked {
+      border-color: #f59e0b;
+      background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+      box-shadow: 0 8px 24px rgba(245, 158, 11, 0.22);
+    }
+
+    .gauge-track {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      overflow: hidden;
+    }
+    .gauge-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .gauge-fill.emerald { background: linear-gradient(90deg, #34d399, #10b981); }
+    .gauge-fill.gold { background: linear-gradient(90deg, #fbbf24, #f59e0b); }
+
+    /* ═══════════════════════════════════════════════
+       시안 A: 2-Step 챕터 엔딩형 (Step 1 축하 → Step 2 도감)
+       ═══════════════════════════════════════════════ */
+    .layout-a-step1 {
+      width: 520px;
+      background: #fff;
+      border-radius: 30px;
+      border: 4px solid #fbbf24;
+      padding: 28px 32px;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.3);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .ribbon-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #fef3c7, #fde68a);
+      border: 1.5px solid #f59e0b;
+      color: #92400e;
+      font-size: 13px;
+      font-weight: 900;
+    }
+
+    .squirrel-hero {
+      width: 124px;
+      height: 124px;
+      border-radius: 24px;
+      object-fit: cover;
+      border: 3px solid #fcd34d;
+      box-shadow: 0 10px 24px rgba(245, 158, 11, 0.25);
+      animation: floatSlow 3s ease-in-out infinite;
+    }
+
+    .layout-a-step2 {
+      width: 1120px;
+      max-height: 676px;
+      background: #fff;
+      border-radius: 28px;
+      border: 3px solid #fcd34d;
+      padding: 22px 28px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.32);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* ═══════════════════════════════════════════════
+       시안 B: 원스크린 2단 대시보드 모달형
+       ═══════════════════════════════════════════════ */
+    .layout-b-card {
+      width: 1180px;
+      height: 656px;
+      background: #fff;
+      border-radius: 28px;
+      border: 3px solid #fbbf24;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.34);
+      display: grid;
+      grid-template-columns: 410px 1fr;
+      overflow: hidden;
+    }
+    .layout-b-left {
+      background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+      border-right: 2px solid #fde68a;
+      padding: 24px 24px 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .layout-b-right {
+      padding: 22px 26px 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+      background: #fff;
+    }
+
+    /* ═══════════════════════════════════════════════
+       시안 C: 다람쥐 모험 여권 / 4챕터 보드형
+       ═══════════════════════════════════════════════ */
+    .layout-c-card {
+      width: 1240px;
+      height: 668px;
+      background: #fffdf7;
+      border-radius: 30px;
+      border: 4px solid #f59e0b;
+      box-shadow: 0 26px 65px rgba(0, 0, 0, 0.36);
+      padding: 20px 26px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+      background-image: radial-gradient(circle at 12% 18%, rgba(254, 243, 199, 0.7) 0%, transparent 45%),
+                        radial-gradient(circle at 88% 82%, rgba(209, 250, 229, 0.55) 0%, transparent 45%);
+    }
+
+    .chapter-island {
+      background: rgba(255, 255, 255, 0.92);
+      border-radius: 18px;
+      border: 2px solid #e2e8f0;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* ───── 선택된 단계 미니 프리뷰 바 ───── */
+    .stage-inspector {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      border-radius: 14px;
+      background: #f0f9ff;
+      border: 1.5px solid #bae6fd;
+      font-size: 13px;
+      color: #0c4a6e;
+    }
+
+    /* ───── 액션 피드백 토스트 ───── */
+    .proto-toast {
+      position: absolute;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #0f172a;
+      color: #fff;
+      padding: 11px 20px;
+      border-radius: 14px;
+      border: 1.5px solid #38bdf8;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.4);
+      font-size: 13px;
+      font-weight: 700;
+      z-index: 60;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.22s ease;
+      white-space: nowrap;
+    }
+    .proto-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ───── 하단 시안 비교 요약 ───── */
+    .design-notes {
+      width: 100%;
+      max-width: 1376px;
+      background: #162033;
+      border: 1px solid #293548;
+      border-radius: 14px;
+      padding: 12px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 12.5px;
+      color: #cbd5e1;
+    }
+    .design-notes strong { color: #fbbf24; }
+  </style>
+</head>
+<body>
+
+  <!-- 상단 프로토타입 제어 바 -->
+  <header class="proto-bar">
+    <div class="proto-title-wrap">
+      <span class="proto-badge">PROTOTYPE · 1376×768</span>
+      <h1 class="proto-title">20단계 첫 완주 특별 이벤트 화면 시안 비교</h1>
+    </div>
+
+    <div class="proto-controls">
+      <div class="ctrl-group" role="tablist" aria-label="시안 선택">
+        <span class="ctrl-label">레이아웃 시안</span>
+        <button class="pill-btn active" data-proposal="A" onclick="setProposal('A')">시안 A · 2단계 전환형</button>
+        <button class="pill-btn" data-proposal="B" onclick="setProposal('B')">시안 B · 2단 대시보드형</button>
+        <button class="pill-btn" data-proposal="C" onclick="setProposal('C')">시안 C · 4챕터 모험 여권형</button>
+      </div>
+
+      <div class="ctrl-group" role="tablist" aria-label="샘플 학생 상태">
+        <span class="ctrl-label">학생 상태</span>
+        <button class="pill-btn state-btn active" data-state="first" onclick="setSampleState('first')">1회독 막 완주</button>
+        <button class="pill-btn state-btn" data-state="second" onclick="setSampleState('second')">2회독 진행 중</button>
+        <button class="pill-btn state-btn" data-state="master" onclick="setSampleState('master')">마스터 달성!</button>
+      </div>
+
+      <button class="replay-btn" onclick="triggerCelebration()">🎉 축하 연출 다시 보기</button>
+    </div>
+  </header>
+
+  <!-- 1376×768 스테이지 프리뷰 -->
+  <main class="viewport-wrap">
+    <div id="stageScaler" class="stage-scaler">
+      <!-- 배경: 실제 꼬마 타자 앱 화면 모형 -->
+      <div class="mock-app-bg">
+        <div class="mock-header">
+          <div class="mock-header-left">
+            <span class="mock-logo">꼬마 타자</span>
+            <span class="mock-stage-pill">
+              <span class="mock-group-tag">실전</span>
+              20단계 · 짧은 문장 완성 (타자 마스터!) ▾
+            </span>
+          </div>
+          <div class="mock-dots">
+            <div class="mock-dot-group"><span class="mock-dot"></span><span class="mock-dot"></span><span class="mock-dot"></span></div>
+            <div class="mock-dot-group"><span class="mock-dot"></span><span class="mock-dot"></span><span class="mock-dot"></span></div>
+            <div class="mock-dot-group"><span class="mock-dot"></span><span class="mock-dot"></span><span class="mock-dot"></span></div>
+          </div>
+          <div class="mock-header-right">
+            <span class="mock-chip">👤 지우</span>
+            <span class="mock-chip acorn">🌰 54</span>
+            <span class="mock-chip">🔊</span>
+          </div>
+        </div>
+        <div class="mock-stage-body">
+          <div class="mock-sentence-box">다람쥐가 도토리를 모아요!</div>
+          <div class="mock-kbd">
+            <div class="mock-kbd-row"><div class="mock-key"></div><div class="mock-key"></div><div class="mock-key"></div><div class="mock-key"></div><div class="mock-key"></div><div class="mock-key"></div><div class="mock-key"></div><div class="mock-key"></div><div class="mock-key"></div><div class="mock-key"></div></div>
+            <div class="mock-kbd-row"><div class="mock-key"></div><div class="mock-key"></div><div class="mock-key"></div><div class="mock-key"></div><div class="mock-key"></div><div class="mock-key"></div><div class="mock-key"></div><div class="mock-key"></div><div class="mock-key"></div></div>
+            <div class="mock-kbd-row"><div class="mock-key"></div><div class="mock-key"></div><div class="mock-key"></div><div class="mock-key"></div><div class="mock-key"></div><div class="mock-key"></div><div class="mock-key"></div><div class="mock-key"></div></div>
+            <div class="mock-kbd-row"><div class="mock-key" style="max-width: 280px;"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 콘페티 레이어 -->
+      <div id="confettiLayer" class="confetti-layer"></div>
+
+      <!-- 이벤트 모달 오버레이 (JS 렌더링) -->
+      <div id="eventOverlay" class="event-overlay"></div>
+
+      <!-- 인터랙션 결과 토스트 -->
+      <div id="protoToast" class="proto-toast"></div>
+    </div>
+
+    <!-- 하단 시안 설명 바 -->
+    <div id="designNotes" class="design-notes"></div>
+  </main>
+
+  <script>
+    // ──────────────────────────────────────────────────────────────────────────
+    // 커리큘럼 20단계 메타데이터 (src/constants/curriculum.ts 기준)
+    // ──────────────────────────────────────────────────────────────────────────
+    const STAGES = [
+      { id: 1, group: 'basic', groupLabel: '기초', title: '가운데 줄 첫걸음 (ㄹ, ㅎ, ㅓ, ㅗ)' },
+      { id: 2, group: 'basic', groupLabel: '기초', title: '자주 쓰는 ㅇ과 ㅏ' },
+      { id: 3, group: 'basic', groupLabel: '기초', title: '왼손 검지 위로 쭉! (ㄱ, ㅅ, ㅣ)' },
+      { id: 4, group: 'basic', groupLabel: '기초', title: '오른손 검지 위아래로! (ㄴ, ㅜ, ㅡ)' },
+      { id: 5, group: 'basic', groupLabel: '기초', title: '왼손 새끼손가락 힘! (ㅁ, ㅂ)' },
+      { id: 6, group: 'basic', groupLabel: '기초', title: '낱말 놀이 1 (배운 14글자)' },
+      { id: 7, group: 'intermediate', groupLabel: '중급', title: '왼손 검지 아래로 쏙! (ㅍ, ㅠ)' },
+      { id: 8, group: 'intermediate', groupLabel: '중급', title: '가운뎃손가락 위아래! (ㄷ, ㅊ, ㅑ)' },
+      { id: 9, group: 'intermediate', groupLabel: '중급', title: 'ㅋ과 윗줄 모음 연결!' },
+      { id: 10, group: 'intermediate', groupLabel: '중급', title: '약지손가락 위아래! (ㅈ, ㅌ, ㅐ)' },
+      { id: 11, group: 'intermediate', groupLabel: '중급', title: '오른손 새끼손가락 ㅔ!' },
+      { id: 12, group: 'intermediate', groupLabel: '중급', title: '낱말 놀이 2 (기본 자모·겹모음)' },
+      { id: 13, group: 'advanced', groupLabel: '고급', title: '오른손 시프트 쌍자음 1 (ㄲ, ㅆ)' },
+      { id: 14, group: 'advanced', groupLabel: '고급', title: '오른손 시프트 쌍자음 2 (ㄸ, ㅉ, ㅃ)' },
+      { id: 15, group: 'advanced', groupLabel: '고급', title: '왼손 시프트 겹모음 (ㅒ, ㅖ)' },
+      { id: 16, group: 'advanced', groupLabel: '고급', title: '낱말 놀이 3 (쌍자음·겹받침)' },
+      { id: 17, group: 'practical', groupLabel: '실전', title: '낱말 놀이 4 (심화 겹받침 완성)' },
+      { id: 18, group: 'practical', groupLabel: '실전', title: '띄어쓰기와 쉼표·마침표' },
+      { id: 19, group: 'practical', groupLabel: '실전', title: '시프트 문장부호 (? ! " \' :)' },
+      { id: 20, group: 'practical', groupLabel: '실전', title: '짧은 문장 완성 (타자 마스터!)' },
+    ];
+
+    // 샘플 학생 3종 상태
+    // bestAcc: 80~89(은별 2개), 90+(금별 3개) / clears: 통과 횟수 (2 이상이면 ×2 도장)
+    const SAMPLE_STATES = {
+      first: {
+        label: '1회독 막 완주',
+        lastAcc: 92,
+        lastStreak: 19,
+        acornsEarned: 3,
+        stages: [
+          { acc: 96, clears: 1 }, { acc: 92, clears: 1 }, { acc: 84, clears: 1 }, { acc: 91, clears: 1 }, { acc: 82, clears: 1 }, { acc: 95, clears: 1 },
+          { acc: 88, clears: 1 }, { acc: 91, clears: 1 }, { acc: 85, clears: 1 }, { acc: 93, clears: 1 }, { acc: 81, clears: 1 }, { acc: 90, clears: 1 },
+          { acc: 86, clears: 1 }, { acc: 83, clears: 1 }, { acc: 91, clears: 1 }, { acc: 94, clears: 1 },
+          { acc: 87, clears: 1 }, { acc: 93, clears: 1 }, { acc: 84, clears: 1 }, { acc: 92, clears: 1 },
+        ],
+      },
+      second: {
+        label: '2회독 진행 중',
+        lastAcc: 95,
+        lastStreak: 22,
+        acornsEarned: 3,
+        stages: [
+          { acc: 98, clears: 2 }, { acc: 95, clears: 2 }, { acc: 91, clears: 2 }, { acc: 94, clears: 2 }, { acc: 86, clears: 1 }, { acc: 96, clears: 2 },
+          { acc: 92, clears: 2 }, { acc: 93, clears: 2 }, { acc: 88, clears: 2 }, { acc: 95, clears: 2 }, { acc: 84, clears: 1 }, { acc: 92, clears: 2 },
+          { acc: 90, clears: 2 }, { acc: 85, clears: 1 }, { acc: 91, clears: 2 }, { acc: 96, clears: 2 },
+          { acc: 93, clears: 2 }, { acc: 95, clears: 2 }, { acc: 89, clears: 1 }, { acc: 94, clears: 1 },
+        ],
+      },
+      master: {
+        label: '마스터 달성!',
+        lastAcc: 97,
+        lastStreak: 24,
+        acornsEarned: 3,
+        stages: Array.from({ length: 20 }, (_, i) => ({
+          acc: 91 + ((i * 3) % 9),
+          clears: 2 + (i % 2),
+        })),
+      },
+    };
+
+    const PROPOSAL_NOTES = {
+      A: '<strong>시안 A (2단계 전환형):</strong> 1단계에서 기존 완료 모달 톤으로 먼저 1회독 졸업을 크게 축하하고, <code>Space</code>를 누르면 2단계 "20칸 도감 + 특별 스테이지 해금 보드"로 전환됩니다. 초2 학생에게 한 번에 쏟아지는 정보량을 줄인 안정적인 흐름입니다.',
+      B: '<strong>시안 B (원스크린 2단 대시보드형):</strong> 왼쪽에 축하 배너·특별 스테이지 해금 게이지를, 오른쪽에 20칸 도감과 CTA를 배치해 <code>Space</code> 한 번으로 바로 2회독 트랙에 진입할 수 있습니다. 빠른 흐름을 선호할 때 유리합니다.',
+      C: '<strong>시안 C (4챕터 모험 여권형):</strong> 기초·중급·고급·실전 4개 섬이 <code>👑 특별 스테이지</code> 관문으로 이어지는 게임 여권 스타일입니다. 어디가 비어 있는지 공간 감각으로 직관적으로 보입니다.',
+    };
+
+    let currentProposal = 'A';
+    let currentSampleKey = 'first';
+    let stepA = 1; // 시안 A 전용: 1(축하) or 2(도감)
+    let selectedStageId = null;
+    let pickMode = false;
+    let toastTimer = null;
+
+    // ──────────────────────────────────────────────────────────────────────────
+    // 유틸 & 계산
+    // ──────────────────────────────────────────────────────────────────────────
+    function getAcornSvg(cls = 'acorn-svg') {
+      return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M12 2.5C12.8 2.5 13.4 3.1 13.4 3.9V5.2H10.6V3.9C10.6 3.1 11.2 2.5 12 2.5Z" fill="#78350F"/>
+        <path d="M5 8.8C5 6.4 8.1 4.8 12 4.8C15.9 4.8 19 6.4 19 8.8C19 9.7 18.2 10.4 17.3 10.4H6.7C5.8 10.4 5 9.7 5 8.8Z" fill="#92400E"/>
+        <path d="M6.6 10.4H17.4V12.8C17.4 17.1 14.9 20.4 12 21.6C9.1 20.4 6.6 17.1 6.6 12.8V10.4Z" fill="#D97706"/>
+        <ellipse cx="9.6" cy="13.8" rx="1.2" ry="2.2" fill="#FDE68A" opacity="0.6"/>
+      </svg>`;
+    }
+
+    function computeMetrics(stateKey) {
+      const sample = SAMPLE_STATES[stateKey];
+      const items = STAGES.map((st, idx) => {
+        const rec = sample.stages[idx];
+        const isGold = rec.acc >= 90;
+        const isTwoX = rec.clears >= 2;
+        const needsWork = !isGold || !isTwoX;
+        return {
+          ...st,
+          acc: rec.acc,
+          clears: rec.clears,
+          isGold,
+          isTwoX,
+          needsWork,
+        };
+      });
+      const twoXCount = items.filter((i) => i.isTwoX).length;
+      const goldCount = items.filter((i) => i.isGold).length;
+      const remainingStages = items.filter((i) => i.needsWork);
+      const isMastered = twoXCount === 20 && goldCount === 20;
+      return { sample, items, twoXCount, goldCount, remainingStages, isMastered };
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('protoToast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+    }
+
+    function triggerCelebration() {
+      const layer = document.getElementById('confettiLayer');
+      layer.innerHTML = '';
+      const colors = ['#fbbf24', '#10b981', '#38bdf8', '#f472b6', '#a78bfa', '#fb923c'];
+      for (let i = 0; i < 48; i++) {
+        const piece = document.createElement('span');
+        piece.className = 'confetti-piece';
+        piece.style.left = `${Math.random() * 100}%`;
+        piece.style.background = colors[i % colors.length];
+        piece.style.animationDuration = `${1.9 + Math.random() * 1.6}s`;
+        piece.style.animationDelay = `${Math.random() * 0.45}s`;
+        piece.style.width = `${8 + Math.random() * 7}px`;
+        piece.style.height = `${10 + Math.random() * 10}px`;
+        layer.appendChild(piece);
+      }
+    }
+
+    // ──────────────────────────────────────────────────────────────────────────
+    // 도감 셀 & 특별 스테이지 카드 렌더 헬퍼
+    // ──────────────────────────────────────────────────────────────────────────
+    function renderStampCell(item) {
+      const cls = item.isGold && item.isTwoX
+        ? 'mastered'
+        : item.isGold
+          ? 'gold'
+          : 'silver';
+      const stars = item.isGold ? '⭐⭐⭐' : '⭐⭐';
+      const badge = item.isTwoX
+        ? `<span class="x2-badge" title="2회독 완료">×2</span>`
+        : `<span class="need-badge" title="2회독 필요">1회</span>`;
+      const selectedCls = selectedStageId === item.id ? 'selected' : '';
+      const pickCls = pickMode ? 'pick-highlight' : '';
+
+      return `
+        <button type="button" class="stamp-cell ${cls} ${selectedCls} ${pickCls}"
+          onclick="selectStage(${item.id})"
+          title="${item.id}단계 · ${item.title} (${item.acc}%, ${item.clears}회 통과)">
+          ${badge}
+          <span class="cell-num">${item.id}</span>
+          <span class="cell-stars">${stars}</span>
+          <span class="cell-acc">${item.acc}%</span>
+        </button>
+      `;
+    }
+
+    function renderCrownCard(metrics, compact = false) {
+      const { twoXCount, goldCount, isMastered } = metrics;
+      const pct2x = Math.round((twoXCount / 20) * 100);
+      const pctGold = Math.round((goldCount / 20) * 100);
+
+      return `
+        <div class="crown-card ${isMastered ? 'unlocked' : ''}">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:${compact ? '8px' : '10px'};">
+            <div style="display:flex; align-items:center; gap:9px;">
+              <div style="width:36px; height:36px; border-radius:11px; background:${isMastered ? '#f59e0b' : '#cbd5e1'}; color:${isMastered ? '#fff' : '#475569'}; display:flex; align-items:center; justify-content:center; font-size:18px; flex-shrink:0;">
+                ${isMastered ? '👑' : '🔒'}
+              </div>
+              <div>
+                <div style="font-size:11px; font-weight:800; color:${isMastered ? '#b45309' : '#64748b'};">
+                  ${isMastered ? '해금 완료! 지금 바로 도전할 수 있어요' : '특별 스테이지 해금 목표'}
+                </div>
+                <div style="font-size:14px; font-weight:900; color:#0f172a;">
+                  👑 손가락 마스터 문장
+                </div>
+              </div>
+            </div>
+            <span style="font-size:11px; font-weight:900; padding:3px 9px; border-radius:999px; background:${isMastered ? '#10b981' : '#e2e8f0'}; color:${isMastered ? '#fff' : '#475569'};">
+              ${isMastered ? '열림' : '잠김'}
+            </span>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:7px;">
+            <div>
+              <div style="display:flex; justify-content:space-between; font-size:11.5px; font-weight:800; color:#334155; margin-bottom:3px;">
+                <span>① 20단계 한 번씩 더 통과 (×2)</span>
+                <span style="color:${twoXCount === 20 ? '#059669' : '#0f172a'};">${twoXCount} / 20</span>
+              </div>
+              <div class="gauge-track"><div class="gauge-fill emerald" style="width:${pct2x}%"></div></div>
+            </div>
+            <div>
+              <div style="display:flex; justify-content:space-between; font-size:11.5px; font-weight:800; color:#334155; margin-bottom:3px;">
+                <span>② 20단계 모두 금별 ⭐⭐⭐ (90%↑)</span>
+                <span style="color:${goldCount === 20 ? '#d97706' : '#0f172a'};">${goldCount} / 20</span>
+              </div>
+              <div class="gauge-track"><div class="gauge-fill gold" style="width:${pctGold}%"></div></div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderInspector(metrics) {
+      if (!selectedStageId) {
+        return `
+          <div class="stage-inspector">
+            <span>💡 <b>도감 칸을 눌러</b> 부족한 이유를 확인하거나, 바로 그 단계로 갈 수 있어요.</span>
+            <span style="font-size:11px; font-weight:800; color:#0284c7;">은별 ⭐⭐(80~89%) · 금별 ⭐⭐⭐(90%↑) · ×2(2회독)</span>
+          </div>
+        `;
+      }
+      const item = metrics.items.find((i) => i.id === selectedStageId);
+      const reasons = [];
+      if (!item.isTwoX) reasons.push('2회독 필요');
+      if (!item.isGold) reasons.push('금별(90%↑) 도전');
+      const statusText = reasons.length ? reasons.join(' · ') : '마스터 완료!';
+
+      return `
+        <div class="stage-inspector" style="background:#fffbeb; border-color:#fcd34d; color:#78350f;">
+          <div>
+            <b>${item.id}단계 · ${item.title}</b>
+            <span style="margin-left:8px; font-size:12px; font-weight:700;">최고 ${item.acc}% · ${item.clears}회 통과 (${statusText})</span>
+          </div>
+          <button type="button" onclick="launchSingleStage(${item.id})"
+            style="border:none; background:#f59e0b; color:#fff; font-family:inherit; font-size:12px; font-weight:800; padding:6px 12px; border-radius:9px; cursor:pointer; white-space:nowrap;">
+            ${item.id}단계 바로 연습 →
+          </button>
+        </div>
+      `;
+    }
+
+    function renderActionButtons(metrics, showBackToStep1 = false) {
+      const remCount = metrics.remainingStages.length;
+      const mainLabel = metrics.isMastered
+        ? '👑 손가락 마스터 문장 시작하기'
+        : `남은 ${remCount}단계 바로 이어하기 →`;
+      const mainSub = metrics.isMastered
+        ? '모든 조건 달성! 특별 스테이지 입장'
+        : `앞에서부터 차례로 (${metrics.remainingStages.slice(0, 4).map(s => s.id + '단계').join(' → ')}${remCount > 4 ? ' …' : ''})`;
+
+      return `
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+          <div style="display:flex; align-items:center; gap:8px;">
+            ${showBackToStep1 ? `
+              <button type="button" class="btn-secondary" onclick="setStepA(1)">
+                <span>← 축하 화면</span>
+              </button>
+            ` : ''}
+            <button type="button" class="btn-secondary" onclick="handleRetry20()">
+              <span>20단계 다시 연습</span>
+              <span class="kbd-hint dark">엔터</span>
+            </button>
+            <button type="button" class="btn-secondary ${pickMode ? 'active-pick' : ''}" onclick="togglePickMode()">
+              <span>${pickMode ? '단계 선택 중 (칸 클릭!)' : '도감에서 직접 고르기'}</span>
+              <span class="kbd-hint dark">클릭</span>
+            </button>
+          </div>
+
+          <button type="button" class="btn-primary-cta ${metrics.isMastered ? 'master-ready' : ''}" onclick="handlePrimaryCta()">
+            <span style="font-size:15px; font-weight:900; display:flex; align-items:center; gap:8px;">
+              ${mainLabel}
+              <span class="kbd-hint">스페이스</span>
+            </span>
+            <span style="font-size:11px; font-weight:700; opacity:0.92;">${mainSub}</span>
+          </button>
+        </div>
+      `;
+    }
+
+    // ──────────────────────────────────────────────────────────────────────────
+    // 시안별 렌더러
+    // ──────────────────────────────────────────────────────────────────────────
+    function renderProposalA(metrics) {
+      if (stepA === 1) {
+        const { sample, twoXCount, goldCount } = metrics;
+        return `
+          <div class="layout-a-step1 anim-pop">
+            <div class="ribbon-pill">🎉 1~20단계 · 1회독 기본서 완주!</div>
+
+            <img src="../src/assets/stories/treasure_3.jpg"
+              onerror="this.style.display='none'"
+              alt="완주 축하 다람쥐" class="squirrel-hero" />
+
+            <div>
+              <h2 style="font-size:25px; font-weight:900; color:#0f172a; letter-spacing:-0.02em;">
+                온 키보드 1바퀴 완주!
+              </h2>
+              <p style="font-size:13.5px; font-weight:600; color:#475569; margin-top:4px;">
+                한글 건반 20조각을 끝까지 다 돌았어요!
+              </p>
+            </div>
+
+            <div style="display:flex; align-items:center; justify-content:center; gap:6px; font-size:28px;">
+              <span>⭐</span><span>⭐</span><span>⭐</span>
+            </div>
+
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; width:100%;">
+              <div style="padding:10px 12px; border-radius:16px; background:#f0f9ff; border:1.5px solid #bae6fd;">
+                <div style="font-size:11px; font-weight:800; color:#0284c7;">20단계 정확도</div>
+                <div style="font-size:22px; font-weight:900; color:#0369a1;">${sample.lastAcc}%</div>
+              </div>
+              <div style="padding:10px 12px; border-radius:16px; background:#fff7ed; border:1.5px solid #fed7aa;">
+                <div style="font-size:11px; font-weight:800; color:#ea580c;">최고 연속</div>
+                <div style="font-size:22px; font-weight:900; color:#c2410c;">${sample.lastStreak}타</div>
+              </div>
+            </div>
+
+            <div style="width:100%; padding:10px 14px; border-radius:14px; background:#fffbeb; border:1.5px solid #fde68a; display:flex; align-items:center; justify-content:space-between; font-size:12.5px; font-weight:800; color:#92400e;">
+              <span>20단계 완료 보상</span>
+              <span style="display:inline-flex; align-items:center; gap:4px;">+${sample.acornsEarned} ${getAcornSvg()}</span>
+            </div>
+
+            <div style="width:100%; padding:10px 14px; border-radius:14px; background:#f8fafc; border:1.5px solid #e2e8f0; display:flex; align-items:center; justify-content:space-between; font-size:12px; font-weight:800; color:#334155;">
+              <span>👑 특별 스테이지 해금 현황</span>
+              <span style="color:#d97706;">금별 ${goldCount}/20 · 2회독 ${twoXCount}/20</span>
+            </div>
+
+            <div style="display:flex; gap:10px; width:100%; justify-content:center; margin-top:4px;">
+              <button type="button" class="btn-secondary" onclick="handleRetry20()">
+                <span>20단계 다시하기</span>
+                <span class="kbd-hint dark">엔터</span>
+              </button>
+              <button type="button" class="btn-primary-cta" style="flex:1;" onclick="setStepA(2)">
+                <span style="font-size:15px; font-weight:900; display:flex; align-items:center; gap:7px;">
+                  내 20칸 도감 & 다음 목표 보기 →
+                  <span class="kbd-hint">스페이스</span>
+                </span>
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="layout-a-step2 anim-pop">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:16px;">
+            <div style="display:flex; align-items:center; gap:12px;">
+              <div style="width:46px; height:46px; border-radius:14px; background:#fef3c7; border:2px solid #fbbf24; display:flex; align-items:center; justify-content:center; font-size:24px;">🐿️</div>
+              <div>
+                <div style="font-size:12px; font-weight:800; color:#d97706;">1회독 완주 도감 · Step 2</div>
+                <h2 style="font-size:20px; font-weight:900; color:#0f172a;">이제 ‘손가락 마스터’에 도전할 차례!</h2>
+              </div>
+            </div>
+
+            <div style="display:flex; align-items:center; gap:10px; font-size:12px; font-weight:800;">
+              <span style="padding:5px 10px; border-radius:999px; background:#f1f5f9; color:#475569;">⭐⭐ 은별 (80~89%)</span>
+              <span style="padding:5px 10px; border-radius:999px; background:#fef3c7; color:#b45309;">⭐⭐⭐ 금별 (90%↑)</span>
+              <span style="padding:5px 10px; border-radius:999px; background:#d1fae5; color:#047857;">×2 2회독 도장</span>
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr 360px; gap:18px; align-items:stretch;">
+            <div style="background:#f8fafc; border:1.5px solid #e2e8f0; border-radius:20px; padding:14px; display:grid; grid-template-columns:repeat(5, 1fr); gap:10px;">
+              ${metrics.items.map(renderStampCell).join('')}
+            </div>
+
+            <div style="display:flex; flex-direction:column; justify-content:space-between; gap:12px;">
+              ${renderCrownCard(metrics)}
+              <div style="padding:14px 16px; border-radius:18px; background:#ecfdf5; border:1.5px solid #a7f3d0; color:#065f46; font-size:13px; line-height:1.55;">
+                <div style="font-weight:900; margin-bottom:4px;">🎯 다음 미션 안내</div>
+                ${metrics.isMastered
+                  ? '모든 단계를 2번 이상 금별로 통과했어요! 아래 버튼을 눌러 <b>특별 스테이지</b>를 시작하세요.'
+                  : `지금 부족한 단계는 <b>${metrics.remainingStages.length}개</b>예요. ‘바로 이어하기’를 누르면 부족한 단계만 모아서 연습해요!`}
+              </div>
+            </div>
+          </div>
+
+          ${renderInspector(metrics)}
+          ${renderActionButtons(metrics, true)}
+        </div>
+      `;
+    }
+
+    function renderProposalB(metrics) {
+      const remCount = metrics.remainingStages.length;
+      return `
+        <div class="layout-b-card anim-pop">
+          <!-- 왼쪽: 축하 + 특별 스테이지 예고 -->
+          <div class="layout-b-left">
+            <div style="display:flex; flex-direction:column; align-items:center; text-align:center; gap:10px;">
+              <div class="ribbon-pill">🎉 1~20단계 · 1회독 기본서 완주!</div>
+              <img src="../src/assets/stories/treasure_3.jpg"
+                onerror="this.style.display='none'"
+                alt="다람쥐 축하" style="width:104px; height:104px; border-radius:22px; object-fit:cover; border:3px solid #fbbf24; box-shadow:0 8px 20px rgba(245,158,11,0.2);" />
+              <div>
+                <h2 style="font-size:22px; font-weight:900; color:#0f172a;">온 키보드 1바퀴 완주!</h2>
+                <p style="font-size:12.5px; font-weight:700; color:#78350f; margin-top:3px;">
+                  20단계 ${metrics.sample.lastAcc}% · 도토리 +${metrics.sample.acornsEarned} ${getAcornSvg()}
+                </p>
+              </div>
+            </div>
+
+            ${renderCrownCard(metrics, true)}
+
+            <div style="padding:10px 12px; border-radius:14px; background:rgba(255,255,255,0.8); border:1.5px solid #fde68a; font-size:12px; font-weight:700; color:#78350f; text-align:center;">
+              ${metrics.isMastered
+                ? '✨ 전 단계 2회독 & 금별 달성 완료!'
+                : `마스터까지 <b style="color:#b45309; font-size:14px;">${remCount}단계</b> 남았어요!`}
+            </div>
+          </div>
+
+          <!-- 오른쪽: 20칸 도감 + 인스펙터 + CTA -->
+          <div class="layout-b-right">
+            <div style="display:flex; align-items:center; justify-content:space-between;">
+              <div>
+                <h3 style="font-size:17px; font-weight:900; color:#0f172a;">1~20단계 나의 타자 도감</h3>
+                <p style="font-size:12px; font-weight:600; color:#64748b;">칸을 눌러 각 단계의 별점과 2회독 도장을 확인하세요</p>
+              </div>
+              <div style="display:flex; gap:6px; font-size:11px; font-weight:800;">
+                <span style="padding:4px 8px; border-radius:8px; background:#f1f5f9; color:#475569;">⭐⭐ 은별</span>
+                <span style="padding:4px 8px; border-radius:8px; background:#fef3c7; color:#b45309;">⭐⭐⭐ 금별</span>
+                <span style="padding:4px 8px; border-radius:8px; background:#d1fae5; color:#047857;">×2 도장</span>
+              </div>
+            </div>
+
+            <div style="background:#f8fafc; border:1.5px solid #e2e8f0; border-radius:20px; padding:12px; display:grid; grid-template-columns:repeat(5, 1fr); gap:10px; flex:1;">
+              ${metrics.items.map(renderStampCell).join('')}
+            </div>
+
+            ${renderInspector(metrics)}
+            ${renderActionButtons(metrics, false)}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderProposalC(metrics) {
+      const groups = [
+        { id: 'basic', name: '1. 기초 자음', color: '#0284c7', bg: '#e0f2fe', cols: 3 },
+        { id: 'intermediate', name: '2. 기초 모음', color: '#d97706', bg: '#fef3c7', cols: 3 },
+        { id: 'advanced', name: '3. 쌍자음·겹모음', color: '#e11d48', bg: '#ffe4e6', cols: 2 },
+        { id: 'practical', name: '4. 실전 문장', color: '#059669', bg: '#d1fae5', cols: 2 },
+      ];
+
+      return `
+        <div class="layout-c-card anim-pop">
+          <!-- 상단 축하 배너 -->
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:16px;">
+            <div style="display:flex; align-items:center; gap:14px;">
+              <img src="../src/assets/stories/treasure_3.jpg"
+                onerror="this.style.display='none'"
+                alt="다람쥐" style="width:58px; height:58px; border-radius:16px; object-fit:cover; border:2.5px solid #f59e0b;" />
+              <div>
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <span class="ribbon-pill" style="padding:3px 10px; font-size:11.5px;">🎉 1회독 기본서 완주!</span>
+                  <span style="font-size:12px; font-weight:800; color:#92400e;">20단계 ${metrics.sample.lastAcc}% · +${metrics.sample.acornsEarned} ${getAcornSvg()}</span>
+                </div>
+                <h2 style="font-size:21px; font-weight:900; color:#0f172a; margin-top:3px;">
+                  다람쥐의 온 키보드 1바퀴 완주 여권
+                </h2>
+              </div>
+            </div>
+
+            <div style="width:410px;">
+              ${renderCrownCard(metrics, true)}
+            </div>
+          </div>
+
+          <!-- 중단 4개 챕터 섬 (20칸 도감) -->
+          <div style="display:grid; grid-template-columns:1.15fr 1.15fr 0.85fr 0.85fr; gap:12px; flex:1; align-items:stretch;">
+            ${groups.map((g) => {
+              const groupItems = metrics.items.filter((i) => i.group === g.id);
+              const done2x = groupItems.filter((i) => i.isTwoX).length;
+              return `
+                <div class="chapter-island">
+                  <div style="display:flex; align-items:center; justify-content:space-between;">
+                    <span style="font-size:12px; font-weight:900; padding:3px 9px; border-radius:8px; background:${g.bg}; color:${g.color};">${g.name}</span>
+                    <span style="font-size:11px; font-weight:800; color:#64748b;">×2 ${done2x}/${groupItems.length}</span>
+                  </div>
+                  <div style="display:grid; grid-template-columns:repeat(${g.cols}, 1fr); gap:8px; flex:1; align-content:start;">
+                    ${groupItems.map(renderStampCell).join('')}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          ${renderInspector(metrics)}
+          ${renderActionButtons(metrics, false)}
+        </div>
+      `;
+    }
+
+    // ──────────────────────────────────────────────────────────────────────────
+    // 상태 변경 & 이벤트 핸들러
+    // ──────────────────────────────────────────────────────────────────────────
+    function render() {
+      const metrics = computeMetrics(currentSampleKey);
+      const overlay = document.getElementById('eventOverlay');
+
+      if (currentProposal === 'A') {
+        overlay.innerHTML = renderProposalA(metrics);
+      } else if (currentProposal === 'B') {
+        overlay.innerHTML = renderProposalB(metrics);
+      } else {
+        overlay.innerHTML = renderProposalC(metrics);
+      }
+
+      document.getElementById('designNotes').innerHTML = PROPOSAL_NOTES[currentProposal];
+    }
+
+    function setProposal(p) {
+      currentProposal = p;
+      stepA = 1;
+      pickMode = false;
+      document.querySelectorAll('[data-proposal]').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.proposal === p);
+      });
+      render();
+      triggerCelebration();
+    }
+
+    function setSampleState(s) {
+      currentSampleKey = s;
+      selectedStageId = null;
+      document.querySelectorAll('[data-state]').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.state === s);
+      });
+      render();
+      if (s === 'master') triggerCelebration();
+    }
+
+    function setStepA(step) {
+      stepA = step;
+      render();
+    }
+
+    function selectStage(id) {
+      selectedStageId = selectedStageId === id ? null : id;
+      render();
+    }
+
+    function togglePickMode() {
+      pickMode = !pickMode;
+      render();
+      if (pickMode) {
+        showToast('도감에서 연습하고 싶은 단계 칸을 눌러보세요!');
+      }
+    }
+
+    function launchSingleStage(id) {
+      showToast(`🚀 ${id}단계 연습 화면으로 이동합니다! (홈 체크인 → 연습)`);
+    }
+
+    function handleRetry20() {
+      showToast('🔁 20단계(짧은 문장 완성)를 다시 연습합니다!');
+    }
+
+    function handlePrimaryCta() {
+      const metrics = computeMetrics(currentSampleKey);
+      if (currentProposal === 'A' && stepA === 1) {
+        setStepA(2);
+        return;
+      }
+      if (metrics.isMastered) {
+        showToast('👑 특별 스테이지 [손가락 마스터 문장]에 입장합니다!');
+      } else {
+        const list = metrics.remainingStages.slice(0, 5).map((s) => `${s.id}단계`).join(' → ');
+        const more = metrics.remainingStages.length > 5 ? ` 외 ${metrics.remainingStages.length - 5}개` : '';
+        showToast(`✨ 부족한 ${metrics.remainingStages.length}단계 트랙 시작: ${list}${more}`);
+      }
+    }
+
+    // 키보드 단축키 (Space / Enter)
+    window.addEventListener('keydown', (e) => {
+      if (e.repeat) return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        handlePrimaryCta();
+      } else if (e.code === 'Enter') {
+        e.preventDefault();
+        handleRetry20();
+      }
+    });
+
+    // 1376×768 스테이지 자동 스케일링
+    function fitStage() {
+      const scaler = document.getElementById('stageScaler');
+      const availW = window.innerWidth - 40;
+      const availH = window.innerHeight - 140;
+      const scale = Math.min(1, availW / 1376, availH / 768);
+      scaler.style.transform = `scale(${scale})`;
+      scaler.style.marginBottom = `${-(768 * (1 - scale))}px`;
+    }
+
+    window.addEventListener('resize', fitStage);
+    fitStage();
+    render();
+    triggerCelebration();
+  </script>
+</body>
+</html>

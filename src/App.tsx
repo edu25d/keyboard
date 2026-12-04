@@ -12,6 +12,7 @@ import {
   calculateAcornReward,
   MasteryGateModal,
 } from './components/stage/MasteryGateModal';
+import { Stage20CompletionModal } from './components/stage/Stage20CompletionModal';
 import { ProfileModal } from './components/stage/ProfileModal';
 import { StageBackdrop } from './components/stage/StageBackdrop';
 import { StatsBar } from './components/stage/StatsBar';
@@ -74,6 +75,7 @@ export function App() {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isThemeModalOpen, setIsThemeModalOpen] = useState(false);
   const [isStageMenuOpen, setIsStageMenuOpen] = useState(false);
+  const [rechallengeQueue, setRechallengeQueue] = useState<string[]>([]);
 
   const activeProfile = useMemo(() => getActiveProfile(progress), [progress]);
 
@@ -252,10 +254,16 @@ export function App() {
     () => getStageById(currentStageId),
     [currentStageId],
   );
-  const nextStage = useMemo(
-    () => getNextStage(currentStageId),
-    [currentStageId],
-  );
+  const nextStage = useMemo(() => {
+    if (rechallengeQueue.length > 0) {
+      const idx = rechallengeQueue.indexOf(currentStageId);
+      if (idx >= 0 && idx + 1 < rechallengeQueue.length) {
+        return getStageById(rechallengeQueue[idx + 1]);
+      }
+      return undefined;
+    }
+    return getNextStage(currentStageId);
+  }, [currentStageId, rechallengeQueue]);
   const stageAllowedKeyCodes = useMemo(
     () => new Set(currentStage.allowedKeyCodes),
     [currentStage.allowedKeyCodes],
@@ -568,13 +576,25 @@ export function App() {
 
   const handleSelectStage = (stageId: string) => {
     if (!unlockedStageIds.has(stageId)) return;
+    setRechallengeQueue([]);
     setPendingHarvestAcorns(0);
     setCurrentStageId(stageId);
     focusStage();
   };
 
+  const handleStartRechallengeTrack = (stageIds: string[]) => {
+    if (stageIds.length === 0) return;
+    setPendingHarvestAcorns(0);
+    setRechallengeQueue(stageIds);
+    setCurrentStageId(stageIds[0]);
+    focusStage();
+  };
+
   const handleGoNextStage = () => {
-    if (!nextStage) return;
+    if (!nextStage) {
+      setRechallengeQueue([]);
+      return;
+    }
     setPendingHarvestAcorns(0);
     setCurrentStageId(nextStage.id);
     focusStage();
@@ -888,21 +908,51 @@ export function App() {
           </div>
         </div>
 
-        {/* 95% 숙련 게이트 모달 */}
-        <MasteryGateModal
-          visible={state.isSessionCompleted}
-          accuracy={state.accuracy}
-          streakMax={state.streakMax}
-          nextStage={nextStage}
-          storyPanel={currentStory.panels[3]}
-          needsNamePrompt={isSheetConnected && activeProfile.name === '기본 학생'}
-          onSubmitStudentName={(name) =>
-            handleRenameProfile(activeProfile.id, name)
-          }
-          onAcornLanded={handleAcornLanded}
-          onRetry={handleRestart}
-          onNextStage={handleGoNextStage}
-        />
+        {/* 95% 숙련 게이트 모달 (20단계 통과 시 특별 완주 이벤트 모달로 분기) */}
+        {(() => {
+          const isStage20Passed =
+            currentStage.id === '20' &&
+            state.isSessionCompleted &&
+            evaluateMasteryGate(state.accuracy, false).passed;
+          return (
+            <>
+              <Stage20CompletionModal
+                visible={isStage20Passed}
+                accuracy={state.accuracy}
+                streakMax={state.streakMax}
+                bestAccuracyByStage={activeProfile.bestAccuracyByStage}
+                crowns={activeProfile.crowns ?? 0}
+                storyPanel={currentStory.panels[3]}
+                needsNamePrompt={
+                  isSheetConnected && activeProfile.name === '기본 학생'
+                }
+                onSubmitStudentName={(name) =>
+                  handleRenameProfile(activeProfile.id, name)
+                }
+                onAcornLanded={handleAcornLanded}
+                onSelectStage={handleSelectStage}
+                onStartRechallengeTrack={handleStartRechallengeTrack}
+                onRetry={handleRestart}
+              />
+              <MasteryGateModal
+                visible={state.isSessionCompleted && !isStage20Passed}
+                accuracy={state.accuracy}
+                streakMax={state.streakMax}
+                nextStage={nextStage}
+                storyPanel={currentStory.panels[3]}
+                needsNamePrompt={
+                  isSheetConnected && activeProfile.name === '기본 학생'
+                }
+                onSubmitStudentName={(name) =>
+                  handleRenameProfile(activeProfile.id, name)
+                }
+                onAcornLanded={handleAcornLanded}
+                onRetry={handleRestart}
+                onNextStage={handleGoNextStage}
+              />
+            </>
+          );
+        })()}
 
         {/* 학생 선택 및 이름 관리 모달 */}
         <ProfileModal

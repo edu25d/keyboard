@@ -145,6 +145,60 @@
   animation: stage-card-hit 0.14s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
+@keyframes crown-spin-slow {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes crown-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+
+@keyframes crown-twinkle {
+  0%, 100% { transform: scale(0.75) rotate(0deg); opacity: 0.45; }
+  50% { transform: scale(1.25) rotate(20deg); opacity: 1; }
+}
+
+@keyframes rank-pop-in {
+  0% { opacity: 0; transform: scale(0.72) translateY(8px); }
+  70% { opacity: 1; transform: scale(1.06) translateY(-2px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes rank-text-shimmer {
+  0%, 35% { background-position: 200% 0; }
+  75%, 100% { background-position: -120% 0; }
+}
+
+.animate-crown-sunburst {
+  animation: crown-spin-slow 22s linear infinite;
+}
+
+.animate-crown-float {
+  animation: crown-float 3.2s ease-in-out infinite;
+}
+
+.animate-crown-twinkle {
+  animation: crown-twinkle 1.8s ease-in-out infinite;
+}
+
+.animate-rank-pop {
+  animation: rank-pop-in 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.rank-title-shimmer::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.92) 50%, transparent 70%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: rank-text-shimmer 2.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-finger-shake,
   .animate-stamp-bounce,
@@ -153,7 +207,11 @@
   .animate-halo-pulse,
   .animate-star-pop,
   .animate-badge-stamp,
-  .animate-pouch-bounce {
+  .animate-pouch-bounce,
+  .animate-crown-sunburst,
+  .animate-crown-float,
+  .animate-crown-twinkle,
+  .animate-rank-pop {
     animation: none !important;
   }
 }

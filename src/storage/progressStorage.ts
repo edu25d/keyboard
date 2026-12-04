@@ -11,6 +11,7 @@ export interface StudentProfile {
   clearedStageIds: string[];
   bestAccuracyByStage: Record<string, number>;
   acorns?: number;
+  crowns?: number;
   unlockedThemes?: string[];
   unlockedFonts?: string[];
   unlockedStageThemes?: string[];
@@ -124,6 +125,7 @@ function createProfile(id: string, name: string, now: string): StudentProfile {
     clearedStageIds: [],
     bestAccuracyByStage: {},
     acorns: 0,
+    crowns: 0,
     updatedAt: now,
   };
 }
@@ -291,15 +293,33 @@ export function recordStageResult(
       if (nextStageId) unlocked.add(nextStageId);
     }
 
+    const updatedBest: Record<string, number> = {
+      ...profile.bestAccuracyByStage,
+      [stageId]: Math.max(prevBest, accuracy),
+    };
+
+    const wasAll20ThreeStars = Array.from({ length: 20 }, (_, i) =>
+      String(i + 1),
+    ).every((id) => (profile.bestAccuracyByStage[id] ?? 0) >= 90);
+    const isNowAll20ThreeStars = Array.from({ length: 20 }, (_, i) =>
+      String(i + 1),
+    ).every((id) => (updatedBest[id] ?? 0) >= 90);
+
+    const prevCrowns = profile.crowns ?? 0;
+    const nextCrowns =
+      !wasAll20ThreeStars && isNowAll20ThreeStars
+        ? prevCrowns + 1
+        : isNowAll20ThreeStars && prevCrowns === 0
+          ? 1
+          : prevCrowns;
+
     return {
       ...profile,
       unlockedStageIds: Array.from(unlocked),
       clearedStageIds: Array.from(cleared),
-      bestAccuracyByStage: {
-        ...profile.bestAccuracyByStage,
-        [stageId]: Math.max(prevBest, accuracy),
-      },
+      bestAccuracyByStage: updatedBest,
       acorns: (profile.acorns ?? 0) + Math.max(0, acornsEarned),
+      crowns: nextCrowns,
       updatedAt: now,
     };
   });

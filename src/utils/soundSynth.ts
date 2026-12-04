@@ -270,6 +270,103 @@ class WebAudioSoundSynth implements SoundPlayer {
     }
   }
 
+  /** 20단계 완주 축하: 정통 4음 로얄 브라스 팡파레 (도-미-솔-도! + 폭죽 + 북) */
+  public playRoyalBrassFanfare(): void {
+    if (this.muted) return;
+    const ctx = this.getContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime + 0.02;
+    this.playPopperBurst(ctx, now);
+    this.scheduleTone(ctx, 130.81, 'sine', now, 0.18, 0.3);
+    this.scheduleTone(ctx, 130.81, 'sine', now + 0.36, 0.65, 0.38);
+
+    const brassNotes = [
+      { f: 523.25, t: 0.0, d: 0.11 },
+      { f: 659.25, t: 0.12, d: 0.11 },
+      { f: 783.99, t: 0.24, d: 0.11 },
+      { f: 1046.5, t: 0.36, d: 0.8 },
+    ];
+    for (const n of brassNotes) {
+      this.scheduleBrassNote(ctx, n.f, now + n.t, n.d, 0.14);
+    }
+
+    this.scheduleTone(ctx, 523.25, 'triangle', now + 0.36, 0.75, 0.12);
+    this.scheduleTone(ctx, 659.25, 'triangle', now + 0.36, 0.75, 0.12);
+    this.scheduleTone(ctx, 783.99, 'triangle', now + 0.36, 0.75, 0.12);
+  }
+
+  /** 20단계 카드 360° 회전음: 파워업 줌 상승 신스 + 착지 화음 */
+  public playPowerUpSpin(): void {
+    if (this.muted) return;
+    const ctx = this.getContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime + 0.01;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(240, now);
+    osc.frequency.exponentialRampToValueAtTime(784, now + 0.55);
+    g.gain.setValueAtTime(0.01, now);
+    g.gain.linearRampToValueAtTime(0.18, now + 0.25);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.6);
+
+    this.scheduleTone(ctx, 783.99, 'triangle', now + 0.56, 0.32, 0.16);
+    this.scheduleTone(ctx, 1046.5, 'triangle', now + 0.56, 0.36, 0.16);
+  }
+
+  private playPopperBurst(ctx: AudioContext, startTime: number): void {
+    const bufSize = Math.floor(ctx.sampleRate * 0.12);
+    const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufSize * 0.25));
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(900, startTime);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.32, startTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, startTime + 0.12);
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    src.start(startTime);
+  }
+
+  private scheduleBrassNote(
+    ctx: AudioContext,
+    freq: number,
+    start: number,
+    dur: number,
+    vol: number,
+  ): void {
+    const osc = ctx.createOscillator();
+    const flt = ctx.createBiquadFilter();
+    const g = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(freq, start);
+    flt.type = 'lowpass';
+    flt.frequency.setValueAtTime(1100, start);
+    flt.frequency.linearRampToValueAtTime(2100, start + 0.04);
+    flt.frequency.exponentialRampToValueAtTime(1350, start + dur);
+    g.gain.setValueAtTime(0.001, start);
+    g.gain.linearRampToValueAtTime(vol, start + 0.025);
+    g.gain.exponentialRampToValueAtTime(0.001, start + dur);
+    osc.connect(flt);
+    flt.connect(g);
+    g.connect(ctx.destination);
+    osc.start(start);
+    osc.stop(start + dur + 0.03);
+  }
+
   private scheduleTone(
     ctx: AudioContext,
     freq: number,

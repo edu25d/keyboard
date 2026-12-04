@@ -1,0 +1,1367 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>꼬마 타자 · 브롤3D 왕관 5종 & 조화로운 팝오버 5종 비교 프로토타입</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@500;700;800;900&display=swap');
+
+    :root {
+      --bg-dark: #090e1a;
+      --bar-bg: #131c2e;
+      --bar-border: #24324a;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg-dark);
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    /* ───── 상단 프로토타입 제어 바 ───── */
+    .proto-bar {
+      background: var(--bar-bg);
+      border-bottom: 1px solid var(--bar-border);
+      padding: 10px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      z-index: 100;
+    }
+
+    .proto-title-wrap { display: flex; align-items: center; gap: 10px; }
+    .proto-badge {
+      font-size: 11px; font-weight: 900; padding: 3px 10px; border-radius: 999px;
+      background: linear-gradient(135deg, #fbbf24, #f59e0b); color: #1e1b4b;
+    }
+    .proto-title { font-size: 13.5px; font-weight: 800; color: #f8fafc; }
+
+    .proto-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+    .ctrl-group {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 3px;
+      background: #0b1120; padding: 4px; border-radius: 10px; border: 1px solid #24324a;
+    }
+    .ctrl-label { font-size: 11px; font-weight: 700; color: #94a3b8; padding: 0 6px; }
+
+    .pill-btn {
+      border: none; background: transparent; color: #cbd5e1;
+      font-family: inherit; font-size: 11.5px; font-weight: 700;
+      padding: 5px 9px; border-radius: 7px; cursor: pointer; transition: all 0.15s;
+    }
+    .pill-btn:hover { color: #fff; background: rgba(255,255,255,0.08); }
+    .pill-btn.active {
+      background: #f59e0b; color: #0f172a; font-weight: 800;
+      box-shadow: 0 2px 8px rgba(245, 158, 11, 0.35);
+    }
+    .pill-btn.sky.active {
+      background: #38bdf8; color: #0c4a6e; font-weight: 800;
+      box-shadow: 0 2px 8px rgba(56, 189, 248, 0.35);
+    }
+    .pill-btn.green.active {
+      background: #10b981; color: #052e16; font-weight: 800;
+      box-shadow: 0 2px 8px rgba(16, 185, 129, 0.35);
+    }
+
+    .replay-btn {
+      border: 1px solid #38bdf8; background: #0284c7; color: #fff;
+      font-family: inherit; font-size: 12px; font-weight: 800;
+      padding: 6px 12px; border-radius: 9px; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 5px;
+      transition: all 0.15s;
+    }
+    .replay-btn:hover { background: #0ea5e9; }
+
+    /* ───── 1376×768 스테이지 뷰포트 ───── */
+    .viewport-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 20px 18px;
+      gap: 10px;
+    }
+
+    .stage-scaler {
+      position: relative;
+      width: 1376px;
+      height: 768px;
+      transform-origin: top center;
+      border-radius: 22px;
+      overflow: hidden;
+      box-shadow: 0 32px 90px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.14);
+      background: linear-gradient(180deg, #e0f2fe 0%, #fefce8 60%, #fef3c7 100%);
+      user-select: none;
+    }
+
+    /* 배경 앱 모형 */
+    .mock-app-bg { position: absolute; inset: 0; display: flex; flex-direction: column; pointer-events: none; }
+    .mock-header {
+      height: 52px; background: rgba(255, 255, 255, 0.94);
+      border-bottom: 1px solid rgba(226, 232, 240, 0.95);
+      padding: 0 24px; display: flex; align-items: center; justify-content: space-between; color: #1e293b;
+      position: relative; z-index: 30;
+    }
+    .mock-header-left { display: flex; align-items: center; gap: 10px; }
+    .mock-logo { font-size: 15px; font-weight: 900; color: #d97706; }
+    .mock-stage-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 8px; background: #f8fafc; border: 1px solid #e2e8f0;
+      font-size: 14px; font-weight: 800; color: #1e293b;
+    }
+    .mock-group-tag {
+      font-size: 11px; font-weight: 800; padding: 2px 6px; border-radius: 5px;
+      background: #d1fae5; color: #047857;
+    }
+    .mock-dots { display: flex; gap: 8px; }
+    .mock-dot-group {
+      display: flex; gap: 5px; padding: 4px 10px; border-radius: 999px;
+      background: #f1f5f9; border: 1px solid #e2e8f0;
+    }
+    .mock-dot { width: 10px; height: 10px; border-radius: 50%; background: #10b981; }
+    .mock-header-right { display: flex; align-items: center; gap: 8px; }
+    .mock-chip {
+      height: 32px; padding: 0 11px; border-radius: 8px;
+      background: #f8fafc; border: 1px solid #e2e8f0;
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 13px; font-weight: 800; color: #334155;
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .mock-chip.acorn { background: #fef3c7; border-color: #fcd34d; color: #78350f; }
+    .mock-chip.acorn.bounce { transform: scale(1.22); }
+
+    .mock-stage-body {
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 24px; opacity: 0.42; filter: blur(2.5px);
+    }
+    .mock-sentence-box {
+      padding: 24px 48px; border-radius: 24px; background: #fff;
+      border: 2px solid #cbd5e1; font-size: 34px; font-weight: 800; color: #1e293b;
+    }
+    .mock-kbd {
+      width: 820px; height: 240px; border-radius: 20px;
+      background: rgba(255,255,255,0.85); border: 2px solid #cbd5e1;
+      display: grid; grid-template-rows: repeat(4, 1fr); gap: 8px; padding: 14px;
+    }
+    .mock-kbd-row { display: flex; gap: 8px; justify-content: center; }
+    .mock-key {
+      flex: 1; max-width: 56px; border-radius: 10px;
+      background: #f8fafc; border: 1px solid #cbd5e1; box-shadow: 0 3px 0 #cbd5e1;
+    }
+
+    .fly-layer { position: absolute; inset: 0; pointer-events: none; z-index: 50; overflow: hidden; }
+    .confetti-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 35; }
+    .confetti-piece {
+      position: absolute; top: -20px; border-radius: 3px; opacity: 0.94;
+      animation: confettiFall linear forwards;
+    }
+    @keyframes confettiFall {
+      0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+      85% { opacity: 1; }
+      100% { transform: translateY(780px) rotate(540deg); opacity: 0; }
+    }
+
+    .event-overlay {
+      position: absolute;
+      inset: 52px 0 0 0;
+      background: radial-gradient(circle at 50% 45%, rgba(30, 41, 59, 0.42), rgba(15, 23, 42, 0.66));
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+      perspective: 1500px;
+    }
+
+    /* ───── 360° 회전 + 우측 확장 코어 ───── */
+    .morph-shell {
+      position: relative;
+      width: 1190px;
+      height: 658px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform-style: preserve-3d;
+    }
+
+    .left-card-wrap {
+      position: relative;
+      width: 400px;
+      height: 658px;
+      z-index: 10;
+      transform-style: preserve-3d;
+      transform: translateX(395px);
+      transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .morph-shell.expanded .left-card-wrap { transform: translateX(0px); }
+
+    .left-card-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 30px;
+      border: 3px solid #fbbf24;
+      background: linear-gradient(180deg, #fffdf4 0%, #fef3c7 55%, #fde68a 100%);
+      box-shadow: 0 26px 65px rgba(0, 0, 0, 0.38), inset 0 2px 0 rgba(255, 255, 255, 0.9);
+      transform-style: preserve-3d;
+      overflow: hidden;
+      transition: transform 0.85s cubic-bezier(0.34, 1.25, 0.64, 1), border-radius 0.4s ease;
+    }
+    .morph-shell.spinning .left-card-inner { transform: rotateY(360deg); }
+    .morph-shell.expanded .left-card-inner {
+      border-top-right-radius: 0;
+      border-bottom-right-radius: 0;
+      border-right: 2px solid #f59e0b;
+      box-shadow: -12px 26px 55px rgba(0, 0, 0, 0.28), inset 0 2px 0 rgba(255, 255, 255, 0.9);
+    }
+
+    .right-drawer-wrap {
+      width: 790px;
+      height: 658px;
+      overflow: hidden;
+      z-index: 5;
+      border-top-right-radius: 30px;
+      border-bottom-right-radius: 30px;
+      pointer-events: none;
+    }
+    .morph-shell.expanded .right-drawer-wrap { pointer-events: auto; }
+
+    .right-drawer-panel {
+      width: 790px;
+      height: 658px;
+      background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+      border: 3px solid #fbbf24;
+      border-left: none;
+      border-top-right-radius: 30px;
+      border-bottom-right-radius: 30px;
+      padding: 20px 26px 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 20px 26px 65px rgba(0, 0, 0, 0.3);
+      transform: translateX(-100%);
+      opacity: 0;
+      transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease;
+    }
+    .morph-shell.expanded .right-drawer-panel { transform: translateX(0%); opacity: 1; }
+
+    .face-content {
+      height: 100%;
+      padding: 24px 24px 22px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      text-align: center;
+      position: relative;
+    }
+
+    .ribbon-banner {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 16px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #fbbf24 0%, #f59e0b 100%);
+      color: #fff;
+      text-shadow: 0 1px 2px rgba(120, 53, 15, 0.5);
+      font-size: 13px;
+      font-weight: 900;
+      box-shadow: 0 4px 0 #b45309, 0 8px 18px rgba(245, 158, 11, 0.35);
+      border: 1.5px solid #fef08a;
+    }
+
+    .squirrel-hero {
+      width: 116px; height: 116px; border-radius: 26px; object-fit: cover;
+      border: 3px solid #fbbf24;
+      box-shadow: 0 10px 24px rgba(217, 119, 6, 0.28);
+    }
+
+    .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
+    .stat-card {
+      padding: 12px; border-radius: 16px; text-align: center;
+      box-shadow: 0 3px 0 rgba(15, 23, 42, 0.06);
+    }
+    .stat-card.sky { background: linear-gradient(180deg, #f0f9ff 0%, #e0f2fe 100%); border: 2px solid #bae6fd; }
+    .stat-card.orange { background: linear-gradient(180deg, #fff7ed 0%, #ffedd5 100%); border: 2px solid #fed7aa; }
+
+    /* ───── 왕관 누적 스테이지 ───── */
+    .crown-stage {
+      position: relative;
+      width: 100%;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      margin: 4px 0;
+    }
+
+    .crown-sunburst {
+      position: absolute;
+      width: 265px;
+      height: 265px;
+      border-radius: 50%;
+      background: repeating-conic-gradient(
+        from 0deg,
+        rgba(251, 191, 36, 0.32) 0deg 15deg,
+        rgba(251, 191, 36, 0) 15deg 30deg
+      );
+      -webkit-mask-image: radial-gradient(circle, rgba(0,0,0,1) 25%, rgba(0,0,0,0) 70%);
+      mask-image: radial-gradient(circle, rgba(0,0,0,1) 25%, rgba(0,0,0,0) 70%);
+      animation: spinSlow 24s linear infinite;
+      pointer-events: none;
+    }
+    @keyframes spinSlow { to { transform: rotate(360deg); } }
+
+    .crown-collection {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      animation: floatCrown 3.2s ease-in-out infinite;
+    }
+    @keyframes floatCrown {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-5px); }
+    }
+
+    .crown-row { display: flex; align-items: flex-end; justify-content: center; }
+    .crown-item {
+      filter: drop-shadow(0 12px 18px rgba(146, 64, 14, 0.36));
+      transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .crown-item.unearned {
+      filter: grayscale(0.85) brightness(0.95) drop-shadow(0 6px 10px rgba(71, 85, 105, 0.2));
+      opacity: 0.52;
+    }
+
+    .sparkle {
+      position: absolute;
+      color: #fef08a;
+      font-size: 18px;
+      text-shadow: 0 0 8px #f59e0b;
+      animation: twinkle 1.8s ease-in-out infinite;
+      pointer-events: none;
+      z-index: 3;
+    }
+    @keyframes twinkle {
+      0%, 100% { transform: scale(0.75) rotate(0deg); opacity: 0.5; }
+      50% { transform: scale(1.25) rotate(20deg); opacity: 1; }
+    }
+
+    /* ───── 우측: 4영역 선반형 도감 ───── */
+    .shelf-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1;
+      justify-content: center;
+    }
+
+    .shelf-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: #fff;
+      border: 2px solid #e2e8f0;
+      border-radius: 18px;
+      padding: 9px 12px;
+      box-shadow: 0 3px 0 #e2e8f0;
+    }
+
+    .shelf-tag {
+      width: 92px;
+      flex-shrink: 0;
+      text-align: center;
+      padding: 8px 6px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 900;
+      line-height: 1.25;
+    }
+
+    .shelf-cells {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 9px;
+      flex: 1;
+    }
+
+    .stamp-cell {
+      position: relative;
+      width: 100%;
+      border-radius: 14px;
+      padding: 8px 4px 7px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      cursor: pointer;
+      font-family: inherit;
+      transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.12s;
+    }
+    .stamp-cell:hover { transform: translateY(-3px); }
+    .stamp-cell:active { transform: translateY(1px); }
+
+    .stamp-cell.gold {
+      background: linear-gradient(180deg, #fffbeb 0%, #fef08a 100%);
+      border: 2px solid #f59e0b;
+      box-shadow: 0 3px 0 #d97706;
+    }
+    .stamp-cell.gold .cell-num { color: #78350f; }
+    .stamp-cell.gold .cell-acc { color: #b45309; }
+
+    .stamp-cell.silver {
+      background: linear-gradient(180deg, #f8fafc 0%, #e2e8f0 100%);
+      border: 2px solid #94a3b8;
+      box-shadow: 0 3px 0 #64748b;
+    }
+    .stamp-cell.silver .cell-num { color: #1e293b; }
+    .stamp-cell.silver .cell-acc { color: #475569; }
+
+    .stamp-cell.selected {
+      border-color: #f59e0b !important;
+      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.28), 0 3px 0 #d97706 !important;
+      transform: translateY(-2px);
+    }
+
+    .cell-num { font-size: 14px; font-weight: 900; line-height: 1.1; }
+    .cell-stars { font-size: 12px; line-height: 1; letter-spacing: -1.5px; }
+    .cell-acc { font-size: 10.5px; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+    /* ───── 5가지 조화로운 팝오버 스타일 ───── */
+    .cell-popover {
+      position: absolute;
+      bottom: calc(100% + 10px);
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 6px 8px 6px 12px;
+      border-radius: 15px;
+      white-space: nowrap;
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      animation: popIn 0.16s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    @keyframes popIn {
+      from { opacity: 0; transform: translateX(-50%) translateY(6px) scale(0.92); }
+      to { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+    }
+    .cell-popover::after {
+      content: '';
+      position: absolute;
+      top: 100%;
+      left: 50%;
+      transform: translateX(-50%);
+      border: 7px solid transparent;
+    }
+
+    .pop-label { font-size: 13px; font-weight: 900; }
+    .pop-btn {
+      border: none; font-family: inherit; font-size: 12px; font-weight: 900;
+      padding: 6px 12px; border-radius: 10px; cursor: pointer;
+      transition: transform 0.1s;
+    }
+    .pop-btn:active { transform: translateY(1px); }
+
+    /* 팝오버 1: 웜 크림 & 골드 베벨 */
+    .pop-style-1 {
+      background: linear-gradient(180deg, #fffdf4 0%, #fef3c7 100%);
+      border: 2.5px solid #f59e0b;
+      box-shadow: 0 4px 0 #d97706, 0 14px 26px rgba(180, 83, 9, 0.25);
+    }
+    .pop-style-1::after { border-top-color: #d97706; }
+    .pop-style-1 .pop-label { color: #78350f; }
+    .pop-style-1 .pop-btn {
+      background: linear-gradient(180deg, #34d399, #10b981); color: #fff;
+      box-shadow: 0 2px 0 #047857;
+    }
+
+    /* 팝오버 2: 퓨어 화이트 + 소프트 섀도우 */
+    .pop-style-2 {
+      background: #ffffff;
+      border: 2px solid #cbd5e1;
+      box-shadow: 0 4px 0 #cbd5e1, 0 14px 30px rgba(15, 23, 42, 0.18);
+    }
+    .pop-style-2::after { border-top-color: #cbd5e1; }
+    .pop-style-2 .pop-label { color: #1e293b; }
+    .pop-style-2 .pop-btn {
+      background: linear-gradient(180deg, #fbbf24, #f59e0b); color: #fff;
+      text-shadow: 0 1px 1px rgba(146, 64, 14, 0.35);
+      box-shadow: 0 2px 0 #b45309;
+    }
+
+    /* 팝오버 3: 파스텔 스카이 버블 */
+    .pop-style-3 {
+      background: linear-gradient(180deg, #f0f9ff 0%, #e0f2fe 100%);
+      border: 2px solid #38bdf8;
+      box-shadow: 0 4px 0 #0284c7, 0 14px 26px rgba(2, 132, 199, 0.2);
+    }
+    .pop-style-3::after { border-top-color: #0284c7; }
+    .pop-style-3 .pop-label { color: #0c4a6e; }
+    .pop-style-3 .pop-btn {
+      background: linear-gradient(180deg, #0ea5e9, #0284c7); color: #fff;
+      box-shadow: 0 2px 0 #0369a1;
+    }
+
+    /* 팝오버 4: 다람쥐 숲 웜 브라운 우드 */
+    .pop-style-4 {
+      background: linear-gradient(180deg, #78350f 0%, #5c280b 100%);
+      border: 2.5px solid #fcd34d;
+      box-shadow: 0 4px 0 #451a03, 0 14px 28px rgba(69, 26, 3, 0.38);
+    }
+    .pop-style-4::after { border-top-color: #451a03; }
+    .pop-style-4 .pop-label { color: #fef3c7; }
+    .pop-style-4 .pop-btn {
+      background: linear-gradient(180deg, #fde047, #f59e0b); color: #451a03;
+      box-shadow: 0 2px 0 #b45309;
+    }
+
+    /* 팝오버 5: 프로스트 골드 글래스 */
+    .pop-style-5 {
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border: 2px solid #fbbf24;
+      box-shadow: 0 12px 28px rgba(245, 158, 11, 0.25), 0 0 0 3px rgba(254, 240, 138, 0.5);
+    }
+    .pop-style-5::after { border-top-color: #fbbf24; }
+    .pop-style-5 .pop-label { color: #92400e; }
+    .pop-style-5 .pop-btn {
+      background: linear-gradient(180deg, #fbbf24, #f59e0b); color: #fff;
+      box-shadow: 0 2px 0 #b45309;
+    }
+
+    /* ───── CTA 버튼 ───── */
+    .btn-game-primary {
+      border: 2px solid #6ee7b7;
+      border-radius: 18px;
+      background: linear-gradient(180deg, #34d399 0%, #10b981 55%, #059669 100%);
+      color: #fff;
+      font-family: inherit;
+      padding: 13px 28px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      box-shadow: 0 5px 0 #047857, 0 12px 24px rgba(16, 185, 129, 0.38), inset 0 2px 0 rgba(255, 255, 255, 0.4);
+      transition: transform 0.1s, filter 0.12s, box-shadow 0.1s;
+    }
+    .btn-game-primary:hover { filter: brightness(1.06); transform: translateY(-1px); }
+    .btn-game-primary:active { transform: translateY(3px); box-shadow: 0 2px 0 #047857; }
+    .btn-game-primary:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+    .btn-game-primary.gold-mode {
+      border-color: #fef08a;
+      background: linear-gradient(180deg, #fbbf24 0%, #f59e0b 55%, #d97706 100%);
+      box-shadow: 0 5px 0 #b45309, 0 12px 26px rgba(245, 158, 11, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.5);
+    }
+
+    .space-keycap {
+      font-size: 12px; font-weight: 900; padding: 4px 10px; border-radius: 8px;
+      background: rgba(255, 255, 255, 0.24); border: 1px solid rgba(255, 255, 255, 0.45);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.15);
+    }
+
+    .proto-toast {
+      position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(20px);
+      background: #0f172a; color: #fff; padding: 12px 22px; border-radius: 14px;
+      border: 2px solid #fbbf24; box-shadow: 0 14px 32px rgba(0,0,0,0.45);
+      font-size: 13.5px; font-weight: 800; z-index: 80; opacity: 0; pointer-events: none;
+      transition: all 0.22s ease; white-space: nowrap;
+    }
+    .proto-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* 하단 UX 평가 기준 & 시안 해설 */
+    .ux-notes {
+      width: 100%; max-width: 1376px;
+      background: #131c2e; border: 1px solid #24324a; border-radius: 14px;
+      padding: 11px 18px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
+      font-size: 12px; line-height: 1.5; color: #cbd5e1;
+    }
+    .ux-notes strong { color: #fbbf24; }
+    .ux-notes b.sky { color: #38bdf8; }
+  </style>
+</head>
+<body>
+
+  <header class="proto-bar">
+    <div class="proto-title-wrap">
+      <span class="proto-badge">BRAWL 3D × 5 + POPOVER × 5</span>
+      <h1 class="proto-title">브롤3D 기반 왕관 5종 & 조화로운 팝오버 5종</h1>
+    </div>
+
+    <div class="proto-controls">
+      <!-- 왕관 5종 -->
+      <div class="ctrl-group" role="tablist" aria-label="브롤3D 기반 왕관 5종">
+        <span class="ctrl-label">왕관</span>
+        <button class="pill-btn active" data-crown="1" onclick="selectCrownDesign(1)">A. 클래식 로얄</button>
+        <button class="pill-btn" data-crown="2" onclick="selectCrownDesign(2)">B. 도토리 왕국</button>
+        <button class="pill-btn" data-crown="3" onclick="selectCrownDesign(3)">C. 챔프 트로피</button>
+        <button class="pill-btn" data-crown="4" onclick="selectCrownDesign(4)">D. 캔디 팝 3D</button>
+        <button class="pill-btn" data-crown="5" onclick="selectCrownDesign(5)">E. 5봉 레전드</button>
+      </div>
+
+      <!-- 팝오버 5종 -->
+      <div class="ctrl-group" role="tablist" aria-label="팝오버 디자인 5종">
+        <span class="ctrl-label">팝오버</span>
+        <button class="pill-btn sky active" data-pop="1" onclick="selectPopoverStyle(1)">1. 웜 크림</button>
+        <button class="pill-btn sky" data-pop="2" onclick="selectPopoverStyle(2)">2. 퓨어 화이트</button>
+        <button class="pill-btn sky" data-pop="3" onclick="selectPopoverStyle(3)">3. 스카이 버블</button>
+        <button class="pill-btn sky" data-pop="4" onclick="selectPopoverStyle(4)">4. 웜 우드</button>
+        <button class="pill-btn sky" data-pop="5" onclick="selectPopoverStyle(5)">5. 골드 글래스</button>
+      </div>
+
+      <!-- 왕관 개수 -->
+      <div class="ctrl-group" role="tablist" aria-label="왕관 개수">
+        <span class="ctrl-label">개수</span>
+        <button class="pill-btn green" data-count="0" onclick="selectCrownCount(0)">0</button>
+        <button class="pill-btn green active" data-count="1" onclick="selectCrownCount(1)">1</button>
+        <button class="pill-btn green" data-count="2" onclick="selectCrownCount(2)">2</button>
+        <button class="pill-btn green" data-count="3" onclick="selectCrownCount(3)">3</button>
+        <button class="pill-btn green" data-count="4" onclick="selectCrownCount(4)">4</button>
+        <button class="pill-btn green" data-count="5" onclick="selectCrownCount(5)">5</button>
+      </div>
+
+      <button class="replay-btn" onclick="replayFromStart()">▶ 처음부터</button>
+    </div>
+  </header>
+
+  <main class="viewport-wrap">
+    <div id="stageScaler" class="stage-scaler">
+      <div class="mock-app-bg">
+        <div class="mock-header">
+          <div class="mock-header-left">
+            <span class="mock-logo">꼬마 타자</span>
+            <span class="mock-stage-pill"><span class="mock-group-tag">실전</span>20단계 · 짧은 문장 완성 (타자 마스터!) ▾</span>
+          </div>
+          <div class="mock-dots">
+            <div class="mock-dot-group"><span class="mock-dot"></span><span class="mock-dot"></span><span class="mock-dot"></span></div>
+            <div class="mock-dot-group"><span class="mock-dot"></span><span class="mock-dot"></span><span class="mock-dot"></span></div>
+            <div class="mock-dot-group"><span class="mock-dot"></span><span class="mock-dot"></span><span class="mock-dot"></span></div>
+          </div>
+          <div class="mock-header-right">
+            <span class="mock-chip">👤 지우</span>
+            <span id="headerAcornPouch" class="mock-chip acorn">🌰 <span id="headerAcornCount">54</span></span>
+            <span class="mock-chip">🔊</span>
+          </div>
+        </div>
+        <div class="mock-stage-body">
+          <div class="mock-sentence-box">다람쥐가 도토리를 모아요!</div>
+          <div class="mock-kbd">
+            <div class="mock-kbd-row"><div class="mock-key"></div><div class="mock-key"></div><div class="mock-key"></div><div class="mock-key"></div><div class="mock-key"></div><div class="mock-key"></div><div class="mock-key"></div><div class="mock-key"></div><div class="mock-key"></div><div class="mock-key"></div></div>
+            <div class="mock-kbd-row"><div class="mock-key"></div><div class="mock-key"></div><div class="mock-key"></div><div class="mock-key"></div><div class="mock-key"></div><div class="mock-key"></div><div class="mock-key"></div><div class="mock-key"></div><div class="mock-key"></div></div>
+            <div class="mock-kbd-row"><div class="mock-key"></div><div class="mock-key"></div><div class="mock-key"></div><div class="mock-key"></div><div class="mock-key"></div><div class="mock-key"></div><div class="mock-key"></div><div class="mock-key"></div></div>
+            <div class="mock-kbd-row"><div class="mock-key" style="max-width:280px;"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="confettiLayer" class="confetti-layer"></div>
+      <div id="flyLayer" class="fly-layer"></div>
+      <div id="eventOverlay" class="event-overlay"></div>
+      <div id="protoToast" class="proto-toast"></div>
+    </div>
+
+    <div id="uxNotes" class="ux-notes"></div>
+  </main>
+
+  <script>
+    const STAGES = [
+      { id: 1, group: 'basic' }, { id: 2, group: 'basic' }, { id: 3, group: 'basic' },
+      { id: 4, group: 'basic' }, { id: 5, group: 'basic' }, { id: 6, group: 'basic' },
+      { id: 7, group: 'intermediate' }, { id: 8, group: 'intermediate' }, { id: 9, group: 'intermediate' },
+      { id: 10, group: 'intermediate' }, { id: 11, group: 'intermediate' }, { id: 12, group: 'intermediate' },
+      { id: 13, group: 'advanced' }, { id: 14, group: 'advanced' }, { id: 15, group: 'advanced' }, { id: 16, group: 'advanced' },
+      { id: 17, group: 'practical' }, { id: 18, group: 'practical' }, { id: 19, group: 'practical' }, { id: 20, group: 'practical' },
+    ];
+
+    const BASE_ACCS = [98, 95, 91, 94, 86, 96, 92, 93, 88, 95, 84, 92, 90, 85, 91, 96, 93, 95, 89, 94];
+
+    const CROWN_NOTES = {
+      1: '<strong>왕관 A (클래식 로얄 3D):</strong> 두툼한 3봉 볼륨과 붉은 벨벳 돔, 전면 베벨 하이라이트·하트 루비의 입체감을 극대화한 정통 브롤 3D 스타일입니다.',
+      2: '<strong>왕관 B (도토리 왕국 3D):</strong> 브롤 3D의 묵직한 황금 실루엣에 에메랄드 숲 벨벳과 중앙 황금 도토리 보석을 결합해 꼬마 타자 세계관에 맞췄습니다.',
+      3: '<strong>왕관 C (챔프 트로피 3D):</strong> 좌우로 넓게 뻗은 챔프형 곡선과 사선 광택(Sheen), 중앙 별-루비 메달로 성취감을 강조한 스포츠 트로피형입니다.',
+      4: '<strong>왕관 D (캔디 팝 3D):</strong> 오렌지-골드 따뜻한 음영과 크리미한 반사광, 파스텔 보석으로 초2 학생에게 가장 친근하고 말랑한 닌텐도 톤입니다.',
+      5: '<strong>왕관 E (5봉 레전드 3D):</strong> 보라빛 로얄 벨벳과 5개 금봉, 다이아몬드 컷팅 보석으로 최고 마스터 등급의 위엄을 살린 시안입니다.',
+    };
+
+    const POP_NOTES = {
+      1: '<b class="sky">팝오버 1 (웜 크림):</b> 크림-골드 팔레트에 3D 립을 더해 왼쪽 카드와 톤을 맞췄습니다.',
+      2: '<b class="sky">팝오버 2 (퓨어 화이트):</b> 깨끗한 흰색 카드와 깊은 소프트 그림자로 깔끔하게 분리됩니다.',
+      3: '<b class="sky">팝오버 3 (스카이 버블):</b> 선택된 칸의 하늘색 톤과 자연스럽게 이어지는 상쾌한 대비입니다.',
+      4: '<b class="sky">팝오버 4 (웜 우드):</b> 차가운 네이비 대신 다람쥐 숲의 따뜻한 밤색 우드 톤으로 고대비를 줍니다.',
+      5: '<b class="sky">팝오버 5 (골드 글래스):</b> 반투명 블러와 은은한 금테 링으로 가볍게 떠 있는 느낌을 줍니다.',
+    };
+
+    let crownDesign = 1;
+    let popStyle = 1;
+    let crownCount = 1;
+    let phase = 'dashboard';
+    let selectedStageId = 14; // 팝오버를 바로 비교해 볼 수 있게 14단계 기본 선택
+    let headerAcorns = 57;
+    let timers = [];
+    let toastTimer = null;
+
+    function clearTimers() { timers.forEach(clearTimeout); timers = []; }
+
+    function computeMetrics() {
+      const items = STAGES.map((st, i) => ({ ...st, acc: BASE_ACCS[i], isGold: BASE_ACCS[i] >= 90 }));
+      const nonGold = items.filter((i) => !i.isGold);
+      return { items, nonGold, allGold: false, lastAcc: 94, lastStreak: 21, acornsEarned: 3 };
+    }
+
+    function getAcornSvg(size = 18) {
+      return `<svg style="width:${size}px;height:${size}px;vertical-align:middle;display:inline-block;" viewBox="0 0 24 24" fill="none">
+        <path d="M12 2.5C12.8 2.5 13.4 3.1 13.4 3.9V5.2H10.6V3.9C10.6 3.1 11.2 2.5 12 2.5Z" fill="#78350F"/>
+        <path d="M5 8.8C5 6.4 8.1 4.8 12 4.8C15.9 4.8 19 6.4 19 8.8C19 9.7 18.2 10.4 17.3 10.4H6.7C5.8 10.4 5 9.7 5 8.8Z" fill="#92400E"/>
+        <path d="M6.6 10.4H17.4V12.8C17.4 17.1 14.9 20.4 12 21.6C9.1 20.4 6.6 17.1 6.6 12.8V10.4Z" fill="#D97706"/>
+        <ellipse cx="9.6" cy="13.8" rx="1.2" ry="2.2" fill="#FDE68A" opacity="0.65"/>
+      </svg>`;
+    }
+
+    /* ═══════════════════════════════════════════════════════════════════════
+       브롤 3D 기반 왕관 업그레이드 5종 (A ~ E)
+       - 다중 림라이트, 캐스트 섀도우, 3D 베벨, 보석 컷팅 반사광 강화
+       ═══════════════════════════════════════════════════════════════════════ */
+    function getCrownSvg(design, width, unearned = false) {
+      const cls = `crown-item ${unearned ? 'unearned' : ''}`;
+      const u = `b${design}_${Math.random().toString(36).slice(2, 7)}`;
+
+      if (design === 1) {
+        // A. 브롤 클래식 로얄 3D (묵직한 입체감 + 캐스트 섀도우 + 입체 하트 루비)
+        return `
+          <svg class="${cls}" style="width:${width}px;height:auto;" viewBox="0 0 220 180" fill="none">
+            <defs>
+              <linearGradient id="${u}g1" x1="110" y1="20" x2="110" y2="150" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#FFFBEB"/>
+                <stop offset="22%" stop-color="#FDE047"/>
+                <stop offset="62%" stop-color="#F59E0B"/>
+                <stop offset="100%" stop-color="#9A3412"/>
+              </linearGradient>
+              <linearGradient id="${u}g2" x1="25" y1="55" x2="195" y2="145" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#FEF08A"/>
+                <stop offset="50%" stop-color="#F59E0B"/>
+                <stop offset="100%" stop-color="#B45309"/>
+              </linearGradient>
+              <radialGradient id="${u}vel" cx="0.5" cy="0.35" r="0.65">
+                <stop offset="0%" stop-color="#FB7185"/>
+                <stop offset="55%" stop-color="#E11D48"/>
+                <stop offset="100%" stop-color="#881337"/>
+              </radialGradient>
+              <radialGradient id="${u}gem" cx="0.35" cy="0.3" r="0.7">
+                <stop offset="0%" stop-color="#FECDD3"/>
+                <stop offset="40%" stop-color="#EF4444"/>
+                <stop offset="100%" stop-color="#7F1D1D"/>
+              </radialGradient>
+            </defs>
+            <!-- 뒷면 벨벳 돔 -->
+            <path d="M40 132 C40 66, 74 48, 110 48 C146 48, 180 66, 180 132 Z" fill="url(#${u}vel)" stroke="#7F1D1D" stroke-width="5"/>
+            <ellipse cx="92" cy="74" rx="22" ry="10" transform="rotate(-14 92 74)" fill="#FDA4AF" opacity="0.35"/>
+            <!-- 본체 3봉 (3D 베벨) -->
+            <path d="M32 134 C20 96, 18 64, 28 55 C38 46, 62 78, 76 96 C86 52, 98 24, 110 24 C122 24, 134 52, 144 96 C158 78, 182 46, 192 55 C202 64, 200 96, 188 134 Z"
+              fill="url(#${u}g1)" stroke="#78350F" stroke-width="5.5" stroke-linejoin="round"/>
+            <!-- 내부 하이라이트 림 -->
+            <path d="M34 62 C44 62, 64 90, 76 105 C92 60, 102 34, 110 34 C118 34, 128 60, 144 105 C156 90, 176 62, 186 62"
+              stroke="#FEF9C3" stroke-width="3.5" stroke-linecap="round" opacity="0.78"/>
+            <!-- 3D 구슬 -->
+            <circle cx="28" cy="49" r="12" fill="url(#${u}g2)" stroke="#78350F" stroke-width="4.5"/>
+            <circle cx="24" cy="45" r="3.5" fill="#FFFBEB"/>
+            <circle cx="110" cy="20" r="14.5" fill="url(#${u}g2)" stroke="#78350F" stroke-width="4.5"/>
+            <circle cx="105" cy="15" r="4.5" fill="#FFFBEB"/>
+            <circle cx="192" cy="49" r="12" fill="url(#${u}g2)" stroke="#78350F" stroke-width="4.5"/>
+            <circle cx="188" cy="45" r="3.5" fill="#FFFBEB"/>
+            <!-- 하단 밴드 (상단 밝음 + 하단 짙은 음영) -->
+            <rect x="26" y="126" width="168" height="32" rx="16" fill="url(#${u}g1)" stroke="#78350F" stroke-width="5.5"/>
+            <path d="M40 133 H180" stroke="#FFFBEB" stroke-width="3.5" stroke-linecap="round" opacity="0.85"/>
+            <!-- 중앙 3D 하트 루비 -->
+            <path d="M110 92 C100 80, 82 85, 87 102 C91 114, 110 125, 110 125 C110 125, 129 114, 133 102 C138 85, 120 80, 110 92 Z"
+              fill="url(#${u}gem)" stroke="#FEF08A" stroke-width="4"/>
+            <ellipse cx="97" cy="96" rx="4.5" ry="2.8" transform="rotate(-25 97 96)" fill="#fff" opacity="0.85"/>
+            <!-- 사이드 보석 -->
+            <circle cx="66" cy="142" r="7.5" fill="#38BDF8" stroke="#78350F" stroke-width="3"/>
+            <circle cx="64" cy="139.5" r="2.2" fill="#fff"/>
+            <circle cx="154" cy="142" r="7.5" fill="#34D399" stroke="#78350F" stroke-width="3"/>
+            <circle cx="152" cy="139.5" r="2.2" fill="#fff"/>
+          </svg>`;
+      }
+
+      if (design === 2) {
+        // B. 다람쥐 왕국 도토리 브롤 3D (에메랄드 벨벳 + 입체 황금 도토리 문장)
+        return `
+          <svg class="${cls}" style="width:${width}px;height:auto;" viewBox="0 0 220 180" fill="none">
+            <defs>
+              <linearGradient id="${u}g" x1="110" y1="22" x2="110" y2="155" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#FFFBEB"/>
+                <stop offset="28%" stop-color="#FDE047"/>
+                <stop offset="72%" stop-color="#F59E0B"/>
+                <stop offset="100%" stop-color="#9A3412"/>
+              </linearGradient>
+              <radialGradient id="${u}ev" cx="0.5" cy="0.35" r="0.65">
+                <stop offset="0%" stop-color="#34D399"/>
+                <stop offset="60%" stop-color="#059669"/>
+                <stop offset="100%" stop-color="#064E3B"/>
+              </radialGradient>
+            </defs>
+            <path d="M40 132 C40 66, 74 48, 110 48 C146 48, 180 66, 180 132 Z" fill="url(#${u}ev)" stroke="#064E3B" stroke-width="5"/>
+            <path d="M32 134 C22 96, 20 64, 30 56 C40 48, 62 78, 76 96 C86 52, 98 24, 110 24 C122 24, 134 52, 144 96 C158 78, 180 48, 190 56 C200 64, 198 96, 188 134 Z"
+              fill="url(#${u}g)" stroke="#78350F" stroke-width="5.5" stroke-linejoin="round"/>
+            <circle cx="30" cy="50" r="11" fill="#FDE047" stroke="#78350F" stroke-width="4"/>
+            <circle cx="110" cy="20" r="14" fill="#FEF08A" stroke="#78350F" stroke-width="4.5"/>
+            <circle cx="190" cy="50" r="11" fill="#FDE047" stroke="#78350F" stroke-width="4"/>
+            <rect x="28" y="126" width="164" height="32" rx="16" fill="url(#${u}g)" stroke="#78350F" stroke-width="5.5"/>
+            <path d="M42 133 H178" stroke="#FFFBEB" stroke-width="3.5" stroke-linecap="round" opacity="0.8"/>
+            <!-- 중앙 3D 황금 도토리 문장 -->
+            <g transform="translate(110, 108)">
+              <ellipse cx="0" cy="4" rx="17" ry="20" fill="#D97706" stroke="#FEF08A" stroke-width="4"/>
+              <ellipse cx="-5" cy="4" rx="4" ry="8" fill="#FDE68A" opacity="0.6"/>
+              <path d="M-19 -4 C-19 -18, 19 -18, 19 -4 Z" fill="#78350F" stroke="#FEF08A" stroke-width="3.5"/>
+              <rect x="-3" y="-21" width="6" height="7" rx="3" fill="#78350F"/>
+            </g>
+          </svg>`;
+      }
+
+      if (design === 3) {
+        // C. 챔프 트로피 3D (넓은 곡선 + 사선 메탈 광택 + 별-루비)
+        return `
+          <svg class="${cls}" style="width:${width}px;height:auto;" viewBox="0 0 220 180" fill="none">
+            <defs>
+              <linearGradient id="${u}g" x1="20" y1="30" x2="200" y2="155" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#FEF9C3"/>
+                <stop offset="35%" stop-color="#FACC15"/>
+                <stop offset="70%" stop-color="#F59E0B"/>
+                <stop offset="100%" stop-color="#9A3412"/>
+              </linearGradient>
+            </defs>
+            <path d="M26 132 C12 90, 10 54, 24 44 C40 34, 62 72, 76 92 C88 46, 98 20, 110 20 C122 20, 132 46, 144 92 C158 72, 180 34, 196 44 C210 54, 208 90, 194 132 Z"
+              fill="url(#${u}g)" stroke="#78350F" stroke-width="5.5" stroke-linejoin="round"/>
+            <!-- 사선 메탈 광택 -->
+            <path d="M58 128 L98 34 L116 34 L76 128 Z" fill="#FFFBEB" opacity="0.45"/>
+            <circle cx="24" cy="40" r="11" fill="#FEF08A" stroke="#78350F" stroke-width="4"/>
+            <circle cx="110" cy="18" r="13" fill="#FFFBEB" stroke="#78350F" stroke-width="4.5"/>
+            <circle cx="196" cy="40" r="11" fill="#FEF08A" stroke="#78350F" stroke-width="4"/>
+            <!-- 두꺼운 트로피 베이스 -->
+            <path d="M24 126 H196 L186 158 H34 Z" fill="url(#${u}g)" stroke="#78350F" stroke-width="5.5" stroke-linejoin="round"/>
+            <path d="M38 134 H182" stroke="#FEF9C3" stroke-width="3.5" stroke-linecap="round" opacity="0.8"/>
+            <!-- 중앙 붉은 방패 + 금별 -->
+            <circle cx="110" cy="108" r="22" fill="#DC2626" stroke="#FEF08A" stroke-width="4"/>
+            <path d="M110 92 L114.5 102 L125 103.5 L117 111 L119 121.5 L110 116 L101 121.5 L103 111 L95 103.5 L105.5 102 Z"
+              fill="#FEF08A"/>
+          </svg>`;
+      }
+
+      if (design === 4) {
+        // D. 캔디 팝 3D 골드 (초2 취향 말랑·글로시 3D + 오렌지 섀도우 + 파스텔 보석)
+        return `
+          <svg class="${cls}" style="width:${width}px;height:auto;" viewBox="0 0 220 180" fill="none">
+            <defs>
+              <linearGradient id="${u}g" x1="110" y1="24" x2="110" y2="156" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#FEF9C3"/>
+                <stop offset="32%" stop-color="#FDE047"/>
+                <stop offset="75%" stop-color="#FB923C"/>
+                <stop offset="100%" stop-color="#C2410C"/>
+              </linearGradient>
+            </defs>
+            <path d="M34 134 Q18 76 40 62 Q64 88 78 96 Q90 36 110 32 Q130 36 142 96 Q156 88 180 62 Q202 76 186 134 Z"
+              fill="url(#${u}g)" stroke="#9A3412" stroke-width="5.5" stroke-linejoin="round"/>
+            <!-- 글로시 하이라이트 구슬 -->
+            <circle cx="38" cy="54" r="13" fill="#38BDF8" stroke="#0369A1" stroke-width="4.5"/>
+            <circle cx="34" cy="49" r="4" fill="#fff" opacity="0.9"/>
+            <circle cx="110" cy="24" r="16" fill="#F43F5E" stroke="#9F1239" stroke-width="4.5"/>
+            <circle cx="105" cy="18" r="5" fill="#fff" opacity="0.9"/>
+            <circle cx="182" cy="54" r="13" fill="#38BDF8" stroke="#0369A1" stroke-width="4.5"/>
+            <circle cx="178" cy="49" r="4" fill="#fff" opacity="0.9"/>
+            <rect x="28" y="124" width="164" height="32" rx="16" fill="#FDE047" stroke="#9A3412" stroke-width="5.5"/>
+            <path d="M44 131 H176" stroke="#FFFBEB" stroke-width="4" stroke-linecap="round" opacity="0.9"/>
+            <!-- 중앙 글로시 보석 -->
+            <circle cx="110" cy="108" r="18" fill="#A855F7" stroke="#FEF08A" stroke-width="4"/>
+            <ellipse cx="104" cy="101" rx="5.5" ry="3.5" transform="rotate(-25 104 101)" fill="#fff" opacity="0.88"/>
+          </svg>`;
+      }
+
+      // E. 5봉 로얄 레전드 3D (보라 벨벳 + 5봉 + 다이아 컷팅)
+      return `
+        <svg class="${cls}" style="width:${width}px;height:auto;" viewBox="0 0 220 180" fill="none">
+          <defs>
+            <linearGradient id="${u}g" x1="110" y1="20" x2="110" y2="155" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#FFFBEB"/>
+              <stop offset="28%" stop-color="#FDE047"/>
+              <stop offset="68%" stop-color="#F59E0B"/>
+              <stop offset="100%" stop-color="#78350F"/>
+            </linearGradient>
+            <radialGradient id="${u}pv" cx="0.5" cy="0.35" r="0.65">
+              <stop offset="0%" stop-color="#A855F7"/>
+              <stop offset="60%" stop-color="#7E22CE"/>
+              <stop offset="100%" stop-color="#4C1D95"/>
+            </radialGradient>
+          </defs>
+          <path d="M42 132 C42 64, 74 46, 110 46 C146 46, 178 64, 178 132 Z" fill="url(#${u}pv)" stroke="#3B0764" stroke-width="5"/>
+          <path d="M28 134 L20 62 L56 96 L72 48 L94 94 L110 24 L126 94 L148 48 L164 96 L200 62 L192 134 Z"
+            fill="url(#${u}g)" stroke="#78350F" stroke-width="5" stroke-linejoin="round"/>
+          <circle cx="20" cy="54" r="9.5" fill="#FEF08A" stroke="#78350F" stroke-width="3.5"/>
+          <circle cx="72" cy="42" r="9.5" fill="#FEF08A" stroke="#78350F" stroke-width="3.5"/>
+          <circle cx="110" cy="19" r="12.5" fill="#FFFBEB" stroke="#78350F" stroke-width="4"/>
+          <circle cx="148" cy="42" r="9.5" fill="#FEF08A" stroke="#78350F" stroke-width="3.5"/>
+          <circle cx="200" cy="54" r="9.5" fill="#FEF08A" stroke="#78350F" stroke-width="3.5"/>
+          <rect x="26" y="126" width="168" height="30" rx="15" fill="url(#${u}g)" stroke="#78350F" stroke-width="5"/>
+          <path d="M40 133 H180" stroke="#FFFBEB" stroke-width="3" stroke-linecap="round" opacity="0.85"/>
+          <!-- 다이아몬드 보석 -->
+          <path d="M110 86 L126 108 L110 130 L94 108 Z" fill="#38BDF8" stroke="#FEF9C3" stroke-width="4" stroke-linejoin="round"/>
+          <path d="M110 86 L118 108 L110 130 L102 108 Z" fill="#BAE6FD" opacity="0.55"/>
+        </svg>`;
+    }
+
+    function renderCrownStack(count, design) {
+      if (count === 0) {
+        return `
+          <div class="crown-collection">
+            ${getCrownSvg(design, 176, true)}
+            <div style="margin-top:6px; padding:5px 14px; border-radius:999px; background:#64748b; color:#f8fafc; font-size:12.5px; font-weight:900;">
+              🔒 첫 왕관 도전 중
+            </div>
+          </div>
+        `;
+      }
+      if (count === 1) return `<div class="crown-collection">${getCrownSvg(design, 188, false)}</div>`;
+      if (count === 2) {
+        return `
+          <div class="crown-collection">
+            <div class="crown-row" style="gap:8px;">
+              <div style="transform:rotate(-7deg);">${getCrownSvg(design, 148, false)}</div>
+              <div style="transform:rotate(7deg);">${getCrownSvg(design, 148, false)}</div>
+            </div>
+          </div>
+        `;
+      }
+      if (count === 3) {
+        return `
+          <div class="crown-collection" style="gap:0px;">
+            <div class="crown-row" style="margin-bottom:-18px; z-index:3;">${getCrownSvg(design, 128, false)}</div>
+            <div class="crown-row" style="gap:14px;">
+              <div style="transform:rotate(-6deg);">${getCrownSvg(design, 118, false)}</div>
+              <div style="transform:rotate(6deg);">${getCrownSvg(design, 118, false)}</div>
+            </div>
+          </div>
+        `;
+      }
+      if (count === 4) {
+        return `
+          <div class="crown-collection" style="gap:2px;">
+            <div class="crown-row" style="gap:12px; margin-bottom:-10px;">${getCrownSvg(design, 112, false)}${getCrownSvg(design, 112, false)}</div>
+            <div class="crown-row" style="gap:12px;">${getCrownSvg(design, 112, false)}${getCrownSvg(design, 112, false)}</div>
+          </div>
+        `;
+      }
+      return `
+        <div class="crown-collection" style="gap:2px;">
+          <div class="crown-row" style="gap:10px; margin-bottom:-12px; z-index:2;">${getCrownSvg(design, 102, false)}${getCrownSvg(design, 102, false)}</div>
+          <div class="crown-row" style="gap:6px;">${getCrownSvg(design, 98, false)}${getCrownSvg(design, 98, false)}${getCrownSvg(design, 98, false)}</div>
+        </div>
+      `;
+    }
+
+    function triggerConfetti() {
+      const layer = document.getElementById('confettiLayer');
+      layer.innerHTML = '';
+      const colors = ['#fbbf24', '#10b981', '#38bdf8', '#f472b6', '#a78bfa'];
+      for (let i = 0; i < 42; i++) {
+        const p = document.createElement('span');
+        p.className = 'confetti-piece';
+        p.style.left = `${Math.random() * 100}%`;
+        p.style.background = colors[i % colors.length];
+        p.style.animationDuration = `${1.8 + Math.random() * 1.4}s`;
+        p.style.animationDelay = `${Math.random() * 0.3}s`;
+        p.style.width = `${7 + Math.random() * 6}px`;
+        p.style.height = `${10 + Math.random() * 8}px`;
+        layer.appendChild(p);
+      }
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('protoToast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+    }
+
+    function renderStep1Celebrate(metrics) {
+      const acornsHtml = Array.from({ length: metrics.acornsEarned }).map((_, i) =>
+        `<span id="rewardAcorn${i}" style="display:inline-flex; transition:opacity 0.15s;">${getAcornSvg(22)}</span>`
+      ).join('');
+
+      return `
+        <div class="face-content">
+          <div style="display:flex; flex-direction:column; align-items:center; gap:10px; width:100%;">
+            <div class="ribbon-banner">🎉 1~20단계 · 1회독 기본서 완주!</div>
+            <img src="../src/assets/stories/treasure_3.jpg" onerror="this.style.display='none'" alt="다람쥐" class="squirrel-hero" />
+            <div>
+              <h2 style="font-size:24px; font-weight:900; color:#0f172a;">온 키보드 1바퀴 완주!</h2>
+              <p style="font-size:13px; font-weight:700; color:#78350f; margin-top:3px;">한글 건반 20조각을 끝까지 다 돌았어요</p>
+            </div>
+            <div style="font-size:26px; letter-spacing:4px;">⭐⭐⭐</div>
+          </div>
+
+          <div class="stat-grid">
+            <div class="stat-card sky">
+              <div style="font-size:11.5px; font-weight:800; color:#0284c7;">20단계 정확도</div>
+              <div style="font-size:26px; font-weight:900; color:#0369a1;">${metrics.lastAcc}%</div>
+            </div>
+            <div class="stat-card orange">
+              <div style="font-size:11.5px; font-weight:800; color:#ea580c;">최고 연속</div>
+              <div style="font-size:26px; font-weight:900; color:#c2410c;">${metrics.lastStreak}타</div>
+            </div>
+          </div>
+
+          <div style="width:100%; padding:10px 14px; border-radius:14px; background:rgba(255,255,255,0.88); border:2px solid #fde68a; display:flex; align-items:center; justify-content:space-between; font-size:13px; font-weight:800; color:#92400e;">
+            <span>20단계 완료 보상</span>
+            <span style="display:inline-flex; align-items:center; gap:4px;">${acornsHtml}</span>
+          </div>
+
+          <button type="button" id="step1SpaceBtn" class="btn-game-primary" style="width:100%;"
+            ${phase === 'harvesting' ? 'disabled' : ''}
+            onclick="startAcornHarvestAndSpin()">
+            <span style="font-size:15.5px; font-weight:900;">${phase === 'harvesting' ? '도토리 모으는 중…' : '도감 열기 →'}</span>
+            <span class="space-keycap">스페이스 바</span>
+          </button>
+        </div>
+      `;
+    }
+
+    function renderDashboardLeft(metrics) {
+      const earned = crownCount > 0;
+      const sparklesHtml = earned ? `
+        <span class="sparkle" style="top:14px; left:36px; animation-delay:0s;">✦</span>
+        <span class="sparkle" style="top:24px; right:32px; font-size:22px; animation-delay:0.5s;">✦</span>
+        <span class="sparkle" style="bottom:36px; left:28px; font-size:14px; animation-delay:1.1s;">✦</span>
+        <span class="sparkle" style="bottom:44px; right:38px; animation-delay:0.8s;">✦</span>
+      ` : '';
+
+      const bottomText = `별 2개인 <b>${metrics.nonGold.length}단계</b>만 별 3개로 바꾸면 왕관 추가!`;
+
+      return `
+        <div class="face-content">
+          <div style="display:flex; flex-direction:column; align-items:center; gap:6px; width:100%;">
+            <div class="ribbon-banner">🎉 온 키보드 1바퀴 완주!</div>
+            <p style="font-size:12.5px; font-weight:800; color:#78350f; margin-top:2px;">
+              20단계 ${metrics.lastAcc}% · ${metrics.lastStreak}타 · +${metrics.acornsEarned} ${getAcornSvg(15)}
+            </p>
+          </div>
+
+          <div class="crown-stage">
+            ${earned ? '<div class="crown-sunburst"></div>' : ''}
+            ${sparklesHtml}
+            ${renderCrownStack(crownCount, crownDesign)}
+            <div style="margin-top:12px; z-index:2;">
+              <div style="font-size:19px; font-weight:900; color:#78350f;">
+                손가락 마스터 왕관 ${earned ? `${crownCount}개` : ''}
+              </div>
+              <div style="font-size:12px; font-weight:700; color:#92400e; margin-top:2px;">
+                20단계를 모두 별 3개로 채울 때마다 1개씩!
+              </div>
+            </div>
+          </div>
+
+          <div style="width:100%; padding:11px 14px; border-radius:16px; background:rgba(255,255,255,0.85); border:2px solid #fde68a; font-size:13px; font-weight:800; color:#78350f;">
+            ${bottomText}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderStampCell(item) {
+      const isSelected = selectedStageId === item.id;
+      const cls = item.isGold ? 'gold' : 'silver';
+      const stars = item.isGold ? '⭐⭐⭐' : '⭐⭐';
+
+      const popover = isSelected ? `
+        <div class="cell-popover pop-style-${popStyle}" onclick="event.stopPropagation()">
+          <span class="pop-label">${item.id}단계</span>
+          <button type="button" class="pop-btn" onclick="launchSingle(${item.id})">연습하기 →</button>
+        </div>
+      ` : '';
+
+      return `
+        <div style="position:relative; display:flex;">
+          ${popover}
+          <button type="button" class="stamp-cell ${cls} ${isSelected ? 'selected' : ''}"
+            onclick="selectStage(${item.id})">
+            <span class="cell-num">${item.id}</span>
+            <span class="cell-stars">${stars}</span>
+            <span class="cell-acc">${item.acc}%</span>
+          </button>
+        </div>
+      `;
+    }
+
+    function renderRightDashboard(metrics) {
+      const groups = [
+        { id: 'basic', label: '기초 자음\n1~6단계', bg: '#e0f2fe', color: '#0369a1' },
+        { id: 'intermediate', label: '기초 모음\n7~12단계', bg: '#fef3c7', color: '#b45309' },
+        { id: 'advanced', label: '쌍자음\n13~16단계', bg: '#ffe4e6', color: '#be123c' },
+        { id: 'practical', label: '실전 문장\n17~20단계', bg: '#d1fae5', color: '#047857' },
+      ];
+
+      const shelvesHtml = groups.map((g) => {
+        const gItems = metrics.items.filter((i) => i.group === g.id);
+        return `
+          <div class="shelf-row">
+            <span class="shelf-tag" style="background:${g.bg}; color:${g.color}; white-space:pre-line;">${g.label}</span>
+            <div class="shelf-cells">
+              ${gItems.map(renderStampCell).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div style="display:flex; align-items:center; justify-content:space-between;">
+          <div>
+            <h3 style="font-size:18px; font-weight:900; color:#0f172a;">1~20단계 나의 타자 도감</h3>
+            <p style="font-size:12px; font-weight:700; color:#64748b;">원하는 단계를 누르면 바로 연습할 수 있어요</p>
+          </div>
+          <div style="display:flex; gap:6px; font-size:11.5px; font-weight:800;">
+            <span style="padding:4px 10px; border-radius:9px; background:#e2e8f0; color:#334155;">⭐⭐ 은별 (80~89%)</span>
+            <span style="padding:4px 10px; border-radius:9px; background:#fef08a; color:#92400e;">⭐⭐⭐ 금별 (90%↑)</span>
+          </div>
+        </div>
+
+        <div class="shelf-list" onclick="if(event.target === this) closePopover()">
+          ${shelvesHtml}
+        </div>
+
+        <div style="display:flex; align-items:center; justify-content:flex-end; padding-top:2px;">
+          <button type="button" class="btn-game-primary" onclick="handleDashboardPrimary()">
+            <span style="font-size:16px; font-weight:900;">별 2개인 단계 재도전 →</span>
+            <span class="space-keycap">스페이스 바</span>
+          </button>
+        </div>
+      `;
+    }
+
+    function renderAll() {
+      const metrics = computeMetrics();
+      const overlay = document.getElementById('eventOverlay');
+      const isSpinning = phase === 'spinning' || phase === 'dashboard';
+      const isExpanded = phase === 'dashboard';
+
+      const shellClasses = [
+        'morph-shell',
+        isSpinning ? 'spinning' : '',
+        isExpanded ? 'expanded' : '',
+      ].filter(Boolean).join(' ');
+
+      const leftHtml = (phase === 'dashboard')
+        ? renderDashboardLeft(metrics)
+        : renderStep1Celebrate(metrics);
+
+      overlay.innerHTML = `
+        <div id="morphShell" class="${shellClasses}">
+          <div class="left-card-wrap">
+            <div id="leftCardInner" class="left-card-inner">
+              ${leftHtml}
+            </div>
+          </div>
+          <div class="right-drawer-wrap">
+            <div class="right-drawer-panel">
+              ${renderRightDashboard(metrics)}
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('uxNotes').innerHTML = `
+        <div>${CROWN_NOTES[crownDesign]}</div>
+        <div>${POP_NOTES[popStyle]}</div>
+      `;
+    }
+
+    function startAcornHarvestAndSpin() {
+      if (phase !== 'celebrate') return;
+      phase = 'harvesting';
+      const btn = document.getElementById('step1SpaceBtn');
+      if (btn) { btn.disabled = true; btn.querySelector('span').textContent = '도토리 모으는 중…'; }
+
+      const stageEl = document.getElementById('stageScaler');
+      const pouchEl = document.getElementById('headerAcornPouch');
+      const flyLayer = document.getElementById('flyLayer');
+      const countEl = document.getElementById('headerAcornCount');
+      const metrics = computeMetrics();
+
+      const scale = stageEl.getBoundingClientRect().width / 1376;
+      const stageRect = stageEl.getBoundingClientRect();
+      const targetRect = pouchEl.getBoundingClientRect();
+      const endX = (targetRect.left + targetRect.width / 2 - stageRect.left) / scale;
+      const endY = (targetRect.top + targetRect.height / 2 - stageRect.top) / scale;
+
+      let landed = 0;
+      const total = metrics.acornsEarned;
+
+      for (let i = 0; i < total; i++) {
+        const srcEl = document.getElementById(`rewardAcorn${i}`);
+        if (!srcEl) continue;
+
+        timers.push(setTimeout(() => {
+          const srcRect = srcEl.getBoundingClientRect();
+          const startX = (srcRect.left + srcRect.width / 2 - stageRect.left) / scale;
+          const startY = (srcRect.top + srcRect.height / 2 - stageRect.top) / scale;
+          const ctrlX = (startX + endX) / 2 - 40;
+          const ctrlY = Math.min(startY, endY) - 65;
+
+          srcEl.style.opacity = '0.2';
+
+          const flyer = document.createElement('div');
+          flyer.innerHTML = getAcornSvg(24);
+          flyer.style.position = 'absolute';
+          flyer.style.left = `${startX}px`;
+          flyer.style.top = `${startY}px`;
+          flyer.style.transform = 'translate(-50%, -50%)';
+          flyLayer.appendChild(flyer);
+
+          const duration = 460;
+          const startTime = performance.now();
+
+          function step(now) {
+            const t = Math.min(1, (now - startTime) / duration);
+            const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+            const u = 1 - ease;
+            const x = u * u * startX + 2 * u * ease * ctrlX + ease * ease * endX;
+            const y = u * u * startY + 2 * u * ease * ctrlY + ease * ease * endY;
+            const sc = 1 + Math.sin(ease * Math.PI) * 0.35 - ease * 0.15;
+
+            flyer.style.left = `${x}px`;
+            flyer.style.top = `${y}px`;
+            flyer.style.transform = `translate(-50%, -50%) scale(${sc})`;
+
+            if (t < 1) {
+              requestAnimationFrame(step);
+            } else {
+              flyer.remove();
+              headerAcorns += 1;
+              countEl.textContent = headerAcorns;
+              pouchEl.classList.add('bounce');
+              setTimeout(() => pouchEl.classList.remove('bounce'), 160);
+
+              landed += 1;
+              if (landed === total) {
+                timers.push(setTimeout(triggerSpinAndExpand, 140));
+              }
+            }
+          }
+          requestAnimationFrame(step);
+        }, i * 110));
+      }
+    }
+
+    function triggerSpinAndExpand() {
+      const shell = document.getElementById('morphShell');
+      if (!shell) return;
+      phase = 'spinning';
+      shell.classList.add('spinning');
+
+      timers.push(setTimeout(() => {
+        const inner = document.getElementById('leftCardInner');
+        if (inner) inner.innerHTML = renderDashboardLeft(computeMetrics());
+      }, 360));
+
+      timers.push(setTimeout(() => {
+        phase = 'dashboard';
+        shell.classList.add('expanded');
+      }, 450));
+    }
+
+    function selectCrownDesign(d) {
+      crownDesign = d;
+      document.querySelectorAll('[data-crown]').forEach((b) => b.classList.toggle('active', Number(b.dataset.crown) === d));
+      if (phase === 'dashboard') renderAll();
+    }
+
+    function selectPopoverStyle(p) {
+      popStyle = p;
+      if (!selectedStageId) selectedStageId = 14;
+      document.querySelectorAll('[data-pop]').forEach((b) => b.classList.toggle('active', Number(b.dataset.pop) === p));
+      if (phase === 'dashboard') renderAll();
+    }
+
+    function selectCrownCount(c) {
+      crownCount = c;
+      document.querySelectorAll('[data-count]').forEach((b) => b.classList.toggle('active', Number(b.dataset.count) === c));
+      if (phase === 'dashboard') renderAll();
+    }
+
+    function replayFromStart() {
+      clearTimers();
+      phase = 'celebrate';
+      selectedStageId = 14;
+      headerAcorns = 54;
+      document.getElementById('headerAcornCount').textContent = headerAcorns;
+      document.getElementById('flyLayer').innerHTML = '';
+      renderAll();
+      triggerConfetti();
+    }
+
+    function selectStage(id) {
+      selectedStageId = selectedStageId === id ? null : id;
+      const panel = document.querySelector('.right-drawer-panel');
+      if (panel) panel.innerHTML = renderRightDashboard(computeMetrics());
+    }
+
+    function closePopover() {
+      if (!selectedStageId) return;
+      selectedStageId = null;
+      const panel = document.querySelector('.right-drawer-panel');
+      if (panel) panel.innerHTML = renderRightDashboard(computeMetrics());
+    }
+
+    function launchSingle(id) {
+      showToast(`🚀 ${id}단계 연습 화면으로 이동!`);
+    }
+
+    function handleDashboardPrimary() {
+      const m = computeMetrics();
+      const list = m.nonGold.slice(0, 5).map((s) => `${s.id}단계`).join(' → ');
+      showToast(`✨ 별 2개인 ${m.nonGold.length}단계 재도전: ${list}`);
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.repeat) return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (phase === 'celebrate') startAcornHarvestAndSpin();
+        else if (phase === 'dashboard') handleDashboardPrimary();
+      } else if (e.code === 'Escape' && selectedStageId) {
+        closePopover();
+      }
+    });
+
+    function fitStage() {
+      const scaler = document.getElementById('stageScaler');
+      const availW = window.innerWidth - 40;
+      const availH = window.innerHeight - 140;
+      const scale = Math.min(1, availW / 1376, availH / 768);
+      scaler.style.transform = `scale(${scale})`;
+      scaler.style.marginBottom = `${-(768 * (1 - scale))}px`;
+    }
+
+    window.addEventListener('resize', fitStage);
+    fitStage();
+    renderAll();
+  </script>
+</body>
+</html>
