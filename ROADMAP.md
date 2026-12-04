@@ -1,6 +1,6 @@
 # 꼬마 타자 (`komataja`) ROADMAP
 
-> 현행화 기준일: 2026-12-02
+> 현행화 기준일: 2026-12-05
 
 ---
 
@@ -32,10 +32,10 @@
 - [x] `StatsBar` 스테이지 드롭다운 열림 상태에서 배경 키보드 입력 격리 및 `Escape` 닫기 지원
 
 ### M5. 테스트 확장 및 배포 (완료)
-- [x] `jsdom` + `@testing-library/react` 기반 UI 통합 테스트(`App.integration.test.tsx`) 추가 (총 8개 파일 45개 테스트 운영)
+- [x] `jsdom` + `@testing-library/react` 기반 UI 통합 테스트(`App.integration.test.tsx`) 추가 (총 9개 파일 53개 테스트 운영)
 - [x] GitHub `main` 푸시 기반 Vercel 자동 빌드·배포 연동 운영 중
 
-### M6. 공개 배포 고도화 & 선택적 교사 구글 시트 연동 (예정)
+### M6. 공개 배포 고도화 & 선택적 교사 구글 시트 연동 (완료)
 > **전략 방향:** 기본 접속은 로그인 없는 무료 공개 타자 연습기(Zero-Friction)로 유지하고, 학급 기록 관리가 필요한 교사만 `?sheet=` 전용 링크(BYOS)를 통해 본인 Google Sheets로 결과를 수집한다.
 
 #### M6-1. 학생 프로필 UX 단순화 (`ProfileModal`)
@@ -52,3 +52,9 @@
   - `안내 및 링크 생성` 탭: 웹앱 URL 입력 시 `?sheet=` 학생 배포용 링크 자동 생성 수식
   - `기록_원본` 탭: `'기본 학생'` 미입력 시 `studentId` 기준 `기본 학생 A, B, C` 자동 배정, 이후 이름 입력 시 동일 `studentId` 과거 행 일괄 치환
   - `학생별_현황` 탭: `studentName` 기준 자동 집계(브라우저 초기화 후 재접속 시에도 동일 이름이면 기록 합산)
+
+### M7. 도토리 상점(테마·글꼴·무대 배경) 및 20단계 완주 도감·왕관 시스템 (완료)
+- [x] **도토리 상점(`KeyboardThemeModal.tsx`)**: 수확한 도토리로 키보드 테마 4종(`macaron`, `acorn-forest`, `starry-night`, `strawberry-jelly`), 연습 글꼴 4종(`nanum`, `singleday`, `okdandan`, `badasseugi`), 무대 배경 4종(`default`, `cozy`, `cyber`, `lofi`) 해금 및 적용
+- [x] **무대 배경 연출(`StageBackdrop.tsx`)**: 코지 서재·네온 워프(캔버스 하이퍼드라이브)·클럽 비트(이퀄라이저/조명) 및 타자 파티클·콜아웃 연동
+- [x] **20단계 완주 도감 & 왕관(`Stage20CompletionModal.tsx`, `progressStorage.ts`)**: 20단계 완주 시 도감 모달 및 칭호 제공, 전 단계 90%+ 달성 시 왕관 획득(`claimCrownForActiveProfile`) 및 라운드 별 초기화 순환 구조 구현
+- [x] **에셋 경량화 및 프로토타입 정리**: 대용량 테마 에셋 WebP 변환(`club-stage-bg.webp`, `royal_crown.webp`, `wood_texture.webp`, `squirrel_sticker.webp`) 및 실험용 `prototypes/` 폴더 정리

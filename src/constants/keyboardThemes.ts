@@ -1,6 +1,6 @@
 import { type CSSProperties } from 'react';
-import squirrelStickerImg from '../assets/themes/squirrel_sticker.jpg';
-import woodTextureImg from '../assets/themes/wood_texture.jpg';
+import squirrelStickerImg from '../assets/themes/squirrel_sticker.webp';
+import woodTextureImg from '../assets/themes/wood_texture.webp';
 import { type ColorGroup, THEME_PALETTE } from './keyboardLayout';
 
 export type KeyboardThemeId =

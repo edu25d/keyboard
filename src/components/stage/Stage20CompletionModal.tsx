@@ -1,64 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import acornIconImg from '../../assets/themes/acorn_icon.png';
-import royalCrownImg from '../../assets/themes/royal_crown.png';
 import {
   CURRICULUM_STAGES,
   evaluateMasteryGate,
 } from '../../constants/curriculum';
 import { type StoryPanel } from '../../constants/stories';
 import { soundSynth } from '../../utils/soundSynth';
-import { AcornIcon } from '../common/AcornIcon';
 import { calculateAcornReward } from './MasteryGateModal';
-
-type EventPhase =
-  | 'celebrate'
-  | 'harvesting'
-  | 'preview'
-  | 'spinning'
-  | 'dashboard'
-  | 'closing_collapse'
-  | 'closing_suck';
-
-const RANK_TITLES = [
-  '도전자 다람쥐',
-  '꼬마 타자 루키',
-  '황금 손가락',
-  '타자 챔피언',
-  '키보드 달인',
-  '전설의 타자 왕',
-] as const;
-
-const CROWN_PRAISES = [
-  '온 키보드를 끝까지 돌았어요! 첫 왕관에 도전해요!',
-  '대단해요! 첫 번째 왕관을 멋지게 차지했어요!',
-  '벌써 두 번째 왕관! 손가락이 키보드 위를 날아다녀요!',
-  '왕관 3개 달성! 우리 반 최고의 타자 챔피언이에요!',
-  '왕관 4개! 눈 감고도 척척 치는 타자 달인이에요!',
-  '전설의 타자 왕! 다람쥐 친구들이 모두 박수를 쳐요!',
-] as const;
-
-const SHELF_GROUPS = [
-  {
-    id: 'basic',
-    label: '기초 자음\n1~6단계',
-    tagClass: 'bg-sky-100 text-sky-700',
-  },
-  {
-    id: 'intermediate',
-    label: '기초 모음\n7~12단계',
-    tagClass: 'bg-amber-100 text-amber-800',
-  },
-  {
-    id: 'advanced',
-    label: '쌍자음\n13~16단계',
-    tagClass: 'bg-rose-100 text-rose-700',
-  },
-  {
-    id: 'practical',
-    label: '실전 문장\n17~20단계',
-    tagClass: 'bg-emerald-100 text-emerald-700',
-  },
-] as const;
+import { Stage20CelebrateCard } from './stage20/Stage20CelebrateCard';
+import {
+  CROWN_PRAISES,
+  type EventPhase,
+  RANK_TITLES,
+} from './stage20/stage20Constants';
+import { Stage20EncyclopediaShelf } from './stage20/Stage20EncyclopediaShelf';
+import { Stage20MasterCard } from './stage20/Stage20MasterCard';
 
 export interface Stage20CompletionModalProps {
   visible: boolean;
@@ -920,584 +876,54 @@ export function Stage20CompletionModal({
             }}
           >
             {!showCrownSide ? (
-              /* Step 1: 20단계 축하 카드 */
-              <div className="h-full px-6 py-5 flex flex-col justify-between items-center text-center">
-                <div className="flex flex-col items-center gap-2 w-full">
-                  <span className="inline-flex items-center gap-1.5 px-4 py-1 rounded-full bg-gradient-to-b from-amber-400 to-amber-500 text-white text-[12.5px] font-black border border-amber-200 shadow-[0_3px_0_#b45309]">
-                    🎉 1~20단계 · 1회독 기본서 완주!
-                  </span>
-
-                  {storyPanel && (
-                    <img
-                      src={storyPanel.image}
-                      alt={storyPanel.caption}
-                      className="w-[96px] h-[96px] rounded-[22px] object-cover border-[3px] border-amber-400 shadow-lg"
-                    />
-                  )}
-
-                  <div>
-                    <h2 className="text-[22px] font-black text-slate-900 tracking-tight">
-                      온 키보드 1바퀴 완주!
-                    </h2>
-                    <p className="text-[12.5px] font-bold text-amber-900 mt-0.5">
-                      한글 건반 20조각을 끝까지 다 돌았어요
-                    </p>
-                  </div>
-
-                  <div className="text-[22px] tracking-widest leading-none">
-                    ⭐⭐⭐
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2.5 w-full">
-                  <div className="p-2.5 rounded-2xl bg-gradient-to-b from-sky-50 to-sky-100 border-2 border-sky-200">
-                    <div className="text-[11px] font-extrabold text-sky-600">
-                      20단계 정확도
-                    </div>
-                    <div className="text-[23px] font-black text-sky-700 tabular-nums leading-tight">
-                      {accuracy}%
-                    </div>
-                  </div>
-                  <div className="p-2.5 rounded-2xl bg-gradient-to-b from-orange-50 to-orange-100 border-2 border-orange-200">
-                    <div className="text-[11px] font-extrabold text-orange-600">
-                      최고 연속
-                    </div>
-                    <div className="text-[23px] font-black text-orange-700 tabular-nums leading-tight">
-                      {streakMax}타
-                    </div>
-                  </div>
-                </div>
-
-                {reward.total > 0 && (
-                  <div className="w-full px-3.5 py-2 rounded-2xl bg-white/90 border-2 border-amber-200 flex items-center justify-between text-[12.5px] font-extrabold text-amber-900">
-                    <span>20단계 완료 보상</span>
-                    <div className="flex items-center gap-1">
-                      {Array.from({ length: reward.total }).map((_, i) => (
-                        <span
-                          key={i}
-                          ref={(el) => {
-                            acornRefs.current[i] = el;
-                          }}
-                          className="inline-flex items-center transition-opacity duration-150"
-                        >
-                          <AcornIcon className="w-5 h-5" />
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {needsNamePrompt && onSubmitStudentName && (
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      const trimmed = promptName.trim();
-                      if (!trimmed) return;
-                      onSubmitStudentName(trimmed);
-                      setPromptName('');
-                    }}
-                    className="w-full px-3 py-1.5 rounded-2xl bg-sky-50 border border-sky-200 flex gap-2"
-                  >
-                    <input
-                      type="text"
-                      value={promptName}
-                      onChange={(e) => setPromptName(e.target.value)}
-                      placeholder="이름/별명 입력 (예: 민준)"
-                      maxLength={20}
-                      className="flex-1 min-w-0 px-2.5 py-1 rounded-lg border border-sky-300 bg-white text-xs font-bold text-slate-800 focus:outline-none focus:border-sky-500"
-                    />
-                    <button
-                      type="submit"
-                      className="px-3 py-1 rounded-lg bg-sky-500 text-white text-xs font-bold cursor-pointer shrink-0"
-                    >
-                      저장
-                    </button>
-                  </form>
-                )}
-
-                <button
-                  type="button"
-                  disabled={phase === 'harvesting'}
-                  onClick={handleOpenDashboard}
-                  className="w-full py-2.5 px-6 rounded-[18px] border-2 border-emerald-300 bg-gradient-to-b from-emerald-400 via-emerald-500 to-emerald-600 hover:brightness-105 disabled:opacity-60 text-white font-black shadow-[0_5px_0_#047857,0_12px_24px_rgba(16,185,129,0.35)] flex items-center justify-center gap-3 cursor-pointer active:translate-y-0.5 transition-all"
-                >
-                  <span className="text-[15px]">
-                    {phase === 'harvesting'
-                      ? '도토리 모으는 중…'
-                      : '도감 열기 →'}
-                  </span>
-                  <span className="text-xs font-black px-2.5 py-1 rounded-lg bg-white/25 border border-white/40">
-                    스페이스 바
-                  </span>
-                </button>
-              </div>
+              <Stage20CelebrateCard
+                storyPanel={storyPanel}
+                accuracy={accuracy}
+                streakMax={streakMax}
+                rewardTotal={reward.total}
+                acornRefs={acornRefs}
+                needsNamePrompt={needsNamePrompt}
+                onSubmitStudentName={onSubmitStudentName}
+                promptName={promptName}
+                onPromptNameChange={setPromptName}
+                phase={phase}
+                onOpenDashboard={handleOpenDashboard}
+              />
             ) : (
-              /* Step 2: 왼쪽 카드 (박스 없는 칭호 + 부채꼴 왕관 + 다음/첫 왕관 게이지) */
-              <div className="relative h-full px-6 py-5 flex flex-col justify-between items-center text-center overflow-hidden">
-                {forgeBurstKey > 0 && (
-                  <div
-                    key={`flash-${forgeBurstKey}`}
-                    className="animate-forge-flash absolute inset-0 pointer-events-none z-30"
-                    style={{
-                      background:
-                        'radial-gradient(circle at 50% 44%, #ffffff 0%, rgba(254, 240, 138, 0.85) 40%, transparent 75%)',
-                    }}
-                  />
-                )}
-                {/* 상단: 박스 없는 순수 칭호 + 축하 반짝이/빛 스윕 */}
-                <div className="relative flex items-center justify-center pt-2 pb-0.5 mt-1 w-full">
-                  <span
-                    className="animate-crown-twinkle absolute left-8 top-2 text-lg text-amber-500 pointer-events-none"
-                    style={{ animationDelay: '0s' }}
-                  >
-                    ✨
-                  </span>
-                  <span
-                    className="animate-crown-twinkle absolute right-9 top-2.5 text-base text-amber-400 pointer-events-none"
-                    style={{ animationDelay: '0.45s' }}
-                  >
-                    ✦
-                  </span>
-                  <span
-                    className="animate-crown-twinkle absolute left-14 bottom-0 text-xs text-amber-500 pointer-events-none"
-                    style={{ animationDelay: '0.9s' }}
-                  >
-                    ★
-                  </span>
-                  <span
-                    className="animate-crown-twinkle absolute right-14 bottom-0.5 text-sm text-amber-600 pointer-events-none"
-                    style={{ animationDelay: '1.3s' }}
-                  >
-                    ✨
-                  </span>
-                  <div
-                    key={`rank-${forgeBurstKey}`}
-                    data-text={rankTitle}
-                    className={[
-                      'rank-title-shimmer relative text-[29px] font-black tracking-tight bg-gradient-to-b from-amber-700 via-amber-600 to-amber-900 bg-clip-text text-transparent drop-shadow-[0_2px_0_rgba(255,255,255,0.9)] z-10',
-                      forgeBurstKey > 0
-                        ? 'animate-rank-flip-up'
-                        : 'animate-rank-pop',
-                    ].join(' ')}
-                  >
-                    {rankTitle}
-                  </div>
-                </div>
-
-                {/* 중앙: 부채꼴 왕관 (80% 크기) + 칭찬 멘트 */}
-                <div className="relative w-full flex-1 flex flex-col items-center justify-center">
-                  {displayCrowns > 0 && (
-                    <>
-                      <div
-                        className="animate-crown-sunburst absolute w-[250px] h-[250px] rounded-full pointer-events-none"
-                        style={{
-                          background:
-                            'repeating-conic-gradient(from 0deg, rgba(251, 191, 36, 0.34) 0deg 14deg, rgba(251, 191, 36, 0) 14deg 28deg)',
-                          WebkitMaskImage:
-                            'radial-gradient(circle, rgba(0,0,0,1) 25%, rgba(0,0,0,0) 70%)',
-                          maskImage:
-                            'radial-gradient(circle, rgba(0,0,0,1) 25%, rgba(0,0,0,0) 70%)',
-                        }}
-                      />
-                      <span
-                        className="animate-crown-twinkle absolute top-3 left-10 text-amber-200 text-base pointer-events-none z-10"
-                        style={{ textShadow: '0 0 8px #f59e0b' }}
-                      >
-                        ✦
-                      </span>
-                      <span
-                        className="animate-crown-twinkle absolute top-6 right-9 text-amber-200 text-xl pointer-events-none z-10"
-                        style={{
-                          animationDelay: '0.5s',
-                          textShadow: '0 0 8px #f59e0b',
-                        }}
-                      >
-                        ✦
-                      </span>
-                    </>
-                  )}
-
-                  {forgeBurstKey > 0 && (
-                    <div
-                      key={`shockwave-${forgeBurstKey}`}
-                      className="animate-forge-shockwave absolute w-[140px] h-[140px] rounded-full border-4 border-amber-400 pointer-events-none z-10"
-                    />
-                  )}
-
-                  {/* 부채꼴 왕관 배치 */}
-                  <div
-                    ref={crownTargetRef}
-                    key={`crown-${forgeBurstKey}`}
-                    className={[
-                      'relative z-10 flex flex-col items-center justify-center',
-                      forgeBurstKey > 0
-                        ? 'animate-crown-forge-land'
-                        : 'animate-crown-float',
-                    ].join(' ')}
-                  >
-                    {displayCrowns === 0 ? (
-                      <>
-                        <img
-                          src={royalCrownImg}
-                          alt="첫 왕관 실루엣"
-                          className="w-[150px] h-auto object-contain grayscale opacity-45 drop-shadow-md pointer-events-none"
-                        />
-                        <span
-                          className={[
-                            'mt-2 px-3.5 py-1 rounded-full border text-xs font-black shadow-2xs',
-                            allThreeStars
-                              ? 'bg-amber-200/90 border-amber-400 text-amber-900'
-                              : 'bg-white/75 border-amber-300/90 text-amber-800',
-                          ].join(' ')}
-                        >
-                          {allThreeStars
-                            ? '✨ 왕관 제련 준비!'
-                            : '🔒 첫 왕관 도전 중'}
-                        </span>
-                      </>
-                    ) : displayCrowns === 1 ? (
-                      <img
-                        src={royalCrownImg}
-                        alt="꼬마 타자 마스터 왕관"
-                        className="w-[160px] h-auto object-contain drop-shadow-[0_10px_15px_rgba(146,64,14,0.34)] pointer-events-none"
-                      />
-                    ) : (
-                      <div className="flex items-center justify-center">
-                        {Array.from({ length: Math.min(5, displayCrowns) }).map(
-                          (_, i, arr) => {
-                            const width = arr.length <= 3 ? 118 : 98;
-                            const spread =
-                              arr.length === 2 ? 12 : arr.length === 3 ? 11 : 8;
-                            const offset = i - (arr.length - 1) / 2;
-                            const deg = offset * spread;
-                            const y = Math.abs(offset) * 8;
-                            const z = arr.length - Math.abs(Math.round(offset));
-                            const ml =
-                              i === 0 ? 0 : arr.length <= 3 ? -38 : -42;
-                            return (
-                              <div
-                                key={i}
-                                style={{
-                                  marginLeft: `${ml}px`,
-                                  transform: `translateY(${y}px) rotate(${deg}deg)`,
-                                  zIndex: z,
-                                }}
-                              >
-                                <img
-                                  src={royalCrownImg}
-                                  alt="꼬마 타자 마스터 왕관"
-                                  style={{ width: `${width}px` }}
-                                  className="h-auto object-contain drop-shadow-[0_10px_15px_rgba(146,64,14,0.34)] pointer-events-none"
-                                />
-                              </div>
-                            );
-                          },
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="mt-3.5 z-10 px-1.5">
-                    <div className="flex items-center justify-center gap-1.5 text-[19px] font-black text-amber-900 tracking-tight">
-                      <span>
-                        {displayCrowns > 0
-                          ? `꼬마 타자 마스터 왕관 ${displayCrowns}개`
-                          : '꼬마 타자 마스터 왕관'}
-                      </span>
-                      {claimState === 'claimed' && (
-                        <span className="px-2 py-0.5 rounded-full bg-emerald-500 text-white text-[11px] font-black">
-                          +1 왕관!
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-[12.5px] font-extrabold text-amber-800 mt-1.5 leading-snug">
-                      {praiseMessage}
-                    </div>
-                  </div>
-                </div>
-
-                {/* 하단: 첫 번째 / 다음 왕관 게이지 */}
-                <div className="w-full rounded-[18px] bg-white/90 border-2 border-amber-200 px-4 py-3 shadow-xs">
-                  <div className="flex items-center justify-between text-[12.5px] font-black text-amber-900 mb-2">
-                    <span>{gaugeLabel}</span>
-                    <span className="text-amber-600 tabular-nums">
-                      {visibleThreeStarCount} / 20
-                    </span>
-                  </div>
-                  <div className="w-full h-3 rounded-full bg-slate-200 overflow-hidden border border-slate-300">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-amber-400 to-amber-500 transition-all duration-300"
-                      style={{ width: `${gaugePct}%` }}
-                    />
-                  </div>
-                </div>
-              </div>
+              <Stage20MasterCard
+                forgeBurstKey={forgeBurstKey}
+                rankTitle={rankTitle}
+                displayCrowns={displayCrowns}
+                crownTargetRef={crownTargetRef}
+                allThreeStars={allThreeStars}
+                claimState={claimState}
+                praiseMessage={praiseMessage}
+                gaugeLabel={gaugeLabel}
+                visibleThreeStarCount={visibleThreeStarCount}
+                gaugePct={gaugePct}
+              />
             )}
           </div>
         </div>
 
-        {/* 오른쪽 대시보드: 4영역 선반형 도감 + 3D 회전 카드 */}
-        <div
-          className={[
-            'w-[790px] h-[568px] overflow-hidden z-[5] rounded-r-[30px]',
-            isExpanded ? 'pointer-events-auto' : 'pointer-events-none',
-          ].join(' ')}
-        >
-          <div
-            style={{
-              transitionDuration: isClosingCollapse ? '550ms' : '700ms',
-            }}
-            className={[
-              'w-[790px] h-[568px] bg-gradient-to-b from-white to-slate-50 border-[3px] border-amber-400 border-l-0 rounded-r-[30px] px-6 py-4 flex flex-col justify-between gap-3 shadow-[20px_26px_65px_rgba(0,0,0,0.3)] transition-all ease-out',
-              isExpanded
-                ? 'translate-x-0 opacity-100'
-                : '-translate-x-full opacity-0',
-            ].join(' ')}
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-lg font-black text-slate-900">
-                  1~20단계 나의 타자 도감
-                </h3>
-                <p className="text-xs font-bold text-slate-500">
-                  카드를 누르면 뒤집히며 연습 버튼이 나와요
-                </p>
-              </div>
-              <div className="flex items-center gap-1.5 text-[11.5px] font-extrabold">
-                <span className="px-2.5 py-1 rounded-lg bg-slate-200 text-slate-700">
-                  ⭐⭐ 80~89%
-                </span>
-                <span className="px-2.5 py-1 rounded-lg bg-amber-200 text-amber-900">
-                  ⭐⭐⭐ 90%↑
-                </span>
-                {onClose && (
-                  <button
-                    type="button"
-                    onClick={handleCloseWithAnimation}
-                    aria-label="타자 도감 닫기"
-                    title="닫기 (Esc)"
-                    className="ml-1 w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center text-sm font-black cursor-pointer transition-colors"
-                  >
-                    ✕
-                  </button>
-                )}
-              </div>
-            </div>
-
-            <div
-              className="flex flex-col gap-2 justify-center"
-              onClick={(e) => {
-                if (e.target === e.currentTarget) setFlippedStageId(null);
-              }}
-            >
-              {SHELF_GROUPS.map((group) => {
-                const groupItems = stageItems.filter(
-                  (item) => item.group === group.id,
-                );
-                return (
-                  <div
-                    key={group.id}
-                    className="flex items-center gap-3 bg-white border-2 border-slate-200 rounded-[18px] px-3 py-2 shadow-[0_3px_0_#e2e8f0]"
-                  >
-                    <span
-                      className={[
-                        'w-[92px] shrink-0 text-center py-2 px-1.5 rounded-xl text-xs font-black leading-tight whitespace-pre-line',
-                        group.tagClass,
-                      ].join(' ')}
-                    >
-                      {group.label}
-                    </span>
-
-                    <div className="grid grid-cols-6 gap-2.5 flex-1">
-                      {groupItems.map((item) => {
-                        const isFlipped = flippedStageId === item.id;
-                        const isHarvested =
-                          claimState === 'claimed' ||
-                          harvestedStageIds.has(item.id);
-                        const effectiveAcc = isHarvested ? 0 : item.acc;
-                        const effectiveThreeStars =
-                          !isHarvested && item.isThreeStars;
-                        const starsLabel = effectiveThreeStars
-                          ? '⭐⭐⭐'
-                          : effectiveAcc >= 80
-                            ? '⭐⭐'
-                            : effectiveAcc > 0
-                              ? '⭐'
-                              : '☆☆☆';
-                        const accLabel =
-                          effectiveAcc > 0 ? `${effectiveAcc}%` : null;
-                        return (
-                          <div
-                            key={item.id}
-                            ref={(el) => {
-                              stageTileRefs.current[item.id] = el;
-                            }}
-                            className={[
-                              'h-[68px] group',
-                              item.isUnlocked && claimState !== 'forging'
-                                ? 'cursor-pointer'
-                                : 'opacity-50 cursor-default',
-                            ].join(' ')}
-                            style={{ perspective: '700px' }}
-                            onClick={() => {
-                              if (!item.isUnlocked || claimState === 'forging')
-                                return;
-                              setFlippedStageId((prev) =>
-                                prev === item.id ? null : item.id,
-                              );
-                            }}
-                          >
-                            <div
-                              className={[
-                                'relative w-full h-full transition-transform duration-500',
-                                item.isUnlocked && !isFlipped
-                                  ? 'group-hover:-translate-y-0.5'
-                                  : '',
-                              ].join(' ')}
-                              style={{
-                                transformStyle: 'preserve-3d',
-                                transform: isFlipped
-                                  ? 'rotateY(180deg)'
-                                  : 'rotateY(0deg)',
-                                transitionTimingFunction:
-                                  'cubic-bezier(0.34, 1.35, 0.64, 1)',
-                              }}
-                            >
-                              {/* 앞면 */}
-                              <div
-                                className={[
-                                  'absolute inset-0 rounded-[14px] flex flex-col items-center justify-center gap-0.5 px-1 py-1.5 transition-colors duration-300',
-                                  effectiveThreeStars
-                                    ? 'bg-gradient-to-b from-amber-50 to-amber-200 border-2 border-amber-500 shadow-[0_3px_0_#d97706]'
-                                    : effectiveAcc > 0
-                                      ? 'bg-gradient-to-b from-slate-50 to-slate-200 border-2 border-slate-400 shadow-[0_3px_0_#64748b]'
-                                      : 'bg-slate-50 border-2 border-slate-200 shadow-[0_2px_0_#e2e8f0]',
-                                ].join(' ')}
-                                style={{ backfaceVisibility: 'hidden' }}
-                              >
-                                <span
-                                  className={[
-                                    'text-sm font-black leading-none',
-                                    effectiveThreeStars
-                                      ? 'text-amber-900'
-                                      : effectiveAcc > 0
-                                        ? 'text-slate-800'
-                                        : 'text-slate-400',
-                                  ].join(' ')}
-                                >
-                                  {item.shortLabel}
-                                </span>
-                                {!item.isUnlocked ? (
-                                  <svg
-                                    className="w-4 h-4 text-slate-300 mt-0.5"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="2.2"
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    aria-label="잠김"
-                                  >
-                                    <rect
-                                      x="5"
-                                      y="11"
-                                      width="14"
-                                      height="10"
-                                      rx="2"
-                                    />
-                                    <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-                                  </svg>
-                                ) : (
-                                  <span
-                                    className={[
-                                      'text-xs leading-none -tracking-widest',
-                                      effectiveAcc === 0 ? 'text-slate-300' : '',
-                                    ].join(' ')}
-                                  >
-                                    {starsLabel}
-                                  </span>
-                                )}
-                                {accLabel && (
-                                  <span
-                                    className={[
-                                      'text-[10.5px] font-extrabold tabular-nums',
-                                      effectiveThreeStars
-                                        ? 'text-amber-700'
-                                        : effectiveAcc > 0
-                                          ? 'text-slate-600'
-                                          : 'text-slate-400',
-                                    ].join(' ')}
-                                  >
-                                    {accLabel}
-                                  </span>
-                                )}
-                              </div>
-
-                              {/* 뒷면: 라벨 + '연습하기' 버튼 분리 */}
-                              <div
-                                className="absolute inset-0 rounded-[14px] px-1.5 py-1.5 flex flex-col items-center justify-between bg-gradient-to-b from-[#fffdf4] to-amber-100 border-2 border-amber-500 shadow-[0_3px_0_#d97706]"
-                                style={{
-                                  backfaceVisibility: 'hidden',
-                                  transform: 'rotateY(180deg)',
-                                }}
-                              >
-                                <span className="text-[11px] font-black text-amber-900 leading-tight pt-0.5">
-                                  {item.shortLabel}단계
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    onSelectStage(item.id);
-                                    handleCloseWithAnimation();
-                                  }}
-                                  className="w-full rounded-[9px] py-1.5 px-1 bg-gradient-to-b from-emerald-400 to-emerald-500 hover:brightness-105 text-white text-[11.5px] font-black shadow-[0_2px_0_#047857] cursor-pointer active:translate-y-0.5"
-                                >
-                                  연습하기
-                                </button>
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="flex items-center justify-end pt-0.5">
-              <button
-                type="button"
-                disabled={claimState === 'forging'}
-                onClick={handlePrimaryDashboardAction}
-                className={[
-                  'py-3 px-7 rounded-[18px] border-2 hover:brightness-105 disabled:opacity-65 disabled:cursor-not-allowed text-white font-black flex items-center justify-center gap-3 cursor-pointer active:translate-y-0.5 transition-all',
-                  claimState !== 'claimed' && allThreeStars
-                    ? 'border-amber-200 bg-gradient-to-b from-amber-400 via-amber-500 to-orange-600 shadow-[0_5px_0_#c2410c,0_12px_24px_rgba(234,88,12,0.35)]'
-                    : 'border-emerald-300 bg-gradient-to-b from-emerald-400 via-emerald-500 to-emerald-600 shadow-[0_5px_0_#047857,0_12px_24px_rgba(16,185,129,0.35)]',
-                ].join(' ')}
-              >
-                <span className="text-base">
-                  {claimState === 'forging'
-                    ? '왕관 만드는 중…'
-                    : claimState === 'claimed'
-                      ? `${nextRoundNumber}회차 시작(1단계 →)`
-                      : allThreeStars
-                        ? '꼬마 타자 마스터 왕관 받기'
-                        : twoStarStageIds.length > 0
-                          ? hasUnplayedUnlocked
-                            ? '빠른 단계부터 도전하기 →'
-                            : '별 2개인 단계 재도전 →'
-                          : '닫기'}
-                </span>
-                <span className="text-xs font-black px-2.5 py-1 rounded-lg bg-white/25 border border-white/40">
-                  스페이스바
-                </span>
-              </button>
-            </div>
-          </div>
-        </div>
+        <Stage20EncyclopediaShelf
+          isExpanded={isExpanded}
+          isClosingCollapse={isClosingCollapse}
+          stageItems={stageItems}
+          flippedStageId={flippedStageId}
+          onSetFlippedStageId={setFlippedStageId}
+          claimState={claimState}
+          harvestedStageIds={harvestedStageIds}
+          stageTileRefs={stageTileRefs}
+          onSelectStage={onSelectStage}
+          onClose={onClose}
+          onCloseWithAnimation={handleCloseWithAnimation}
+          onPrimaryAction={handlePrimaryDashboardAction}
+          nextRoundNumber={nextRoundNumber}
+          allThreeStars={allThreeStars}
+          twoStarStageIdsCount={twoStarStageIds.length}
+          hasUnplayedUnlocked={hasUnplayedUnlocked}
+        />
       </div>
     </div>
   );

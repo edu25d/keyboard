@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import royalCrownImg from '../../assets/themes/royal_crown.png';
+import royalCrownImg from '../../assets/themes/royal_crown.webp';
 import {
   CURRICULUM_STAGES,
   evaluateMasteryGate,
