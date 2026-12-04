@@ -36,6 +36,7 @@ export interface StatsBarProps {
   acornCount?: number;
   crownCount?: number;
   pouchBounceKey?: number;
+  crownBounceKey?: number;
   studentName: string;
   isSheetConnected?: boolean;
   queue: readonly SyllableTarget[];
@@ -60,6 +61,7 @@ export function StatsBar({
   acornCount = 0,
   crownCount = 0,
   pouchBounceKey = 0,
+  crownBounceKey = 0,
   studentName,
   isSheetConnected = false,
   queue,
@@ -448,10 +450,14 @@ export function StatsBar({
         <button
           type="button"
           id="header-crown-encyclopedia"
+          key={`crown-${crownBounceKey}`}
           onClick={onOpenEncyclopedia}
           title="타자 도감"
           aria-label={`보유 왕관 ${crownCount}개 · 타자 도감 열기`}
-          className="group relative h-8 px-2.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 flex items-center gap-1 shadow-2xs tabular-nums transition-colors cursor-pointer"
+          className={[
+            'group relative h-8 px-2.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 flex items-center gap-1 shadow-2xs tabular-nums transition-colors cursor-pointer',
+            crownBounceKey > 0 ? 'animate-pouch-bounce' : '',
+          ].join(' ')}
         >
           <img
             src={royalCrownImg}
@@ -460,17 +466,11 @@ export function StatsBar({
             className="w-4 h-4 object-contain"
           />
           <span>{crownCount}</span>
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute top-full left-1/2 -translate-x-1/2 mt-1.5 px-2.5 py-1 rounded-lg bg-slate-800 text-white text-[11px] font-bold whitespace-nowrap shadow-md opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-40"
-          >
-            타자 도감
-          </span>
         </button>
         <button
           type="button"
           id="header-acorn-pouch"
-          key={pouchBounceKey}
+          key={`pouch-${pouchBounceKey}`}
           onClick={onOpenThemes}
           title="도토리 상점"
           aria-label={`모은 도토리 ${acornCount}개 · 도토리 상점 열기`}
@@ -481,12 +481,6 @@ export function StatsBar({
         >
           <AcornIcon className="w-4 h-4" />
           <span>{acornCount}</span>
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute top-full left-1/2 -translate-x-1/2 mt-1.5 px-2.5 py-1 rounded-lg bg-slate-800 text-white text-[11px] font-bold whitespace-nowrap shadow-md opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-40"
-          >
-            도토리 상점
-          </span>
         </button>
         <button
           type="button"

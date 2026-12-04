@@ -10,7 +10,14 @@ import { soundSynth } from '../../utils/soundSynth';
 import { AcornIcon } from '../common/AcornIcon';
 import { calculateAcornReward } from './MasteryGateModal';
 
-type EventPhase = 'celebrate' | 'harvesting' | 'spinning' | 'dashboard';
+type EventPhase =
+  | 'celebrate'
+  | 'harvesting'
+  | 'preview'
+  | 'spinning'
+  | 'dashboard'
+  | 'closing_collapse'
+  | 'closing_suck';
 
 const RANK_TITLES = [
   '도전자 다람쥐',
@@ -68,6 +75,7 @@ export interface Stage20CompletionModalProps {
   onSelectStage: (stageId: string) => void;
   onStartRechallengeTrack: (stageIds: string[]) => void;
   onClaimCrown?: () => void;
+  onCrownButtonBounce?: () => void;
   onRetry?: () => void;
   onClose?: () => void;
 }
@@ -87,13 +95,16 @@ export function Stage20CompletionModal({
   onSelectStage,
   onStartRechallengeTrack,
   onClaimCrown,
+  onCrownButtonBounce,
   onClose,
 }: Stage20CompletionModalProps) {
   const evaluation = evaluateMasteryGate(accuracy, false);
   const reward = calculateAcornReward(accuracy, streakMax, evaluation.passed);
 
-  const [phase, setPhase] = useState<EventPhase>('celebrate');
-  const [showCrownSide, setShowCrownSide] = useState(false);
+  const [phase, setPhase] = useState<EventPhase>(() =>
+    initialDashboard ? 'preview' : 'celebrate',
+  );
+  const [showCrownSide, setShowCrownSide] = useState(() => initialDashboard);
   const [flippedStageId, setFlippedStageId] = useState<string | null>(null);
   const [promptName, setPromptName] = useState('');
   const [claimState, setClaimState] = useState<'idle' | 'forging' | 'claimed'>(
@@ -106,11 +117,16 @@ export function Stage20CompletionModal({
   const [claimedRoundCrownCount, setClaimedRoundCrownCount] = useState<
     number | null
   >(null);
+  const [closeTargetOffset, setCloseTargetOffset] = useState<{
+    dx: number;
+    dy: number;
+  } | null>(null);
 
   const overlayRef = useRef<HTMLDivElement>(null);
   const flyLayerRef = useRef<HTMLDivElement>(null);
   const confettiCanvasRef = useRef<HTMLCanvasElement>(null);
   const dashboardShellRef = useRef<HTMLDivElement>(null);
+  const leftMoverRef = useRef<HTMLDivElement>(null);
   const starFlyLayerRef = useRef<HTMLDivElement>(null);
   const sparkCanvasRef = useRef<HTMLCanvasElement>(null);
   const crownTargetRef = useRef<HTMLDivElement>(null);
@@ -157,6 +173,10 @@ export function Stage20CompletionModal({
       stageItems
         .filter((item) => !item.isThreeStars && item.isUnlocked)
         .map((i) => i.id),
+    [stageItems],
+  );
+  const hasUnplayedUnlocked = useMemo(
+    () => stageItems.some((item) => item.isUnlocked && item.acc === 0),
     [stageItems],
   );
   const threeStarCount = stageItems.filter((item) => item.isThreeStars).length;
@@ -264,26 +284,52 @@ export function Stage20CompletionModal({
   useEffect(() => {
     if (!visible) {
       clearScheduled();
-      setPhase('celebrate');
-      setShowCrownSide(false);
+      setPhase(initialDashboard ? 'preview' : 'celebrate');
+      setShowCrownSide(initialDashboard);
       setFlippedStageId(null);
       setClaimState('idle');
       setHarvestedStageIds(new Set());
       setForgeBurstKey(0);
       setClaimedRoundCrownCount(null);
+      setCloseTargetOffset(null);
       return;
     }
 
     if (initialDashboard) {
       clearScheduled();
-      setShowCrownSide(true);
-      setPhase('dashboard');
       setFlippedStageId(null);
       setClaimState('idle');
       setHarvestedStageIds(new Set());
       setForgeBurstKey(0);
       setClaimedRoundCrownCount(null);
-      return;
+      setCloseTargetOffset(null);
+      setShowCrownSide(true);
+
+      const prefersReducedMotion =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      if (prefersReducedMotion) {
+        setPhase('dashboard');
+        return;
+      }
+
+      // 1) 먼저 중앙에 왕관 카드를 보여준 뒤
+      setPhase('preview');
+
+      // 2) 잠시 후 360° 회전 시작
+      const spinTimer = window.setTimeout(() => {
+        setPhase('spinning');
+        soundSynth.playPowerUpSpin();
+      }, 260);
+
+      // 3) 회전이 마무리되면 좌측 이동 + 우측 도감 펼침
+      const expandTimer = window.setTimeout(() => {
+        setPhase('dashboard');
+      }, 1110);
+
+      timersRef.current.push(spinTimer, expandTimer);
+      return () => clearScheduled();
     }
 
     setPhase('celebrate');
@@ -610,6 +656,74 @@ export function Stage20CompletionModal({
     launchForgeSparks,
   ]);
 
+  const handleCloseWithAnimation = useCallback(() => {
+    if (!onClose) return;
+    if (
+      claimState === 'forging' ||
+      phase === 'closing_collapse' ||
+      phase === 'closing_suck'
+    ) {
+      return;
+    }
+
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (prefersReducedMotion || phase !== 'dashboard') {
+      clearScheduled();
+      onClose();
+      return;
+    }
+
+    clearScheduled();
+    setFlippedStageId(null);
+    setPhase('closing_collapse');
+
+    const suckTimer = window.setTimeout(() => {
+      const crownBtnEl = document.getElementById('header-crown-encyclopedia');
+      const moverEl = leftMoverRef.current;
+      const shellEl = dashboardShellRef.current;
+
+      if (crownBtnEl && moverEl && shellEl) {
+        const shellRect = shellEl.getBoundingClientRect();
+        const btnRect = crownBtnEl.getBoundingClientRect();
+        const cardRect = moverEl.getBoundingClientRect();
+
+        const scaleX = (shellEl.offsetWidth || 1190) / Math.max(1, shellRect.width);
+        const scaleY = (shellEl.offsetHeight || 568) / Math.max(1, shellRect.height);
+
+        const btnCenterX =
+          (btnRect.left - shellRect.left + btnRect.width / 2) * scaleX;
+        const btnCenterY =
+          (btnRect.top - shellRect.top + btnRect.height / 2) * scaleY;
+        const cardCenterX =
+          (cardRect.left - shellRect.left + cardRect.width / 2) * scaleX;
+        const cardCenterY =
+          (cardRect.top - shellRect.top + cardRect.height / 2) * scaleY;
+
+        setCloseTargetOffset({
+          dx: btnCenterX - cardCenterX,
+          dy: btnCenterY - cardCenterY,
+        });
+      }
+
+      setPhase('closing_suck');
+
+      const bounceTimer = window.setTimeout(() => {
+        onCrownButtonBounce?.();
+      }, 390);
+
+      const finishTimer = window.setTimeout(() => {
+        onClose();
+      }, 500);
+
+      timersRef.current.push(bounceTimer, finishTimer);
+    }, 520);
+
+    timersRef.current.push(suckTimer);
+  }, [onClose, claimState, phase, clearScheduled, onCrownButtonBounce]);
+
   const handlePrimaryDashboardAction = useCallback(() => {
     if (claimState === 'forging') return;
     if (claimState === 'claimed') {
@@ -621,7 +735,7 @@ export function Stage20CompletionModal({
     } else if (twoStarStageIds.length > 0) {
       onStartRechallengeTrack(twoStarStageIds);
     } else if (onClose) {
-      onClose();
+      handleCloseWithAnimation();
     }
   }, [
     claimState,
@@ -631,6 +745,7 @@ export function Stage20CompletionModal({
     onStartRechallengeTrack,
     twoStarStageIds,
     onClose,
+    handleCloseWithAnimation,
   ]);
 
   useEffect(() => {
@@ -656,7 +771,7 @@ export function Stage20CompletionModal({
         if (flippedStageId) {
           setFlippedStageId(null);
         } else if (onClose) {
-          onClose();
+          handleCloseWithAnimation();
         }
       }
     };
@@ -669,13 +784,16 @@ export function Stage20CompletionModal({
     flippedStageId,
     handleOpenDashboard,
     handlePrimaryDashboardAction,
+    handleCloseWithAnimation,
     onClose,
   ]);
 
   if (!visible) return null;
 
-  const isSpinning = phase === 'spinning' || phase === 'dashboard';
+  const isSpinning =
+    phase === 'spinning' || phase === 'dashboard' || phase === 'closing_collapse';
   const isExpanded = phase === 'dashboard';
+  const isClosingSuck = phase === 'closing_suck';
   const displayCrowns =
     claimState === 'claimed' && claimedRoundCrownCount !== null
       ? claimedRoundCrownCount
@@ -714,10 +832,15 @@ export function Stage20CompletionModal({
       aria-label="20단계 1회독 완주 축하"
       onClick={(e) => {
         if (e.target === e.currentTarget && onClose) {
-          onClose();
+          handleCloseWithAnimation();
         }
       }}
-      className="absolute inset-0 z-40 flex items-center justify-center bg-slate-900/55 backdrop-blur-xs pointer-events-auto"
+      className={[
+        'absolute inset-0 z-40 flex items-center justify-center pointer-events-auto transition-all duration-300',
+        isClosingSuck
+          ? 'bg-slate-900/0 backdrop-blur-none'
+          : 'bg-slate-900/55 backdrop-blur-xs',
+      ].join(' ')}
       style={{ perspective: '1500px' }}
     >
       {/* 좌우 테두리 중간 꽃가루 캔버스 */}
@@ -757,15 +880,28 @@ export function Stage20CompletionModal({
         </div>
         {/* 왼쪽 카드: 20단계 축하 -> 360도 회전 -> 꼬마 타자 마스터 왕관 */}
         <div
-          className="relative w-[400px] h-[568px] z-10 transition-transform duration-700 ease-out"
+          ref={leftMoverRef}
+          className="relative w-[400px] h-[568px] z-10"
           style={{
             transformStyle: 'preserve-3d',
-            transform: isExpanded ? 'translateX(0px)' : 'translateX(395px)',
+            transition: isClosingSuck
+              ? 'transform 480ms cubic-bezier(0.45, 0, 0.25, 1), opacity 380ms ease'
+              : 'transform 700ms ease-out',
+            transform:
+              isClosingSuck && closeTargetOffset
+                ? `translate3d(${395 + closeTargetOffset.dx}px, ${closeTargetOffset.dy}px, 0) scale(0.06)`
+                : isClosingSuck
+                  ? 'translateX(395px) scale(0.06)'
+                  : isExpanded
+                    ? 'translateX(0px)'
+                    : 'translateX(395px)',
+            opacity: isClosingSuck ? 0 : 1,
           }}
         >
           <div
             className={[
-              'relative w-full h-full border-[3px] border-amber-400 bg-gradient-to-b from-[#fffdf4] via-amber-100 to-amber-200 overflow-hidden transition-all duration-750',
+              'relative w-full h-full border-[3px] border-amber-400 bg-gradient-to-b from-[#fffdf4] via-amber-100 to-amber-200 overflow-hidden transition-all',
+              isClosingSuck ? 'duration-450' : 'duration-750',
               isExpanded
                 ? 'rounded-l-[30px] rounded-r-none border-r-2 border-r-amber-500 shadow-[-12px_26px_55px_rgba(0,0,0,0.28)]'
                 : 'rounded-[30px] shadow-[0_26px_65px_rgba(0,0,0,0.38)]',
@@ -773,7 +909,9 @@ export function Stage20CompletionModal({
             style={{
               transformStyle: 'preserve-3d',
               transform: isSpinning ? 'rotateY(360deg)' : 'rotateY(0deg)',
-              transitionTimingFunction: 'cubic-bezier(0.34, 1.18, 0.64, 1)',
+              transitionTimingFunction: isClosingSuck
+                ? 'cubic-bezier(0.4, 0, 0.2, 1)'
+                : 'cubic-bezier(0.34, 1.18, 0.64, 1)',
             }}
           >
             {!showCrownSide ? (
@@ -999,7 +1137,14 @@ export function Stage20CompletionModal({
                           alt="첫 왕관 실루엣"
                           className="w-[150px] h-auto object-contain grayscale opacity-45 drop-shadow-md pointer-events-none"
                         />
-                        <span className="mt-2 px-3.5 py-1 rounded-full bg-slate-500 text-slate-50 text-xs font-black">
+                        <span
+                          className={[
+                            'mt-2 px-3.5 py-1 rounded-full border text-xs font-black shadow-2xs',
+                            allThreeStars
+                              ? 'bg-amber-200/90 border-amber-400 text-amber-900'
+                              : 'bg-white/75 border-amber-300/90 text-amber-800',
+                          ].join(' ')}
+                        >
                           {allThreeStars
                             ? '✨ 왕관 제련 준비!'
                             : '🔒 첫 왕관 도전 중'}
@@ -1120,7 +1265,7 @@ export function Stage20CompletionModal({
                 {onClose && (
                   <button
                     type="button"
-                    onClick={onClose}
+                    onClick={handleCloseWithAnimation}
                     aria-label="타자 도감 닫기"
                     title="닫기 (Esc)"
                     className="ml-1 w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center text-sm font-black cursor-pointer transition-colors"
@@ -1172,11 +1317,7 @@ export function Stage20CompletionModal({
                               ? '⭐'
                               : '☆☆☆';
                         const accLabel =
-                          effectiveAcc > 0
-                            ? `${effectiveAcc}%`
-                            : item.isUnlocked
-                              ? null
-                              : '잠김';
+                          effectiveAcc > 0 ? `${effectiveAcc}%` : null;
                         return (
                           <div
                             key={item.id}
@@ -1187,7 +1328,7 @@ export function Stage20CompletionModal({
                               'h-[68px] group',
                               item.isUnlocked && claimState !== 'forging'
                                 ? 'cursor-pointer'
-                                : 'opacity-45 cursor-not-allowed',
+                                : 'opacity-50 cursor-default',
                             ].join(' ')}
                             style={{ perspective: '700px' }}
                             onClick={() => {
@@ -1238,14 +1379,36 @@ export function Stage20CompletionModal({
                                 >
                                   {item.shortLabel}
                                 </span>
-                                <span
-                                  className={[
-                                    'text-xs leading-none -tracking-widest',
-                                    effectiveAcc === 0 ? 'text-slate-300' : '',
-                                  ].join(' ')}
-                                >
-                                  {starsLabel}
-                                </span>
+                                {!item.isUnlocked ? (
+                                  <svg
+                                    className="w-4 h-4 text-slate-300 mt-0.5"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="2.2"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    aria-label="잠김"
+                                  >
+                                    <rect
+                                      x="5"
+                                      y="11"
+                                      width="14"
+                                      height="10"
+                                      rx="2"
+                                    />
+                                    <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                                  </svg>
+                                ) : (
+                                  <span
+                                    className={[
+                                      'text-xs leading-none -tracking-widest',
+                                      effectiveAcc === 0 ? 'text-slate-300' : '',
+                                    ].join(' ')}
+                                  >
+                                    {starsLabel}
+                                  </span>
+                                )}
                                 {accLabel && (
                                   <span
                                     className={[
@@ -1314,7 +1477,9 @@ export function Stage20CompletionModal({
                       : allThreeStars
                         ? '꼬마 타자 마스터 왕관 받기'
                         : twoStarStageIds.length > 0
-                          ? '별 2개인 단계 재도전 →'
+                          ? hasUnplayedUnlocked
+                            ? '빠른 단계부터 도전하기 →'
+                            : '별 2개인 단계 재도전 →'
                           : '닫기'}
                 </span>
                 <span className="text-xs font-black px-2.5 py-1 rounded-lg bg-white/25 border border-white/40">

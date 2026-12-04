@@ -17,6 +17,7 @@ import { ProfileModal } from './components/stage/ProfileModal';
 import { StageBackdrop } from './components/stage/StageBackdrop';
 import { StatsBar } from './components/stage/StatsBar';
 import {
+  CURRICULUM_STAGES,
   evaluateMasteryGate,
   getNextStage,
   getStageById,
@@ -77,6 +78,7 @@ export function App() {
   const [isThemeModalOpen, setIsThemeModalOpen] = useState(false);
   const [isStageMenuOpen, setIsStageMenuOpen] = useState(false);
   const [isEncyclopediaOpen, setIsEncyclopediaOpen] = useState(false);
+  const [isSetJustCompleted, setIsSetJustCompleted] = useState(false);
   const [rechallengeQueue, setRechallengeQueue] = useState<string[]>([]);
 
   const activeProfile = useMemo(() => getActiveProfile(progress), [progress]);
@@ -264,8 +266,12 @@ export function App() {
       }
       return undefined;
     }
-    return getNextStage(currentStageId);
-  }, [currentStageId, rechallengeQueue]);
+    const sequential = getNextStage(currentStageId);
+    if (sequential) return sequential;
+    // 20단계 단독 완료 시, 이번 회차에서 아직 완료하지 않은 가장 앞선 단계로 이동
+    const clearedSet = new Set(activeProfile.clearedStageIds);
+    return CURRICULUM_STAGES.find((stage) => !clearedSet.has(stage.id));
+  }, [currentStageId, rechallengeQueue, activeProfile.clearedStageIds]);
   const isRechallengeTrackEnd =
     rechallengeQueue.length > 0 &&
     rechallengeQueue.indexOf(currentStageId) === rechallengeQueue.length - 1;
@@ -280,6 +286,7 @@ export function App() {
 
   const [pendingHarvestAcorns, setPendingHarvestAcorns] = useState(0);
   const [pouchBounceKey, setPouchBounceKey] = useState(0);
+  const [crownBounceKey, setCrownBounceKey] = useState(0);
 
   const handleSessionComplete = useCallback(
     (finalState: EngineSessionState) => {
@@ -290,6 +297,17 @@ export function App() {
         evaluation.passed,
       );
       const upcoming = getNextStage(finalState.stageId);
+      const prevClearedSet = new Set(activeProfile.clearedStageIds);
+      const wasAll20Cleared = CURRICULUM_STAGES.every((s) =>
+        prevClearedSet.has(s.id),
+      );
+      if (evaluation.passed) {
+        prevClearedSet.add(finalState.stageId);
+      }
+      const isNowAll20Cleared = CURRICULUM_STAGES.every((s) =>
+        prevClearedSet.has(s.id),
+      );
+      setIsSetJustCompleted(!wasAll20Cleared && isNowAll20Cleared);
       setPendingHarvestAcorns(reward.total);
       if (sheetUrl) {
         void reportToSheet(sheetUrl, {
@@ -315,7 +333,14 @@ export function App() {
         ),
       );
     },
-    [sheetUrl, activeProfile.id, activeProfile.name, currentStage.id, currentStage.title],
+    [
+      sheetUrl,
+      activeProfile.id,
+      activeProfile.name,
+      activeProfile.clearedStageIds,
+      currentStage.id,
+      currentStage.title,
+    ],
   );
 
   const handleAcornLanded = useCallback(() => {
@@ -574,6 +599,7 @@ export function App() {
   };
 
   const handleRestart = () => {
+    setIsSetJustCompleted(false);
     setPendingHarvestAcorns(0);
     restartSession();
     focusStage();
@@ -582,15 +608,21 @@ export function App() {
   const handleSelectStage = (stageId: string) => {
     if (!unlockedStageIds.has(stageId)) return;
     setIsEncyclopediaOpen(false);
+    setIsSetJustCompleted(false);
     setRechallengeQueue([]);
     setPendingHarvestAcorns(0);
-    setCurrentStageId(stageId);
+    if (stageId === currentStageId) {
+      restartSession();
+    } else {
+      setCurrentStageId(stageId);
+    }
     focusStage();
   };
 
   const handleStartRechallengeTrack = (stageIds: string[]) => {
     if (stageIds.length === 0) return;
     setIsEncyclopediaOpen(false);
+    setIsSetJustCompleted(false);
     setPendingHarvestAcorns(0);
     setRechallengeQueue(stageIds);
     setCurrentStageId(stageIds[0]);
@@ -599,7 +631,9 @@ export function App() {
 
   const handleCompleteRechallenge = () => {
     setRechallengeQueue([]);
+    setIsSetJustCompleted(false);
     setPendingHarvestAcorns(0);
+    restartSession();
     setIsEncyclopediaOpen(true);
   };
 
@@ -608,6 +642,7 @@ export function App() {
   };
 
   const handleGoNextStage = () => {
+    setIsSetJustCompleted(false);
     if (!nextStage) {
       setRechallengeQueue([]);
       return;
@@ -675,6 +710,11 @@ export function App() {
           ) {
             return;
           }
+          if (e.code === 'Escape' && !e.repeat && !state.isSessionCompleted) {
+            e.preventDefault();
+            handleRestart();
+            return;
+          }
           if (state.isHomeCheckinActive && e.code === 'Space') {
             e.preventDefault();
             if (e.repeat) return;
@@ -725,6 +765,7 @@ export function App() {
             )}
             crownCount={activeProfile.crowns ?? 0}
             pouchBounceKey={pouchBounceKey}
+            crownBounceKey={crownBounceKey}
             studentName={activeProfile.name}
             isSheetConnected={isSheetConnected}
             queue={state.queue}
@@ -941,70 +982,52 @@ export function App() {
           </div>
         </div>
 
-        {/* 95% 숙련 게이트 모달 (20단계 통과 시 특별 완주 이벤트 모달로 분기) */}
-        {(() => {
-          const isStage20Passed =
-            currentStage.id === '20' &&
-            state.isSessionCompleted &&
-            evaluateMasteryGate(state.accuracy, false).passed;
-          const showEncyclopediaDirectly =
-            isEncyclopediaOpen && !isStage20Passed;
-          return (
-            <>
-              <Stage20CompletionModal
-                visible={isStage20Passed || showEncyclopediaDirectly}
-                accuracy={showEncyclopediaDirectly ? 0 : state.accuracy}
-                streakMax={showEncyclopediaDirectly ? 0 : state.streakMax}
-                bestAccuracyByStage={activeProfile.bestAccuracyByStage}
-                unlockedStageIds={unlockedStageIds}
-                crowns={activeProfile.crowns ?? 0}
-                initialDashboard={showEncyclopediaDirectly}
-                storyPanel={currentStory.panels[3]}
-                needsNamePrompt={
-                  isSheetConnected && activeProfile.name === '기본 학생'
-                }
-                onSubmitStudentName={(name) =>
-                  handleRenameProfile(activeProfile.id, name)
-                }
-                onAcornLanded={handleAcornLanded}
-                onSelectStage={handleSelectStage}
-                onStartRechallengeTrack={handleStartRechallengeTrack}
-                onClaimCrown={handleClaimCrown}
-                onRetry={handleRestart}
-                onClose={
-                  showEncyclopediaDirectly
-                    ? () => {
-                        setIsEncyclopediaOpen(false);
-                        focusStage();
-                      }
-                    : undefined
-                }
-              />
-              <MasteryGateModal
-                visible={
-                  state.isSessionCompleted &&
-                  !isStage20Passed &&
-                  !isEncyclopediaOpen
-                }
-                accuracy={state.accuracy}
-                streakMax={state.streakMax}
-                nextStage={nextStage}
-                isRechallengeTrackEnd={isRechallengeTrackEnd}
-                storyPanel={currentStory.panels[3]}
-                needsNamePrompt={
-                  isSheetConnected && activeProfile.name === '기본 학생'
-                }
-                onSubmitStudentName={(name) =>
-                  handleRenameProfile(activeProfile.id, name)
-                }
-                onAcornLanded={handleAcornLanded}
-                onRetry={handleRestart}
-                onNextStage={handleGoNextStage}
-                onCompleteRechallenge={handleCompleteRechallenge}
-              />
-            </>
-          );
-        })()}
+        {/* 1~20단계 통합 완료 모달 + 왕관·타자 도감 모달 */}
+        <Stage20CompletionModal
+          visible={isEncyclopediaOpen}
+          accuracy={0}
+          streakMax={0}
+          bestAccuracyByStage={activeProfile.bestAccuracyByStage}
+          unlockedStageIds={unlockedStageIds}
+          crowns={activeProfile.crowns ?? 0}
+          initialDashboard
+          storyPanel={currentStory.panels[3]}
+          needsNamePrompt={
+            isSheetConnected && activeProfile.name === '기본 학생'
+          }
+          onSubmitStudentName={(name) =>
+            handleRenameProfile(activeProfile.id, name)
+          }
+          onAcornLanded={handleAcornLanded}
+          onSelectStage={handleSelectStage}
+          onStartRechallengeTrack={handleStartRechallengeTrack}
+          onClaimCrown={handleClaimCrown}
+          onCrownButtonBounce={() => setCrownBounceKey((k) => k + 1)}
+          onClose={() => {
+            setIsEncyclopediaOpen(false);
+            focusStage();
+          }}
+        />
+        <MasteryGateModal
+          visible={state.isSessionCompleted && !isEncyclopediaOpen}
+          accuracy={state.accuracy}
+          streakMax={state.streakMax}
+          nextStage={nextStage}
+          isRechallengeTrackEnd={isRechallengeTrackEnd}
+          isSetJustCompleted={isSetJustCompleted}
+          roundNumber={(activeProfile.crowns ?? 0) + 1}
+          storyPanel={currentStory.panels[3]}
+          needsNamePrompt={
+            isSheetConnected && activeProfile.name === '기본 학생'
+          }
+          onSubmitStudentName={(name) =>
+            handleRenameProfile(activeProfile.id, name)
+          }
+          onAcornLanded={handleAcornLanded}
+          onRetry={handleRestart}
+          onNextStage={handleGoNextStage}
+          onCompleteRechallenge={handleCompleteRechallenge}
+        />
 
         {/* 학생 선택 및 이름 관리 모달 */}
         <ProfileModal

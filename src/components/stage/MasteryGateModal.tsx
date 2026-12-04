@@ -46,6 +46,8 @@ export interface MasteryGateModalProps {
   streakMax: number;
   nextStage?: StageDefinition;
   isRechallengeTrackEnd?: boolean;
+  isSetJustCompleted?: boolean;
+  roundNumber?: number;
   storyPanel?: StoryPanel;
   needsNamePrompt?: boolean;
   onSubmitStudentName?: (name: string) => void;
@@ -61,6 +63,8 @@ export function MasteryGateModal({
   streakMax,
   nextStage,
   isRechallengeTrackEnd = false,
+  isSetJustCompleted = false,
+  roundNumber = 1,
   storyPanel,
   needsNamePrompt = false,
   onSubmitStudentName,
@@ -70,16 +74,17 @@ export function MasteryGateModal({
   onCompleteRechallenge,
 }: MasteryGateModalProps) {
   const hasNextStage = Boolean(nextStage);
-  const canReturnToEncyclopedia = Boolean(
-    isRechallengeTrackEnd && !hasNextStage && onCompleteRechallenge,
+  const shouldGoToEncyclopedia = Boolean(
+    onCompleteRechallenge &&
+      (isSetJustCompleted || isRechallengeTrackEnd || !hasNextStage),
   );
   const evaluation = evaluateMasteryGate(
     accuracy,
-    hasNextStage || canReturnToEncyclopedia,
+    hasNextStage || shouldGoToEncyclopedia,
   );
   const reward = calculateAcornReward(accuracy, streakMax, evaluation.passed);
   const canAdvance =
-    visible && evaluation.passed && (hasNextStage || canReturnToEncyclopedia);
+    visible && evaluation.passed && (hasNextStage || shouldGoToEncyclopedia);
 
   const [revealedStars, setRevealedStars] = useState(0);
   const [displayAccuracy, setDisplayAccuracy] = useState(0);
@@ -315,7 +320,16 @@ export function MasteryGateModal({
     [isRevealComplete, isHarvesting, reward.total, onAcornLanded],
   );
 
-  // 연출 완료 전에는 엔터/스페이스바 조기 스킵 차단
+  // 연출 완료 전에는 스페이스바 조기 스킵 차단, Esc/외부 클릭 시 해당 단계 시작 화면으로 복귀
+  const handleRestartCurrentStage = useCallback(() => {
+    if (isHarvesting) return;
+    if (isRevealComplete) {
+      startHarvestAndRun(onRetry);
+    } else {
+      onRetry();
+    }
+  }, [isHarvesting, isRevealComplete, startHarvestAndRun, onRetry]);
+
   useEffect(() => {
     if (!visible) return;
 
@@ -328,17 +342,23 @@ export function MasteryGateModal({
         return;
       }
 
-      if (e.code === 'Enter' || e.code === 'Space') {
+      if (e.code === 'Escape') {
+        e.preventDefault();
+        handleRestartCurrentStage();
+        return;
+      }
+
+      if (e.code === 'Space') {
         e.preventDefault();
         if (!isRevealComplete || isHarvesting) return;
 
-        if (e.code === 'Enter') {
+        if (!evaluation.passed) {
           startHarvestAndRun(onRetry);
-        } else if (e.code === 'Space' && canAdvance) {
-          if (nextStage) {
-            startHarvestAndRun(onNextStage);
-          } else if (onCompleteRechallenge) {
+        } else if (canAdvance) {
+          if (shouldGoToEncyclopedia && onCompleteRechallenge) {
             startHarvestAndRun(onCompleteRechallenge);
+          } else if (nextStage) {
+            startHarvestAndRun(onNextStage);
           }
         }
       }
@@ -349,10 +369,13 @@ export function MasteryGateModal({
   }, [
     visible,
     canAdvance,
+    evaluation.passed,
+    shouldGoToEncyclopedia,
     nextStage,
     isRevealComplete,
     isHarvesting,
     startHarvestAndRun,
+    handleRestartCurrentStage,
     onRetry,
     onNextStage,
     onCompleteRechallenge,
@@ -376,6 +399,11 @@ export function MasteryGateModal({
       ref={overlayRef}
       role="dialog"
       aria-label="세션 완료 결과"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          handleRestartCurrentStage();
+        }
+      }}
       className="absolute inset-0 z-40 flex items-center justify-center bg-slate-900/35 backdrop-blur-xs pointer-events-auto"
     >
       {/* 도토리 비행 레이어 (모달·배경 위) */}
@@ -385,6 +413,11 @@ export function MasteryGateModal({
       />
 
       <div className="w-full max-w-md mx-4 p-6 rounded-3xl bg-white border-3 border-amber-300 shadow-2xl text-center space-y-4 animate-stamp-bounce">
+        {evaluation.passed && isSetJustCompleted && (
+          <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-gradient-to-b from-amber-400 to-amber-500 text-white text-xs font-black border border-amber-200 shadow-[0_2px_0_#b45309]">
+            🎉 {roundNumber}회차 1~20단계 완주!
+          </div>
+        )}
         {evaluation.passed && storyPanel && (
           <div className="flex flex-col items-center gap-2">
             <img
@@ -524,39 +557,41 @@ export function MasteryGateModal({
         )}
 
         <div className="flex items-center justify-center gap-3 pt-2">
-          {/* 다시 도전하기 / 다시 연습하기 */}
-          <button
-            type="button"
-            disabled={!isRevealComplete || isHarvesting}
-            onClick={() => startHarvestAndRun(onRetry)}
-            className="inline-flex flex-col items-center justify-center gap-0.5 min-w-[124px] px-5 py-2 rounded-2xl bg-slate-100 hover:bg-slate-200 disabled:opacity-45 disabled:cursor-not-allowed text-slate-700 transition-all cursor-pointer shadow-xs"
-          >
-            <span className="text-sm font-bold leading-tight">
-              {evaluation.passed ? '다시 연습하기' : '다시 도전하기'}
-            </span>
-            <span className="text-[11px] font-semibold text-slate-500 leading-none">
-              엔터
-            </span>
-          </button>
+          {/* 미달성(재도전 필요)일 때만 다시 도전하기 버튼 표시 */}
+          {!evaluation.passed && (
+            <button
+              type="button"
+              disabled={!isRevealComplete || isHarvesting}
+              onClick={() => startHarvestAndRun(onRetry)}
+              className="inline-flex flex-col items-center justify-center gap-0.5 min-w-[140px] px-5 py-2 rounded-2xl bg-amber-500 hover:bg-amber-600 disabled:opacity-45 disabled:cursor-not-allowed text-white shadow-md transition-all cursor-pointer"
+            >
+              <span className="text-sm font-bold leading-tight">
+                다시 도전하기
+              </span>
+              <span className="text-[11px] font-semibold text-amber-100 leading-none">
+                스페이스
+              </span>
+            </button>
+          )}
 
-          {/* 다음 단계 진행 또는 재도전 트랙 완주 후 도감 복귀 */}
-          {evaluation.passed && (nextStage || canReturnToEncyclopedia) && (
+          {/* 다음 단계 진행 또는 세트/재도전 트랙 완주 후 도감 이동 */}
+          {evaluation.passed && (nextStage || shouldGoToEncyclopedia) && (
             <button
               type="button"
               disabled={!isRevealComplete || isHarvesting}
               onClick={() =>
                 startHarvestAndRun(
-                  nextStage
-                    ? onNextStage
-                    : (onCompleteRechallenge as () => void),
+                  shouldGoToEncyclopedia && onCompleteRechallenge
+                    ? onCompleteRechallenge
+                    : onNextStage,
                 )
               }
               className="inline-flex flex-col items-center justify-center gap-0.5 min-w-[140px] px-5 py-2 rounded-2xl bg-emerald-500 hover:bg-emerald-600 disabled:opacity-45 disabled:cursor-not-allowed text-white shadow-md transition-all cursor-pointer"
             >
               <span className="text-sm font-bold leading-tight">
-                {nextStage
-                  ? `다음 단계 (${nextStage.shortLabel}) →`
-                  : '타자 도감으로 →'}
+                {shouldGoToEncyclopedia
+                  ? '타자 도감으로 →'
+                  : `다음 단계 (${nextStage?.shortLabel}) →`}
               </span>
               <span className="text-[11px] font-semibold text-emerald-100 leading-none">
                 스페이스

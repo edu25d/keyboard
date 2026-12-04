@@ -124,6 +124,8 @@ function ActiveSyllableGlyph({
   isErrorState,
   textSizeClass,
   errorTextSizeClass,
+  fontSizePx,
+  errorFontSizePx,
   fontFamily,
   watermarkTextClass = 'text-slate-300',
   typedTextClass = 'text-slate-800',
@@ -134,11 +136,17 @@ function ActiveSyllableGlyph({
   isErrorState: boolean;
   textSizeClass: string;
   errorTextSizeClass: string;
+  fontSizePx?: number;
+  errorFontSizePx?: number;
   fontFamily?: string;
   watermarkTextClass?: string;
   typedTextClass?: string;
 }) {
   const isSpace = targetChar === ' ';
+  const mainFontStyle = fontSizePx ? { fontSize: `${fontSizePx}px` } : undefined;
+  const errFontStyle = errorFontSizePx
+    ? { fontSize: `${errorFontSizePx}px` }
+    : undefined;
   const activeErrorChar = isErrorState ? errorJamo || '✕' : '';
   const prefixJamos = morphingDisplayChar
     ? decomposeText(morphingDisplayChar)
@@ -153,10 +161,11 @@ function ActiveSyllableGlyph({
     <div className="relative flex-1 w-full flex items-center justify-center">
       <span
         aria-hidden="true"
+        style={mainFontStyle}
         className={[
           'absolute inset-0 flex items-center justify-center font-extrabold pointer-events-none',
-          textSizeClass,
-          isSpace ? 'text-sky-300' : watermarkTextClass,
+          fontSizePx ? '' : textSizeClass,
+          isSpace ? 'text-slate-300 scale-x-[0.7]' : watermarkTextClass,
         ].join(' ')}
       >
         {displayChar(targetChar)}
@@ -164,9 +173,10 @@ function ActiveSyllableGlyph({
 
       {isSingleComposedError ? (
         <span
+          style={mainFontStyle}
           className={[
             'relative z-10 inline-block font-extrabold leading-none',
-            textSizeClass,
+            fontSizePx ? '' : textSizeClass,
           ].join(' ')}
         >
           <span className={typedTextClass}>{composedError}</span>
@@ -187,8 +197,13 @@ function ActiveSyllableGlyph({
         <span className="relative z-10 flex items-center justify-center gap-0.5 font-extrabold leading-none transition-transform duration-150">
           {morphingDisplayChar && (
             <span
+              style={activeErrorChar ? errFontStyle : mainFontStyle}
               className={[
-                activeErrorChar ? errorTextSizeClass : textSizeClass,
+                fontSizePx
+                  ? ''
+                  : activeErrorChar
+                    ? errorTextSizeClass
+                    : textSizeClass,
                 typedTextClass,
               ].join(' ')}
             >
@@ -197,8 +212,13 @@ function ActiveSyllableGlyph({
           )}
           {activeErrorChar && (
             <span
+              style={morphingDisplayChar ? errFontStyle : mainFontStyle}
               className={[
-                morphingDisplayChar ? errorTextSizeClass : textSizeClass,
+                fontSizePx
+                  ? ''
+                  : morphingDisplayChar
+                    ? errorTextSizeClass
+                    : textSizeClass,
                 'text-rose-500',
               ].join(' ')}
             >
@@ -441,10 +461,21 @@ export function SyllableQueue({
     const visibleItems = setTargets.filter(
       (t) => t.itemIndex === currentTarget?.itemIndex,
     );
-    const isLongSentence = visibleItems.length > 12;
-    const slotWidthClass = isLongSentence ? 'w-9' : 'w-11';
-    const glyphSizeClass = isLongSentence ? 'text-2xl' : 'text-4xl';
-    const errorSizeClass = isLongSentence ? 'text-lg' : 'text-2xl';
+    const effectiveUnits = visibleItems.reduce(
+      (sum, item) =>
+        sum + (item.char === ' ' || /^[.,!?]$/.test(item.char) ? 0.4 : 1),
+      0,
+    );
+    // 안전 최대 내부 폭(660px) 안에서 기본 40px 슬롯(34px 글씨)을 일관되게 유지하고,
+    // 그보다 긴 문장만 비율에 맞춰 부드럽게 축소
+    const unitSlotPx = Math.min(
+      40,
+      Math.max(24, Math.floor(660 / Math.max(1, effectiveUnits))),
+    );
+    const fontSizePx = Math.round(unitSlotPx * 0.85);
+    const errorFontSizePx = Math.round(fontSizePx * 0.65);
+    const compactSlotPx = Math.round(unitSlotPx * 0.4);
+    const showSingleCharDots = effectiveUnits > 14.5;
 
     return (
       <div
@@ -453,36 +484,37 @@ export function SyllableQueue({
       >
         <div
           className={[
-            'relative flex flex-col items-center px-6 py-3 transition-all duration-150 ease-out max-w-3xl',
-            isLongSentence ? 'min-h-24' : 'h-24',
+            'relative flex flex-col items-center px-7 py-3 h-24 min-w-[420px] max-w-[780px] transition-all duration-150 ease-out',
             cardTheme.currentCard,
             hitPulseClass,
           ].join(' ')}
         >
-          <div className="flex-1 flex items-center justify-center flex-wrap gap-y-1">
+          <div className="flex-1 flex items-center justify-center flex-nowrap whitespace-nowrap">
             {visibleItems.map((ch) => {
               const isCharDone = isSessionCompleted || ch.completed;
               const isCharCurrent =
                 !isSessionCompleted && ch.id === currentTarget?.id;
               const isSpace = ch.char === ' ';
+              const isPunctuation = /^[.,!?]$/.test(ch.char);
+              const charSlotPx =
+                isSpace || isPunctuation ? compactSlotPx : unitSlotPx;
 
               if (isCharCurrent) {
                 return (
                   <div
                     key={ch.id}
-                    className={[
-                      slotWidthClass,
-                      isLongSentence ? 'h-10' : 'h-full',
-                      'flex items-center justify-center',
-                    ].join(' ')}
+                    style={{ width: `${charSlotPx}px` }}
+                    className="h-full flex items-center justify-center shrink-0"
                   >
                     <ActiveSyllableGlyph
                       targetChar={ch.char}
                       morphingDisplayChar={morphingDisplayChar}
                       errorJamo={errorJamo}
                       isErrorState={isErrorState}
-                      textSizeClass={glyphSizeClass}
-                      errorTextSizeClass={errorSizeClass}
+                      textSizeClass=""
+                      errorTextSizeClass=""
+                      fontSizePx={fontSizePx}
+                      errorFontSizePx={errorFontSizePx}
                       fontFamily={fontFamily}
                       watermarkTextClass={cardTheme.watermarkText}
                       typedTextClass={cardTheme.typedText}
@@ -494,16 +526,20 @@ export function SyllableQueue({
               return (
                 <span
                   key={ch.id}
+                  style={{
+                    width: `${charSlotPx}px`,
+                    fontSize: `${fontSizePx}px`,
+                  }}
                   className={[
-                    slotWidthClass,
-                    'flex items-center justify-center font-extrabold leading-none',
-                    glyphSizeClass,
+                    'flex items-center font-extrabold leading-none shrink-0',
+                    isPunctuation ? 'justify-start pl-0.5' : 'justify-center',
+                    isSpace ? 'scale-x-[0.7]' : '',
                     isCharDone
                       ? isSpace
                         ? 'text-emerald-500'
                         : cardTheme.typedText
                       : isSpace
-                        ? 'text-sky-300'
+                        ? 'text-slate-300'
                         : cardTheme.watermarkText,
                   ].join(' ')}
                 >
@@ -513,10 +549,10 @@ export function SyllableQueue({
             })}
           </div>
 
-          {/* 하단 타수 도트: 짧은 어절(<=12자)은 음절별 묶음, 긴 문장은 현재 글자 타수 도트 */}
+          {/* 하단 타수 도트: 가중 길이 <= 14.5는 전체 도트, 그 이상은 현재 글자 도트 */}
           {!isSessionCompleted && currentTarget && (
             <div className="relative z-10 flex items-center gap-2.5 pt-1.5">
-              {isLongSentence ? (
+              {showSingleCharDots ? (
                 <div className="flex items-center gap-1.5">
                   {currentTarget.jamos.map((_, strokeIdx) => {
                     const isActiveStroke = strokeIdx === currentStrokeIndex;
